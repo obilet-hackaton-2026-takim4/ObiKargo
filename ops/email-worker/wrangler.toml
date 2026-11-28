@@ -12,3 +12,12 @@ compatibility_date = "2026-11-28"
 # and Cloudflare only accepts it because obikargo.co is a verified sending domain.
 [[send_email]]
 name = "EMAIL"
+
+# Off-site copies of the nightly database backups, one uploaded every night by scripts/backup-offsite.sh
+# on the server, as the binding BACKUPS. One archive is about 9 MB, so the newest fourteen (all the Worker
+# keeps) take 14 × 9 MB ≈ 130 MB of the 1 GB of storage Workers KV includes on the free plan. A single
+# value may be 25 MiB there; the Worker refuses 20 MiB and more. An upload is one put and, once the
+# namespace is full, one delete: far from the 1,000 writes a day of the free plan.
+[[kv_namespaces]]
+binding = "BACKUPS"
+id = "e18847e423fc415fabc92946347a85b4"
