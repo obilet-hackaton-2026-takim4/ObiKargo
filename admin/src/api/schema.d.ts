@@ -364,7 +364,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * One ticket, in the shape the list returns. Company users get tickets tied to their own shipments; tickets
+         *     without a company go to site administrators. A ticket that is not visible is a 404 like a missing one.
+         */
+        get: operations["Tickets_Get"];
         put: operations["Tickets_Update"];
         post?: never;
         delete?: never;
@@ -2105,6 +2109,41 @@ export interface operations {
                     "text/plain": components["schemas"]["ValidationProblemDetails"];
                     "application/json": components["schemas"]["ValidationProblemDetails"];
                     "text/json": components["schemas"]["ValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Tickets_Get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["TicketDto"];
+                    "application/json": components["schemas"]["TicketDto"];
+                    "text/json": components["schemas"]["TicketDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["ProblemDetails"];
+                    "application/json": components["schemas"]["ProblemDetails"];
+                    "text/json": components["schemas"]["ProblemDetails"];
                 };
             };
         };

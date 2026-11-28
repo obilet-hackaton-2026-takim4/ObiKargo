@@ -95,6 +95,29 @@ public sealed class TicketsController(AppDbContext db, ICurrentUser currentUser,
         return Ok(new Paged<TicketDto>(items, query.Page, query.PageSize, totalCount));
     }
 
+    /// <summary>
+    /// One ticket, in the shape the list returns. Company users get tickets tied to their own shipments; tickets
+    /// without a company go to site administrators. A ticket that is not visible is a 404 like a missing one.
+    /// </summary>
+    [HttpGet("{id:int}")]
+    [HasPermission(Permissions.TicketsView)]
+    [ProducesResponseType<TicketDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<TicketDto>> Get(int id, CancellationToken ct)
+    {
+        var companyId = currentUser.ScopeCompanyId(null);
+        var ticket = await Project(db.SupportTickets
+                .AsNoTracking()
+                .Where(t => t.Id == id && (companyId == null || t.CompanyId == companyId)))
+            .SingleOrDefaultAsync(ct);
+        if (ticket is null)
+        {
+            return this.NotFoundProblem("Talep bulunamadı", "Bu destek talebine ait bir kayıt yok.");
+        }
+
+        return Ok(ticket);
+    }
+
     [HttpPut("{id:int}")]
     [HasPermission(Permissions.TicketsManage)]
     [ProducesResponseType<TicketDto>(StatusCodes.Status200OK)]
