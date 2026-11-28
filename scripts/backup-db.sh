@@ -13,6 +13,8 @@ app_dir="${APP_DIR:-$HOME/ObiKargo}"
 backup_dir="${BACKUP_DIR:-$HOME/obikargo-backups}"
 keep_days="${KEEP_DAYS:-14}"
 image="${ARCHIVE_IMAGE:-alpine:3.20}"
+# Always ask for the host's own architecture: a stale image of another architecture may be cached locally.
+platform="linux/$(dpkg --print-architecture 2>/dev/null || uname -m)"
 
 cd "$app_dir"
 test -f docker-compose.yml || { echo "ERROR: $app_dir/docker-compose.yml is missing; is this the deploy directory?" >&2; exit 1; }
@@ -32,11 +34,13 @@ file="$backup_dir/obikargo-db-$(date -u +%Y%m%dT%H%M%SZ).tar.gz"
 
 # SQL Server needs time to shut down cleanly; give it a minute before Docker would kill it.
 docker compose --progress quiet stop -t 60 api db >/dev/null 2>&1
-docker run --rm -q -v "$volume":/data:ro -v "$backup_dir":/backup "$image" tar -C /data -czf "/backup/$(basename "$file")" .
+stopped=$(date +%s)
+docker run --rm -q --platform "$platform" -v "$volume":/data:ro -v "$backup_dir":/backup "$image" tar -C /data -czf "/backup/$(basename "$file")" .
+archived=$(date +%s)
 
 # An archive that is empty or unreadable is worse than no archive: check it before keeping it.
 size="$(wc -c < "$file" | tr -d ' ')"
-entries="$(docker run --rm -q -v "$backup_dir":/backup:ro "$image" sh -c "tar -tzf '/backup/$(basename "$file")' | wc -l")"
+entries="$(docker run --rm -q --platform "$platform" -v "$backup_dir":/backup:ro "$image" sh -c "tar -tzf '/backup/$(basename "$file")' | wc -l")"
 if [ "$size" -lt 1000000 ] || [ "$entries" -lt 5 ]; then
   rm -f "$file"
   echo "ERROR: the archive is not usable (size=$size bytes, entries=$entries); it was removed." >&2
@@ -47,4 +51,4 @@ start_stack
 trap - EXIT
 
 find "$backup_dir" -name 'obikargo-db-*.tar.gz' -mtime +"$keep_days" -delete
-echo "$(date -u '+%Y-%m-%dT%H:%M:%SZ') backup ok: $(basename "$file"), $((size / 1048576)) MB, $entries entries, $(( $(date +%s) - started )) s of downtime, kept $keep_days days"
+echo "$(date -u '+%Y-%m-%dT%H:%M:%SZ') backup ok: $(basename "$file"), $((size / 1048576)) MB, $entries entries, $(( $(date +%s) - started )) s of downtime (stop $((stopped - started)) s, archive $((archived - stopped)) s), kept $keep_days days"
