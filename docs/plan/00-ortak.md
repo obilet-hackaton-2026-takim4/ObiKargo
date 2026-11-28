@@ -155,6 +155,7 @@ Sözleşmeyi değiştirmen gerekirse: DTO'yu değiştir, `./scripts/export-opena
 | Admin (Vite) | `http://localhost:5174`, `/api` isteklerini API'ye iletir |
 | SQL Server | `localhost,1433`, kullanıcı `sa`, veritabanı `ObiKargo` |
 | Tam yığın | `docker compose --profile full up -d --build`: web 8081, admin 8082 |
+| Canlı ortam | `https://obikargo.co` (müşteri sitesi), `https://admin.obikargo.co` (panel), `https://obikargo.co/health`. `main`'e her push'ta otomatik dağıtılır. Bkz. `docs/deploy/canli-ortam.md` |
 
 Ayar anahtarları (ortam değişkeninde `:` yerine `__`): `ConnectionStrings:Default`, `Database:AutoMigrate`, `Database:Seed`, `Jwt:SigningKey`, `Capacity:*`, `Search:CacheSeconds` (30, 0 kapatır), `Simulation:Enabled`, `Simulation:IntervalSeconds`, `Simulation:OrdersPerTick`, `Seed:SiteAdminPassword`, `Seed:CompanyUserPassword`, `Llm:BaseUrl`, `Llm:ApiKey`, `Llm:Model`, `Smtp:*`, `Sentry:Dsn`, `Cors:AllowedOrigins`.
 

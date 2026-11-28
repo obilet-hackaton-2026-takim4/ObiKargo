@@ -1,89 +1,87 @@
-# =============================================================================
-# DEPLOY - HENÜZ YAPILANDIRILMADI (iskelet)
-# =============================================================================
-# Bu iş akışı yalnızca elle tetiklenir (Actions > Deploy > "Run workflow").
-# Secret'lar tanımlanmadan çalıştırılırsa ilk adımda açık bir hata mesajıyla durur
-# ve sunucuya hiçbir bağlantı kurulmaz.
+# Deploys the live environment (obikargo.co, admin.obikargo.co) to the team's server.
 #
-# Yapılacaklar (TODO):
-#   1. Depo ayarları > Secrets and variables > Actions altına şu secret'ları ekleyin
-#      (değerler ASLA bu dosyaya yazılmaz, yalnızca adlarıyla kullanılır):
-#        - DEPLOY_HOST     : sunucunun IP adresi ya da alan adı
-#        - DEPLOY_USER     : SSH kullanıcısı (docker grubunda olmalı)
-#        - DEPLOY_SSH_KEY  : bu kullanıcıya ait özel anahtar (parolasız, tercihen ed25519)
-#   2. Sunucuda Docker + Compose eklentisini kurun ve depoyu DEPLOY_USER'ın ev dizinine
-#      klonlayın. Farklı bir dizin kullanacaksanız aşağıdaki DEPLOY_PATH değerini güncelleyin.
-#   3. Sunucudaki depo kökünde .env dosyasını oluşturun (bkz. .env.example); en azından
-#      MSSQL_SA_PASSWORD ve JWT_SIGNING_KEY için güçlü, rastgele değerler verin.
-#   4. Sunucu git pull yapabilsin: depo özelse salt-okunur bir "deploy key" tanımlayın.
-#   5. Sunucunun güvenlik duvarında yalnızca gereken portları açın (8080 api, 8081 web,
-#      8082 admin); 1433'ü (SQL Server) dışarıya kapatın.
-#   6. (Önerilir) StrictHostKeyChecking=accept-new yerine sunucunun host anahtarını sabitleyin.
-#   7. SSH portu 22 değilse ssh komutuna "-p <port>" ekleyin.
-# =============================================================================
+# The job runs on a self-hosted runner that lives on the server itself (label "obikargo-prod"),
+# so no SSH keys or deploy keys are involved: actions/checkout uses the workflow's own token.
+# Runbook: docs/deploy/canli-ortam.md
+#
+# Rollback: run this workflow by hand and pick an older commit, branch or tag as "ref".
 
 name: Deploy
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      ref:
+        description: "Commit SHA, branch or tag to deploy. Defaults to main. Use it to roll back."
+        required: false
+        default: main
+        type: string
 
 permissions:
   contents: read
 
-# Aynı anda tek deploy çalışsın; süren deploy yarıda kesilmesin.
+# One deploy at a time; a running deploy is never cut in half.
 concurrency:
   group: deploy
   cancel-in-progress: false
 
 jobs:
   deploy:
-    name: Demo sunucusuna deploy
-    runs-on: ubuntu-latest
+    name: Deploy to the live server
+    runs-on: [self-hosted, obikargo-prod]
     timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
     env:
-      # TODO: Sunucudaki depo dizini (SSH kullanıcısının ev dizinine göre ya da mutlak yol).
-      DEPLOY_PATH: ObiKargo
+      DEPLOY_DIR: /home/ubuntu/ObiKargo
     steps:
-      - name: Secret'ları kontrol et
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      - uses: actions/checkout@v4
+        with:
+          # On a push this is the pushed ref; by hand it is whatever was asked for.
+          ref: ${{ inputs.ref || github.ref }}
+          # The runner is permanent, so do not leave the token in the checkout's git config.
+          persist-credentials: false
+
+      - name: Check the server configuration is present
         run: |
-          missing=0
-          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY; do
-            if [ -z "${!name}" ]; then
-              echo "::error::Deploy henüz yapılandırılmadı: '$name' secret'ı tanımlı değil."
-              missing=1
-            fi
-          done
-          if [ "$missing" -ne 0 ]; then
-            echo "Depo ayarları > Secrets and variables > Actions altına DEPLOY_HOST, DEPLOY_USER ve DEPLOY_SSH_KEY ekleyin (bkz. .github/workflows/deploy.yml başındaki TODO listesi)."
+          set -euo pipefail
+          if [ ! -f "$DEPLOY_DIR/.env" ]; then
+            echo "::error::$DEPLOY_DIR/.env is missing on the server. See docs/deploy/canli-ortam.md."
             exit 1
           fi
 
-      - name: SSH ile deploy
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      - name: Sync the source into the deploy directory
+        # The deploy directory is a plain folder, not a git checkout. .env lives only there.
         run: |
           set -euo pipefail
-          umask 077
-          key_file="$(mktemp "$RUNNER_TEMP/deploy_key.XXXXXX")"
-          known_hosts="$(mktemp "$RUNNER_TEMP/known_hosts.XXXXXX")"
-          trap 'rm -f "$key_file" "$known_hosts"' EXIT
-          # Anahtar geçici dosyaya yazılır (olası CRLF satır sonları temizlenir), iş bitince silinir.
-          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > "$key_file"
+          mkdir -p "$DEPLOY_DIR"
+          rsync -a --delete --exclude='/.git/' --exclude='/.env' "$GITHUB_WORKSPACE/" "$DEPLOY_DIR/"
 
-          ssh -i "$key_file" \
-            -o BatchMode=yes \
-            -o IdentitiesOnly=yes \
-            -o ConnectTimeout=15 \
-            -o StrictHostKeyChecking=accept-new \
-            -o UserKnownHostsFile="$known_hosts" \
-            "$DEPLOY_USER@$DEPLOY_HOST" \
-            "set -e; cd '$DEPLOY_PATH'; git pull --ff-only; docker compose --profile full up -d --build; docker compose --profile full ps"
+      - name: Build and start the stack
+        working-directory: ${{ env.DEPLOY_DIR }}
+        run: docker compose --profile full up -d --build
+
+      - name: Wait for the API
+        working-directory: ${{ env.DEPLOY_DIR }}
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 60); do
+            if curl -fsS --max-time 5 http://127.0.0.1:8080/health; then echo; exit 0; fi
+            sleep 5
+          done
+          echo "::error::The API did not become healthy within 5 minutes."
+          docker compose --profile full ps || true
+          exit 1
+
+      - name: Check the public address
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 12); do
+            if curl -fsS --max-time 10 https://obikargo.co/health; then echo; exit 0; fi
+            sleep 5
+          done
+          echo "::error::https://obikargo.co/health did not answer."
+          exit 1
+
+      - name: Remove dangling images
+        run: docker image prune -f

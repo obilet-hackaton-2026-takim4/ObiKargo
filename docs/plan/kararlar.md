@@ -4,6 +4,7 @@ Sözleşmeyi, şemayı ya da iş bölümünü etkileyen her karar buraya tek sat
 
 | Tarih | Karar | Kim |
 | --- | --- | --- |
+| 2026-11-28 | Canlı ortam: `obikargo.co` (müşteri sitesi), `admin.obikargo.co` (panel), `https://obikargo.co/health`. Sunucuya giriş yalnız Cloudflare Tunnel ile, gelen port açılmaz. `main`'e her push otomatik dağıtılır (sunucudaki self-hosted runner; PR açılmaz). SQL Server ARM sunucuda amd64 emülasyonunda çalışır. Bkz. `docs/deploy/canli-ortam.md`. | Taylan |
 | 2026-11-28 | C4 manuel durum geçişleri sözleşmedeki setle sınırlı: `ReadyForPickup → Delivered`, `Paid`/`Accepted → Cancelled`. `InTransit` ve `ReadyForPickup` simülasyondan gelir; `LoadedOnBus` elle işaretlenmez. | Taylan |
 | 2026-11-28 | MCP ucu "zaman kalırsa" katmanında. Destek botu MCP olmadan, backend içindeki doğrudan araç çağrısıyla çalışır. | Tufan |
 | 2026-11-28 | Gerçek ölçüm beyandan düşükse karta dummy iade kaydı (`Payment.Type = Refund`), yüksekse ek ücret (`ExtraCharge`). | Tufan |

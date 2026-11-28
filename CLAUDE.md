@@ -24,7 +24,7 @@ Otobüs firmalarının seferlerindeki boş bagaj kapasitesiyle duraklar arasınd
 | `docker-compose.yml`, `.github/`, `*/Dockerfile` | Çalıştırma ve CI | C |
 | `docs/api/openapi.json`, `*/src/api/schema.d.ts` | Üretilen sözleşme. Elle düzenlenmez | betik |
 
-Başka bir kolun klasöründe değişiklik gerekiyorsa küçük tut, PR açıklamasında belirt ve sahibine haber ver.
+Başka bir kolun klasöründe değişiklik gerekiyorsa küçük tut, commit mesajında belirt ve sahibine haber ver.
 
 ## Komutlar
 
@@ -48,13 +48,13 @@ Demo admin kullanıcıları `docs/plan/00-ortak.md` içinde.
 1. **Arayüz Türkçe, kod İngilizce.** Kullanıcıya görünen her metin Türkçe. Tanımlayıcılar, yorumlar ve commit mesajları İngilizce.
 2. **Gerçek veri yok.** Firma, sefer, plaka ve kişi adları kurgusaldır. İl, ilçe ve otobüs marka/modelleri gerçektir.
 3. **Şemanın tek sahibi A koludur.** Entity ve migration'ı yalnızca A değiştirir. Başka kol alan isterse A'dan ister. İki kişinin ürettiği migration'lar birleşmez.
-4. **Sözleşme tek doğruluk kaynağıdır.** Controller veya DTO değişince `./scripts/export-openapi.sh` çalıştır ve çıktıyı aynı PR'a koy. Var olan bir alanı kaldırıyor ya da yeniden adlandırıyorsan `docs/plan/kararlar.md` dosyasına bir satır yaz. İstemcilerde tel tipleri elle yazılmaz, `src/api/types.ts` içinden takma adla alınır.
+4. **Sözleşme tek doğruluk kaynağıdır.** Controller veya DTO değişince `./scripts/export-openapi.sh` çalıştır ve çıktıyı aynı commit'e koy. Var olan bir alanı kaldırıyor ya da yeniden adlandırıyorsan `docs/plan/kararlar.md` dosyasına bir satır yaz. İstemcilerde tel tipleri elle yazılmaz, `src/api/types.ts` içinden takma adla alınır.
 5. **Kapasite ve fiyat tek yerden hesaplanır:** `Domain/Capacity/CapacityCalculator` ve `Domain/Pricing/PriceCalculator`. Aynı formülü başka yerde yeniden yazma.
 6. **Firma kullanıcısı yalnızca kendi firmasını görür.** Firmaya ait veri okuyan her admin sorgusu `ICurrentUser.ScopeCompanyId(...)` üzerinden geçer. Başka firmanın kaydı için yanıt 404'tür.
 7. **Zaman UTC saklanır ve UTC taşınır.** "Gün" kavramı (arama tarihi, günlük rapor) Türkiye günüdür: `Common/IstanbulTime`. Arayüz saatleri Türkiye saatiyle gösterir.
 8. **Gizli bilgi commit edilmez.** Anahtarlar `.env` ve GitHub secret'larından gelir. `.env.example` yalnızca yer tutucu içerir.
 9. **`SampleData` geçicidir.** Bir uç gerçek veriye bağlanınca ilgili metodu ve `TODO(...)` yorumunu sil.
-10. **Küçük PR, yeşil CI.** `main` korumalıdır. Dal aç, küçük PR at, CI geçince birleştir. Kırık `main` üç kişiyi birden durdurur.
+10. **Küçük commit, yeşil CI.** PR açılmaz, doğrudan `main`'e push edilir. Push'tan önce yerelde `dotnet test api/ObiKargo.slnx` ve `npm run lint && npm run build` (web, admin) çalıştır. `main`'e her push canlıya dağıtılır; kırık bir `main` üç kişiyi ve canlı ortamı birden durdurur. Canlı ortam: `docs/deploy/canli-ortam.md`.
 11. **Kesme sırasına uy.** Omurga bitmeden tamamlayıcıya, tamamlayıcı bitmeden cilaya geçme. "Zaman kalırsa" işlerine (mobil, ek satış, MCP) ancak 2. kontrol noktasından sonra başlanır.
 
 ## Hata yanıtları

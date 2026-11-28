@@ -35,4 +35,4 @@ cd admin && npm run lint && npm run build
 
 ## Katkı
 
-Önce `CLAUDE.md` dosyasını, sonra `docs/plan/00-ortak.md` ve kendi kol dosyanı oku. `main` korumalıdır: dal aç, küçük PR at, CI geçince birleştir.
+Önce `CLAUDE.md` dosyasını, sonra `docs/plan/00-ortak.md` ve kendi kol dosyanı oku. `main`'e doğrudan push edilir: önce testleri çalıştır. Her push canlıya dağıtılır (`docs/deploy/canli-ortam.md`).
