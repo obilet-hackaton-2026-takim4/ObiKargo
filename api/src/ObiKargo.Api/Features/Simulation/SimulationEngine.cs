@@ -31,8 +31,14 @@ public sealed class SimulationEngine(
     public static readonly TimeSpan SeatSalesWindow = TimeSpan.FromHours(72);
 
     /// <summary>Simulated orders are booked on trips departing in this window from now.</summary>
-    public static readonly TimeSpan OrderWindowStart = TimeSpan.FromHours(2);
+    public static readonly TimeSpan OrderWindowStart = TimeSpan.FromMinutes(5);
     public static readonly TimeSpan OrderWindowEnd = TimeSpan.FromHours(48);
+
+    /// <summary>
+    /// The first order of each tick goes to a trip leaving within this window when there is one, so a freshly started
+    /// demo shows parcels on the road within minutes instead of hours.
+    /// </summary>
+    public static readonly TimeSpan SoonWindowEnd = TimeSpan.FromHours(3);
 
     /// <summary>Simulated senders bring their parcel to the counter this long before the boarding stop departs.</summary>
     public static readonly TimeSpan AutoAcceptLead = TimeSpan.FromMinutes(90);
@@ -200,7 +206,7 @@ public sealed class SimulationEngine(
 
         var candidates = await db.Trips.AsNoTracking()
             .Where(t => t.Status == TripStatus.Scheduled && t.DepartureAt >= from && t.DepartureAt <= until)
-            .Select(t => new { t.Id, StopIds = t.Stops.OrderBy(s => s.Sequence).Select(s => s.Id).ToList() })
+            .Select(t => new { t.Id, t.DepartureAt, StopIds = t.Stops.OrderBy(s => s.Sequence).Select(s => s.Id).ToList() })
             .ToListAsync(ct);
         candidates.RemoveAll(c => c.StopIds.Count < 2);
         if (candidates.Count == 0)
@@ -208,10 +214,13 @@ public sealed class SimulationEngine(
             return;
         }
 
+        var soon = candidates.Where(c => c.DepartureAt <= now + SoonWindowEnd).ToList();
+
         var booked = 0;
         for (var i = 0; i < count; i++)
         {
-            var trip = candidates[_random.Next(candidates.Count)];
+            var pool = i == 0 && soon.Count > 0 ? soon : candidates;
+            var trip = pool[_random.Next(pool.Count)];
             var fromIndex = _random.Next(0, trip.StopIds.Count - 1);
             var toIndex = _random.Next(fromIndex + 1, trip.StopIds.Count);
 

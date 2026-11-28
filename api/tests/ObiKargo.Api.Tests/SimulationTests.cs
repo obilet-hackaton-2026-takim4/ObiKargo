@@ -385,7 +385,7 @@ public class SimulationTests(SimulationTests.Fixture fixture) : IClassFixture<Si
 
             var trip = await WithDbAsync(db => db.Trips.AsNoTracking().Include(t => t.Stops).SingleAsync(t => t.Id == request.TripId));
             Assert.Equal(TripStatus.Scheduled, trip.Status);
-            Assert.InRange(trip.DepartureAt, now.AddHours(2), now.AddHours(48));
+            Assert.InRange(trip.DepartureAt, now.AddMinutes(5), now.AddHours(48));
             var from = Assert.Single(trip.Stops, s => s.Id == request.FromStopId);
             var to = Assert.Single(trip.Stops, s => s.Id == request.ToStopId);
             Assert.True(from.Sequence < to.Sequence);
