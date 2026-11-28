@@ -193,15 +193,51 @@ export const legalDocuments = {
   },
   'cerez-politikasi': {
     title: 'Çerez Politikası',
-    description: 'ObiKargo çerez politikası (örnek metin).',
+    description: 'ObiKargo sitesinde çerez ve benzeri teknolojilerin kullanımı, amaçları ve tarayıcı tercihlerinizi nasıl yöneteceğiniz.',
     sections: [
       {
-        heading: 'Çerez nedir?',
-        body: 'Çerezler, ziyaret ettiğiniz sitelerin tarayıcınıza kaydettiği küçük metin dosyalarıdır.',
+        heading: 'Politika kimi kapsar?',
+        body: 'Bu politika, obikargo.co adresindeki ObiKargo sitesi ile bu site üzerinden açılan canlı destek penceresini ve destek talebi formunu kapsar. Sitedeki bağlantılarla gittiğiniz başka sitelerin çerez uygulamaları ObiKargo’nun sorumluluğunda değildir; o sitelerin kendi politikalarına bakmanızı öneririz.',
       },
       {
-        heading: 'Hangi çerezleri kullanıyoruz?',
-        body: 'Bu sitede yalnızca sitenin çalışması için zorunlu olan çerezler kullanılır; reklam veya izleme çerezi kullanılmaz.',
+        heading: 'Çerez nedir?',
+        body: 'Çerez, bir siteyi ziyaret ettiğinizde tarayıcınıza kaydedilen küçük bir metin dosyasıdır. Site bu dosya sayesinde sizi sonraki ziyaretinizde yeniden tanıyabilir. Aynı amaçla kullanılan yerel depolama (localStorage), oturum depolaması (sessionStorage) ve izleme pikselleri gibi yöntemler de “çerez ve benzeri teknolojiler” olarak anılır.',
+      },
+      {
+        heading: 'Çerez türleri nelerdir?',
+        body: 'Çerezler, işlevlerine göre adlandırılır. Oturum çerezleri tarayıcıyı kapattığınızda silinir; kalıcı çerezler belirli bir süre ya da siz silene kadar kalır. Zorunlu çerezler olmadan site çalışmaz. İşlevsel çerezler dil ya da görünüm gibi seçimlerinizi hatırlar. İstatistik çerezleri sitenin nasıl kullanıldığını anonim olarak ölçer. Reklam ve izleme çerezleri ise farklı siteler arasındaki dolaşımınızı izleyerek size reklam gösterilmesini sağlar. Aşağıdaki başlıklarda bu türlerden hangilerinin ObiKargo sitesinde bulunduğu tek tek açıklanır.',
+      },
+      {
+        heading: 'Bu sitede çerez kullanılıyor mu?',
+        body: 'Şu anki hâliyle ObiKargo sitesi çerez kullanmaz. Sayfalar tarayıcınızın yerel ya da oturum depolamasına bir şey yazmaz; giriş bilgisi ya da tercih hatırlama gibi çerez gerektiren bir özellik yoktur. Yazı tipi ve simgeler dahil tüm içerik ObiKargo ile birlikte dağıtılır; reklam, izleme, istatistik ya da sosyal medya aracı eklenmez.',
+      },
+      {
+        heading: 'Üçüncü taraf içerik',
+        body: 'Sitede başka bir sağlayıcıdan yüklenen harita, video, sohbet eklentisi ya da sosyal medya düğmesi yoktur. Bu tür ekler, eklentiyi yayımlayan şirketin kendi çerezlerini tarayıcınıza bırakabilir. İleride böyle bir ek içerik eklenirse bu politika, eklenmeden önce güncellenir ve gerekiyorsa izniniz alınır.',
+      },
+      {
+        heading: 'Canlı destek sohbeti',
+        body: 'Sağ alt köşedeki destek penceresine yazdıklarınız, yanıt üretebilmek için ObiKargo’nun destek asistanına ve bu asistanın kullandığı yapay zekâ hizmetine iletilir. Sohbet içeriği tarayıcınızda yalnızca o sayfa açıkken tutulur; sayfayı yenilediğinizde ya da kapattığınızda silinir. Bu iletişim çerezle yapılmaz. Ayrıntıları KVKK Aydınlatma Metni’nde bulabilirsiniz.',
+      },
+      {
+        heading: 'Otomatik olarak işlenen bilgiler',
+        body: 'Çerez kullanılmasa da her internet sitesi gibi obikargo.co da bazı teknik bilgiler kaydeder: IP adresiniz, tarayıcı ve cihaz türünüz, istek zamanı ve istediğiniz sayfalar. Bu bilgiler sitenin çalışması, güvenliğinin sağlanması ve aşırı kullanımın engellenmesi için işlenir. Bunlar çerez değildir; size eksiksiz bilgi vermek için burada belirtilmiştir.',
+      },
+      {
+        heading: 'Altyapı sağlayıcıları',
+        body: 'Siteye ulaşım, bir içerik dağıtım ve güvenlik ağı üzerinden sağlanır. Bu tür ağlar siteleri saldırılardan korumak için zaman zaman kısa ömürlü teknik çerezler kullanabilir. Bu tür çerezler tercihlerinizi izlemez ve reklam amacı taşımaz; ObiKargo onlara erişemez. Böyle bir çerez bırakılmaya başlanırsa bu sayfa güncellenir.',
+      },
+      {
+        heading: 'İleride çerez kullanılırsa',
+        body: 'Çerez ya da benzeri bir teknoloji kullanılması gerekirse bu, yalnızca şu amaçlarla yapılır: sitenin çalışması için zorunlu olanlar (güvenlik ve yük dengeleme), tercihlerinizi hatırlayanlar ve sitenin nasıl kullanıldığını anonim olarak ölçenler. Reklam ya da farklı siteler arası izleme amaçlı çerezler, yasa gereği izin alınmadan kullanılmaz. Bu durumda size çerezler hakkında önceden bilgi verilir ve tercihlerinizi saklı tutmanız için bir araç sunulur.',
+      },
+      {
+        heading: 'Tercihlerinizi nasıl yönetirsiniz?',
+        body: 'Çerezleri tarayıcınızın ayarlarından silebilir, yeni çerezleri engelleyebilir ya da her çerez için size sorulmasını sağlayabilirsiniz. Bu ayarlar ObiKargo’nun çalışmasını etkilemez; çünkü sitenin işleyişi çerezlere bağlı değildir. Ayarların nerede olduğu tarayıcıdan tarayıcıya değişir; ayrıntıları tarayıcınızın yardım bölümünde bulabilirsiniz. Gizli gezinme penceresi kullanırsanız, o pencerede bırakılan çerezler pencereyi kapattığınızda silinir.',
+      },
+      {
+        heading: 'Değişiklikler ve iletişim',
+        body: 'Bu politika, sitenin kullandığı teknolojiler değiştiğinde güncellenir. Güncel sürüm her zaman obikargo.co/cerez-politikasi adresinde yayımlanır. Sorularınız için destek@obikargo.co adresine yazabilirsiniz.',
       },
     ],
   },
