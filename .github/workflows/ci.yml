@@ -83,3 +83,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate
         run: ./scripts/check-compose.sh
+
+  workflows:
+    name: Workflows (actionlint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint
+        run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:latest -color=false

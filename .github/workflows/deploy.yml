@@ -9,8 +9,11 @@
 name: Deploy
 
 on:
-  push:
+  # Starts by itself right after "CI" has finished on main, and only when it succeeded: a red main is never deployed.
+  workflow_run:
+    workflows: ["CI"]
     branches: [main]
+    types: [completed]
   workflow_dispatch:
     inputs:
       ref:
@@ -30,6 +33,8 @@ concurrency:
 jobs:
   deploy:
     name: Deploy to the live server
+    # A failed or cancelled CI run on main must not reach the server.
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: [self-hosted, obikargo-prod]
     timeout-minutes: 30
     env:
@@ -37,8 +42,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # On a push this is the pushed ref; by hand it is whatever was asked for.
-          ref: ${{ inputs.ref || github.ref }}
+          # After CI this is the commit CI ran on; by hand it is whatever was asked for.
+          ref: ${{ inputs.ref || github.event.workflow_run.head_sha || github.ref }}
           # The runner is permanent, so do not leave the token in the checkout's git config.
           persist-credentials: false
 
