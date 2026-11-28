@@ -3,7 +3,7 @@ import PageHeader from '../components/PageHeader'
 import TicketForm from '../components/TicketForm'
 import { useDocumentMeta } from '../hooks/useDocumentMeta'
 
-/** Contact page: fictional contact channels plus the real support ticket form (C7 backend). */
+/** Contact page: support e-mail plus the real support ticket form (C7 backend). */
 export default function ContactPage() {
   useDocumentMeta(
     'İletişim',
@@ -24,17 +24,14 @@ export default function ContactPage() {
           </h2>
           <p>
             E-posta:{' '}
-            <a href="mailto:destek@obikargo.example" className="link">
-              destek@obikargo.example
+            <a href="mailto:destek@obikargo.co" className="link">
+              destek@obikargo.co
             </a>
           </p>
           <p className="flex items-start gap-2">
             <MessageCircle className="mt-0.5 size-4 shrink-0 text-brand-700" aria-hidden="true" />
             Hızlı yanıt için sayfanın sağ alt köşesindeki <strong>Destek</strong> düğmesinden bize
             yazabilirsiniz.
-          </p>
-          <p className="text-sm text-slate-500">
-            Bu sayfadaki iletişim bilgileri hackathon için hazırlanmış örnek bilgilerdir.
           </p>
         </div>
 
