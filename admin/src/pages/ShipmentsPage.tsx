@@ -1,12 +1,310 @@
-import { PlaceholderPage } from '../components/PlaceholderPage'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { api, getErrorMessage } from '../api/client'
+import type { Company, Paged, ShipmentListItem } from '../api/types'
+import { useAuth } from '../auth/useAuth'
+import { ErrorNotice } from '../components/ErrorNotice'
+import { PageHeader } from '../components/PageHeader'
+import { Pagination } from '../components/Pagination'
+import { StatusBadge } from '../components/StatusBadge'
+import { formatDateTime, formatMoney, formatSignedMoney } from '../lib/format'
+import { formatMeasurement, ORDER_STATUS_OPTIONS, priceDifferenceClass } from '../lib/shipments'
+import { useDebouncedValue } from '../lib/useDebouncedValue'
+
+const PAGE_SIZE = 20
+const COLUMN_COUNT = 10
+
+interface Filters {
+  status: string
+  date: string
+  companyId: string
+}
+
+const EMPTY_FILTERS: Filters = { status: '', date: '', companyId: '' }
+
+const fieldClass =
+  'mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm shadow-xs focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none'
+
+const labelClass = 'block text-sm font-medium text-slate-700'
 
 export function ShipmentsPage() {
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const isSiteAdmin = user?.isSiteAdmin === true
+
+  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
+  const [page, setPage] = useState(1)
+  // Typing a tracking number must not fire a request per key.
+  const [trackingInput, setTrackingInput] = useState('')
+  const debouncedTracking = useDebouncedValue(trackingInput)
+
+  const companiesQuery = useQuery({
+    queryKey: ['admin', 'companies'],
+    queryFn: ({ signal }) => api.get<Company[]>('/api/admin/companies', { signal }),
+    enabled: isSiteAdmin,
+    staleTime: 5 * 60_000,
+  })
+
+  const shipmentsQuery = useQuery({
+    queryKey: ['admin', 'shipments', filters.status, filters.date, debouncedTracking, filters.companyId, page],
+    queryFn: ({ signal }) =>
+      api.get<Paged<ShipmentListItem>>('/api/admin/shipments', {
+        query: {
+          status: filters.status,
+          date: filters.date,
+          trackingNumber: debouncedTracking,
+          companyId: filters.companyId,
+          page,
+          pageSize: PAGE_SIZE,
+        },
+        signal,
+      }),
+    placeholderData: keepPreviousData,
+  })
+
+  function updateFilter(key: keyof Filters, value: string) {
+    setFilters((current) => ({ ...current, [key]: value }))
+    setPage(1)
+  }
+
+  function updateTrackingInput(value: string) {
+    setTrackingInput(value)
+    setPage(1)
+  }
+
+  function clearFilters() {
+    setFilters(EMPTY_FILTERS)
+    setTrackingInput('')
+    setPage(1)
+  }
+
+  const hasFilters = Object.values(filters).some((value) => value !== '') || trackingInput !== ''
+  const data = shipmentsQuery.data
+
   return (
-    <PlaceholderPage
-      title="Kargo Hareketleri"
-      description="Kargolar durum, takip numarası ve tarihe göre filtrelenerek listelenecek; satıra tıklanınca kargo detayına gidilecek."
-      endpoints={['GET /api/admin/shipments?status&trackingNumber&date&page&pageSize']}
-      notes={['Detay sayfasının rotası hazır: /kargolar/:orderId (ShipmentDetailPage).']}
-    />
+    <>
+      <PageHeader title="Kargo Hareketleri" />
+
+      <div className="space-y-4">
+        <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-baseline gap-3">
+              <h2 className="text-sm font-semibold text-slate-900">Filtreler</h2>
+              {shipmentsQuery.isFetching && !shipmentsQuery.isPending && (
+                <span className="text-xs text-slate-500">Güncelleniyor…</span>
+              )}
+            </div>
+            {hasFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="text-sm font-medium text-indigo-700 hover:underline"
+              >
+                Filtreleri temizle
+              </button>
+            )}
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <label htmlFor="status" className={labelClass}>
+                Durum
+              </label>
+              <select
+                id="status"
+                value={filters.status}
+                onChange={(event) => updateFilter('status', event.target.value)}
+                className={fieldClass}
+              >
+                <option value="">Tüm durumlar</option>
+                {ORDER_STATUS_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="date" className={labelClass}>
+                Sefer tarihi
+              </label>
+              <input
+                id="date"
+                type="date"
+                value={filters.date}
+                onChange={(event) => updateFilter('date', event.target.value)}
+                className={fieldClass}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="trackingNumber" className={labelClass}>
+                Takip numarası
+              </label>
+              <input
+                id="trackingNumber"
+                type="search"
+                value={trackingInput}
+                onChange={(event) => updateTrackingInput(event.target.value)}
+                placeholder="OBK…"
+                autoComplete="off"
+                className={fieldClass}
+              />
+            </div>
+
+            {isSiteAdmin && (
+              <div>
+                <label htmlFor="companyId" className={labelClass}>
+                  Firma
+                </label>
+                <select
+                  id="companyId"
+                  value={filters.companyId}
+                  onChange={(event) => updateFilter('companyId', event.target.value)}
+                  disabled={companiesQuery.isPending}
+                  className={fieldClass}
+                >
+                  <option value="">
+                    {companiesQuery.isPending ? 'Firmalar yükleniyor…' : 'Tüm firmalar'}
+                  </option>
+                  {(companiesQuery.data ?? []).map((company) => (
+                    <option key={company.id} value={company.id}>
+                      {company.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {shipmentsQuery.isError ? (
+          <ErrorNotice message={getErrorMessage(shipmentsQuery.error)} onRetry={() => void shipmentsQuery.refetch()} />
+        ) : (
+          <div className="rounded-lg border border-slate-200 bg-white shadow-sm">
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-slate-200 text-sm">
+                <thead className="bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                  <tr>
+                    <th scope="col" className="px-4 py-3">
+                      Takip no
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      Durum
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      Firma
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      Gönderici → Alıcı
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      Nereden → Nereye
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      Sefer kalkışı
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      Beyan / gerçek
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-right">
+                      Tutar
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-right">
+                      Fark
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      Kayıt
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {shipmentsQuery.isPending ? (
+                    <tr>
+                      <td colSpan={COLUMN_COUNT} className="px-4 py-10 text-center text-slate-500">
+                        Kargolar yükleniyor…
+                      </td>
+                    </tr>
+                  ) : !data || data.items.length === 0 ? (
+                    <tr>
+                      <td colSpan={COLUMN_COUNT} className="px-4 py-10 text-center text-slate-500">
+                        Bu filtrelerle eşleşen kargo bulunamadı.
+                      </td>
+                    </tr>
+                  ) : (
+                    data.items.map((shipment) => (
+                      <tr
+                        key={shipment.orderId}
+                        onClick={() => navigate(`/kargolar/${shipment.orderId}`)}
+                        className="cursor-pointer hover:bg-slate-50"
+                      >
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <Link
+                            to={`/kargolar/${shipment.orderId}`}
+                            onClick={(event) => event.stopPropagation()}
+                            className="font-mono text-sm font-medium text-indigo-700 hover:underline"
+                          >
+                            {shipment.trackingNumber}
+                          </Link>
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <StatusBadge status={shipment.status} label={shipment.statusText} />
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-slate-700">{shipment.companyName}</td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span className="block text-slate-900">{shipment.senderName}</span>
+                          <span className="block text-xs text-slate-500">→ {shipment.receiverName}</span>
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-slate-700">
+                          {shipment.fromCity} → {shipment.toCity}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-slate-700">
+                          {formatDateTime(shipment.tripDepartureAt)}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span className="block text-xs text-slate-500">
+                            Beyan: {formatMeasurement(shipment.declaredKg, shipment.declaredDesi)}
+                          </span>
+                          <span className="block text-xs text-slate-500">
+                            Gerçek: {formatMeasurement(shipment.actualKg, shipment.actualDesi)}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right whitespace-nowrap font-medium text-slate-900">
+                          {formatMoney(shipment.totalPrice)}
+                        </td>
+                        <td
+                          className={`px-4 py-3 text-right whitespace-nowrap font-medium ${priceDifferenceClass(
+                            shipment.priceDifference,
+                          )}`}
+                        >
+                          {shipment.priceDifference === null ? '—' : formatSignedMoney(shipment.priceDifference)}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-slate-700">
+                          {formatDateTime(shipment.createdAt)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {data && (
+              <div className="border-t border-slate-200 px-4 py-3">
+                <Pagination
+                  page={page}
+                  pageSize={PAGE_SIZE}
+                  totalCount={data.totalCount}
+                  onPageChange={setPage}
+                  disabled={shipmentsQuery.isFetching}
+                />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </>
   )
 }
