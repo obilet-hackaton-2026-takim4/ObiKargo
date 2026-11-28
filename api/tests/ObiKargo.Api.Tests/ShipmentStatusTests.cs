@@ -110,12 +110,17 @@ public class ShipmentStatusTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(order.ToStationName, delivered.StationName);
         Assert.True(delivered.OccurredAt > DateTime.UtcNow.AddMinutes(-5));
 
-        // The change is persisted and a second manual move is rejected.
+        // The change is persisted and a second manual move is rejected without writing anything.
         var fresh = await admin.GetFromJsonAsync<ShipmentDetail>($"/api/admin/shipments/{order.Id}");
         Assert.Equal("Delivered", fresh!.Shipment.Status);
 
         var again = await admin.PostAsJsonAsync($"/api/admin/shipments/{order.Id}/status", Move("Delivered"));
         Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+
+        // The rejected move wrote nothing: still exactly one delivered event.
+        var unchanged = await admin.GetFromJsonAsync<ShipmentDetail>($"/api/admin/shipments/{order.Id}");
+        Assert.Equal(fresh!.Events.Count, unchanged!.Events.Count);
+        Assert.Single(unchanged.Events, e => e.Type == nameof(ShipmentEventType.Delivered));
     }
 
     [Fact]
@@ -140,6 +145,25 @@ public class ShipmentStatusTests(ApiFactory factory) : IClassFixture<ApiFactory>
             Assert.Equal(order.FromCity, cancelled.CityName);
             Assert.Equal(order.FromStationName, cancelled.StationName);
         }
+    }
+
+    [Fact]
+    public async Task A_second_cancellation_is_409_and_writes_nothing()
+    {
+        var companyId = await CompanyIdAsync(0);
+        var order = await CreateOrderAsync(companyId, "OBK9000000121", OrderStatus.Paid);
+        var (admin, _) = await SignInAsync(DbSeeder.SiteAdminEmail, ApiFactory.SiteAdminPassword);
+
+        var first = await admin.PostAsJsonAsync($"/api/admin/shipments/{order.Id}/status", Move("Cancelled"));
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+
+        var second = await admin.PostAsJsonAsync($"/api/admin/shipments/{order.Id}/status", Move("Cancelled"));
+
+        // The second cancellation is rejected and writes nothing: no second cancelled event.
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        var fresh = await admin.GetFromJsonAsync<ShipmentDetail>($"/api/admin/shipments/{order.Id}");
+        Assert.Equal("Cancelled", fresh!.Shipment.Status);
+        Assert.Single(fresh.Events, e => e.Type == nameof(ShipmentEventType.Cancelled));
     }
 
     [Theory]

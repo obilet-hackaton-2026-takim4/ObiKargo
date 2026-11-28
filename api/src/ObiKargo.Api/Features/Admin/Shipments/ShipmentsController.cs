@@ -212,6 +212,7 @@ public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUse
     /// <summary>
     /// The company weighs/measures the parcel at drop-off and enters the real values. The server recalculates the price
     /// with the tariff copy stored on the order and records an extra charge or a (dummy) card refund for the difference.
+    /// The paid state is claimed atomically inside the transaction, so two concurrent measurements cannot both win.
     /// </summary>
     [HttpPost("{orderId:int}/measure")]
     [HasPermission(Permissions.ShipmentsMeasure)]
@@ -241,9 +242,16 @@ public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUse
         // The SQL Server provider retries transient failures, which only works with user transactions inside the
         // execution strategy (see IReservationService remarks).
         var strategy = db.Database.CreateExecutionStrategy();
-        var response = await strategy.ExecuteAsync(async token =>
+        var response = await strategy.ExecuteAsync<MeasureResponse?>(async token =>
         {
             await using var tx = await db.Database.BeginTransactionAsync(token);
+
+            // First mover wins: only the request that flips Paid -> Accepted inside the transaction gets to measure.
+            // A concurrent measure or status change on the same order sees zero rows here and loses.
+            if (!await ClaimStatusAsync(order.Id, OrderStatus.Paid, OrderStatus.Accepted, token))
+            {
+                return null;
+            }
 
             // A5: moves the reserved load to the real values on the journey's segments and sets Cargo.ActualKg/ActualDesi.
             await reservations.ApplyMeasurementAsync(order.Id, request.ActualKg, request.ActualDesi, token);
@@ -284,6 +292,12 @@ public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUse
             return new MeasureResponse(
                 order.Id, order.DeclaredPrice, settlement.ActualPrice, settlement.Difference, settlement.Kind.ToString());
         }, ct);
+
+        // The claim was lost: the order moved between the read above and the transaction, so it cannot be measured.
+        if (response is null)
+        {
+            return MeasureConflict(await CurrentStatusAsync(orderId, ct) ?? order.Status);
+        }
 
         return Ok(response);
     }
@@ -355,19 +369,51 @@ public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUse
 
         if (order.Status != OrderStatus.Paid)
         {
-            return (Problem(
-                statusCode: StatusCodes.Status409Conflict,
-                title: "Ölçüm yapılamaz",
-                detail: $"Bu gönderi {TrackingTexts.Status(order.Status)} durumunda; ölçüm yalnızca " +
-                    $"'{TrackingTexts.Status(OrderStatus.Paid)}' durumundaki gönderilere yapılabilir."), null!);
+            return (MeasureConflict(order.Status), null!);
         }
 
         return (null, order);
     }
 
+    /// <summary>The 409 answer for a measurement that cannot happen: the order is no longer in the 'Paid' state.</summary>
+    private ActionResult MeasureConflict(OrderStatus current) => Problem(
+        statusCode: StatusCodes.Status409Conflict,
+        title: "Ölçüm yapılamaz",
+        detail: $"Bu gönderi {TrackingTexts.Status(current)} durumunda; ölçüm yalnızca " +
+            $"'{TrackingTexts.Status(OrderStatus.Paid)}' durumundaki gönderilere yapılabilir.");
+
+    /// <summary>
+    /// Atomically moves the order to <paramref name="to"/> only while it is still in <paramref name="from"/>.
+    /// The conditional UPDATE takes the row's write lock, so a concurrent measure/status call sees zero rows and loses.
+    /// </summary>
+    /// <remarks>
+    /// Runs inside the caller's transaction and does not touch tracked entities: the caller re-assigns the same
+    /// values, so SaveChanges writes them afterwards as a matching UPDATE in the same transaction.
+    /// </remarks>
+    private async Task<bool> ClaimStatusAsync(int orderId, OrderStatus from, OrderStatus to, CancellationToken ct) =>
+        await db.Orders
+            .Where(o => o.Id == orderId && o.Status == from)
+            .ExecuteUpdateAsync(s => s.SetProperty(o => o.Status, to), ct) > 0;
+
+    /// <summary>The order's status as the database holds it right now, for the message after a lost claim.</summary>
+    private async Task<OrderStatus?> CurrentStatusAsync(int orderId, CancellationToken ct) =>
+        await db.Orders
+            .AsNoTracking()
+            .Where(o => o.Id == orderId)
+            .Select(o => (OrderStatus?)o.Status)
+            .SingleOrDefaultAsync(ct);
+
+    /// <summary>The 409 answer for a manual move that cannot happen from the order's current state.</summary>
+    private ActionResult StatusChangeConflict(OrderStatus current, OrderStatus target) => Problem(
+        statusCode: StatusCodes.Status409Conflict,
+        title: "Durum değişikliği yapılamaz",
+        detail: $"Bu gönderi {TrackingTexts.Status(current)} durumunda; " +
+            $"{TrackingTexts.Status(target)} durumuna elle geçilemez.");
+
     /// <summary>
     /// Manual status moves (docs/plan/kararlar.md): ReadyForPickup -> Delivered and Paid/Accepted -> Cancelled.
     /// InTransit and ReadyForPickup come from the simulation, so they have no action here.
+    /// The transition is claimed atomically inside a transaction, so two concurrent calls cannot both win.
     /// </summary>
     [HttpPost("{orderId:int}/status")]
     [HasPermission(Permissions.ShipmentsMeasure)]
@@ -395,13 +441,10 @@ public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUse
             return ShipmentNotFound();
         }
 
-        if (!IsAllowedManualTransition(order.Status, target))
+        var from = order.Status;
+        if (!IsAllowedManualTransition(from, target))
         {
-            return Problem(
-                statusCode: StatusCodes.Status409Conflict,
-                title: "Durum değişikliği yapılamaz",
-                detail: $"Bu gönderi {TrackingTexts.Status(order.Status)} durumunda; " +
-                    $"{TrackingTexts.Status(target)} durumuna elle geçilemez.");
+            return StatusChangeConflict(from, target);
         }
 
         ShipmentEvent StatusEvent() => new()
@@ -411,26 +454,39 @@ public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUse
             OccurredAt = DateTime.UtcNow,
         };
 
-        if (target == OrderStatus.Cancelled)
+        // The move must win atomically: a concurrent measure or status change on the same order must lose. The SQL
+        // Server provider retries transient failures, which only works with user transactions inside the execution
+        // strategy (see IReservationService remarks).
+        var strategy = db.Database.CreateExecutionStrategy();
+        var claimed = await strategy.ExecuteAsync<bool>(async token =>
         {
-            // A cancellation frees the order's booked kg/desi on the trip segments via A5. It runs BEFORE the status
-            // change (ReleaseAsync is a no-op for an already-cancelled order) and in the same transaction.
-            var strategy = db.Database.CreateExecutionStrategy();
-            await strategy.ExecuteAsync(async token =>
+            await using var tx = await db.Database.BeginTransactionAsync(token);
+
+            // First mover wins: only the request that flips 'from' -> target inside the transaction performs the move.
+            if (!await ClaimStatusAsync(order.Id, from, target, token))
             {
-                await using var tx = await db.Database.BeginTransactionAsync(token);
+                return false;
+            }
+
+            // A cancellation frees the order's booked kg/desi on the trip segments via A5, in the same transaction.
+            // It runs after the claim: the tracked order still carries the pre-claim status, so the release is not
+            // mistaken for a no-op (ReleaseAsync skips already-cancelled orders).
+            if (target == OrderStatus.Cancelled)
+            {
                 await reservations.ReleaseAsync(order.Id, token);
-                order.Status = target;
-                order.Events.Add(StatusEvent());
-                await db.SaveChangesAsync(token);
-                await tx.CommitAsync(token);
-            }, ct);
-        }
-        else
-        {
+            }
+
             order.Status = target;
             order.Events.Add(StatusEvent());
-            await db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(token);
+            await tx.CommitAsync(token);
+            return true;
+        }, ct);
+
+        // The claim was lost: the order moved between the read above and the transaction, so the move is refused.
+        if (!claimed)
+        {
+            return StatusChangeConflict(await CurrentStatusAsync(orderId, ct) ?? from, target);
         }
 
         return Ok(MapDetail(order));

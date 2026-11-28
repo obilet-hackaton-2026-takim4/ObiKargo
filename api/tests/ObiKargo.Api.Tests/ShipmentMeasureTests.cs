@@ -190,15 +190,18 @@ public class ShipmentMeasureTests(ApiFactory factory) : IClassFixture<ApiFactory
     }
 
     [Fact]
-    public async Task Second_measurement_is_409()
+    public async Task Second_measurement_is_409_and_writes_nothing()
     {
         var trip = await FindTripAsync();
         var booked = await BookAsync(trip, 5m, 9m);
         var (admin, _) = await SignInAsync(DbSeeder.SiteAdminEmail, ApiFactory.SiteAdminPassword);
 
+        // max(kg, desi) moves from 9 to 10, so the winning measurement really settles an extra charge.
         var first = await admin.PostAsJsonAsync(
-            $"/api/admin/shipments/{booked.OrderId}/measure", new { actualKg = 6m, actualDesi = 9m });
-        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+            $"/api/admin/shipments/{booked.OrderId}/measure", new { actualKg = 6m, actualDesi = 10m });
+
+        // Snapshot of the order right after the winning measurement, to compare with the rejected second call.
+        var measured = await GetOrderAsync(booked.OrderId);
 
         var second = await admin.PostAsJsonAsync(
             $"/api/admin/shipments/{booked.OrderId}/measure", new { actualKg = 7m, actualDesi = 9m });
@@ -207,9 +210,14 @@ public class ShipmentMeasureTests(ApiFactory factory) : IClassFixture<ApiFactory
         var problem = await second.Content.ReadFromJsonAsync<ProblemDetails>();
         Assert.False(string.IsNullOrEmpty(problem!.Title));
 
-        // The second attempt changed nothing.
+        // The second attempt wrote nothing: no second settlement payment, no second event, no price rewrite.
         var order = await GetOrderAsync(booked.OrderId);
         Assert.Equal(6m, order.Cargo.ActualKg);
+        Assert.Equal(measured.TotalPrice, order.TotalPrice);
+        Assert.Equal(measured.Payments.Count, order.Payments.Count);
+        Assert.Equal(measured.Events.Count, order.Events.Count);
+        Assert.Single(order.Payments, p => p.Type == PaymentType.ExtraCharge);
+        Assert.Single(order.Events, e => e.Type == ShipmentEventType.AcceptedAtStation);
     }
 
     [Fact]
