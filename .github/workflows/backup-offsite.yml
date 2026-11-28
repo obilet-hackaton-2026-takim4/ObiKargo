@@ -1,0 +1,119 @@
+# Copies the nightly database backup off the server, into GitHub Actions artifact storage.
+#
+# WHY. Before this workflow the only copy of a backup was the one on the server's own disk, next to the database
+# it protects: lose the server or its disk, and the backups are lost with it. Every night the cron job on the
+# server runs scripts/backup-db.sh and leaves ~/obikargo-backups/obikargo-db-<UTC timestamp>.tar.gz. This
+# workflow takes the newest of those archives and uploads it, unchanged, as an artifact of its own run, where
+# GitHub keeps it for 14 days.
+#
+# THE FIRST TWO STEPS ARE THE BACKUP'S MONITOR. Nothing else watches the nightly cron job. The first step fails
+# when there is no archive or when the newest one is older than a day, the second when the archive cannot be
+# read or does not list the database files. A SCHEDULED run that fails therefore means "no usable backup from
+# last night": look at ~/obikargo-backups/backup.log on the server.
+#
+# ALERT PATH. A failed SCHEDULED run makes GitHub mail its "workflow failed" notification. That goes to one
+# account, not to every repository admin: the user who created this workflow (the author of the commit that
+# adds this file) or, once someone else edits the cron line, to that editor, and only while that account's
+# own notification settings (github.com/settings/notifications, "Actions") are not "Don't notify". A run
+# started by hand mails whoever started it.
+#
+# COST. The job runs on the self-hosted runner on the server, so it uses none of the hosted minutes. Artifact
+# storage counts against the 500 MB included for a private repository on GitHub Free, a quota that every
+# artifact of the organization shares: one archive is about 9 MB, so 14 days are roughly 130 MB. Do not raise
+# retention-days without doing this arithmetic.
+#
+# THE ARCHIVE IS THE DATABASE. It is the whole data volume of SQL Server, so this workflow uploads it as it is
+# and never extracts, prints or opens it: the log shows file names and sizes only. Anyone with read access to
+# the repository can download an artifact from the run page, so a copy is as sensitive as the database itself.
+# No secrets are needed: the workflow's own token is enough to upload an artifact.
+#
+# Runbook: docs/deploy/canli-ortam.md ("Yedek")
+
+name: Off-site backup
+
+on:
+  schedule:
+    # The backup itself is cron "30 1 * * *" on the server and takes about a minute. 02:41 UTC is after it and
+    # off the busy minutes (:00, :15, :30, :45), around which GitHub queues scheduled runs late.
+    - cron: '41 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    name: Upload last night's database backup to GitHub (off-site copy)
+    runs-on: [self-hosted, obikargo-prod]
+    timeout-minutes: 10
+    steps:
+      - name: Check that last night's backup exists
+        id: backup
+        run: |
+          set -euo pipefail
+          backup_dir="$HOME/obikargo-backups"
+          # "Older than a day" is the alarm, and the two clocks set the margin. The archive is written at 01:30
+          # UTC and this workflow runs at 02:41 UTC, so last night's archive is about 1 h 10 min old here. When
+          # the nightly cron did not run, the newest one is yesterday's, about 25 h 10 min old: a limit above
+          # 25 hours would not notice a missed night until the next one.
+          max_age_hours=24
+
+          # The newest archive. No match is "none", not an error.
+          file=""
+          for candidate in "$backup_dir"/obikargo-db-*.tar.gz; do
+            [ -f "$candidate" ] || continue
+            if [ -z "$file" ] || [ "$candidate" -nt "$file" ]; then file="$candidate"; fi
+          done
+
+          if [ -z "$file" ]; then
+            echo "::error::No backup in $backup_dir (obikargo-db-*.tar.gz): the nightly backup (scripts/backup-db.sh, cron 01:30 UTC) has produced nothing. See docs/deploy/canli-ortam.md."
+            exit 1
+          fi
+
+          age=$(( $(date +%s) - $(stat -c %Y "$file") ))
+          if [ "$age" -gt $(( max_age_hours * 3600 )) ]; then
+            echo "::error::The newest backup in $backup_dir is $(basename "$file"), $(( age / 3600 )) hours old: the nightly backup (scripts/backup-db.sh, cron 01:30 UTC) did not run last night. See docs/deploy/canli-ortam.md."
+            exit 1
+          fi
+
+          name="$(basename "$file")"            # obikargo-db-<UTC timestamp>.tar.gz
+          timestamp="${name#obikargo-db-}"
+          timestamp="${timestamp%.tar.gz}"       # 20261128T013004Z
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+          echo "timestamp=$timestamp" >> "$GITHUB_OUTPUT"
+          echo "Last night's backup: $name, $(( age / 3600 )) h $(( age % 3600 / 60 )) min old, $(stat -c %s "$file") bytes."
+
+      - name: Check that the archive is readable
+        env:
+          FILE: ${{ steps.backup.outputs.file }}
+        run: |
+          set -euo pipefail
+          # tar reads the whole archive and checks every entry on the way, so a file damaged after the backup
+          # was taken fails here.
+          if ! listing="$(tar -tzf "$FILE")"; then
+            echo "::error::$(basename "$FILE") cannot be read as a gzip tar archive: it is damaged or incomplete. The nightly backup is broken. See docs/deploy/canli-ortam.md."
+            exit 1
+          fi
+
+          # What a restore needs: the SQL Server data files (*.mdf) and transaction logs (*.ldf) of the volume
+          # the backup script archived, and the two limits of that script (at least 1 MB, at least 5 entries).
+          entries="$(printf '%s\n' "$listing" | wc -l | tr -d ' ')"
+          data_files="$(printf '%s\n' "$listing" | grep -c '\.mdf$' || true)"
+          log_files="$(printf '%s\n' "$listing" | grep -c '\.ldf$' || true)"
+          size="$(stat -c %s "$FILE")"
+          if [ "$size" -lt 1000000 ] || [ "$entries" -lt 5 ] || [ "$data_files" -lt 1 ] || [ "$log_files" -lt 1 ]; then
+            echo "::error::$(basename "$FILE") is not a usable backup: $size bytes, $entries entries, $data_files data files (.mdf), $log_files transaction logs (.ldf). The nightly backup is broken. See docs/deploy/canli-ortam.md."
+            exit 1
+          fi
+
+          # Names only. The contents are the database and stay in the archive.
+          echo "$(basename "$FILE"): $size bytes, $entries entries, $data_files data files (.mdf), $log_files transaction logs (.ldf):"
+          printf '%s\n' "$listing"
+
+      - name: Upload the archive to GitHub (off-site copy)
+        uses: actions/upload-artifact@v4
+        with:
+          name: obikargo-db-${{ steps.backup.outputs.timestamp }}
+          path: ${{ steps.backup.outputs.file }}
+          retention-days: 14
+          if-no-files-found: error

@@ -15,8 +15,13 @@
 # for CI, and this check stops with them. Do not raise the cadence without doing this arithmetic.
 # The minute is deliberately not :00, :15, :30 or :45: GitHub queues scheduled runs late around the hour.
 #
-# A deploy restarts the stack for some seconds. A run that overlaps a deploy can fail without an incident;
-# look at the "Deploy" workflow history before treating a failure as one.
+# A deploy restarts the stack for some seconds, so a check that overlaps one would go red without an incident.
+# The first step therefore asks the GitHub API whether a "Deploy" run (deploy.yml) is waiting to start or in
+# progress. If one is, the checks are skipped and the run ends green with a notice: green then means "not
+# measured", not "up". A deploy that has waited more than 10 minutes to start, or has run for more than 45
+# minutes, does not count: that points at the server itself, so it is reported and the checks run. A deploy that
+# starts after the question can still overlap a check, so look at the "Deploy" workflow history before treating
+# a failure as an incident.
 #
 # Runbook: docs/deploy/canli-ortam.md
 
@@ -29,6 +34,7 @@ on:
 
 permissions:
   contents: read
+  actions: read   # to ask whether a Deploy run is still running
 
 jobs:
   uptime:
@@ -36,7 +42,52 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Skip the checks while a deploy is running
+        # A deploy restarts the stack for some seconds. While a Deploy run is really under way, the checks below
+        # are skipped and this run ends green with a notice ("not measured", not "up"). Only a deploy under way
+        # counts: one that has waited 10 minutes to start, or has run for 45 minutes (its own limit is 30), points
+        # at the runner on the server or the server itself, which is what the checks are for, so it is reported
+        # and ignored. When the question itself fails, the checks run as before.
+        id: deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # The jq program gives one line per Deploy run that has not completed, tagged "count" while the deploy
+          # is really under way and "stale" when it has waited too long to start (10 min) or to finish (45 min;
+          # the job's own limit is 30).
+          cat > "$RUNNER_TEMP/deploys.jq" <<'EOF'
+          def minutes: ((now - (fromdateiso8601)) / 60) | floor;
+          def waited: (.created_at | minutes);
+          def ran: ((.run_started_at // .created_at) | minutes);
+          def under_way:
+            if .status == "in_progress" then ran < 45
+            elif .status == "pending" or .status == "waiting" then waited < 45
+            else waited < 10 end;
+          .workflow_runs[]
+          | select(.status != "completed")
+          | (if under_way then "count" else "stale" end) as $tag
+          | (if .status == "in_progress" then ran else waited end) as $minutes
+          | "\($tag)\tDeploy run #\(.id) is \(.status) for \($minutes) min (\(.event))"
+          EOF
+          if answer="$(gh api "repos/${{ github.repository }}/actions/workflows/deploy.yml/runs?per_page=10" --jq "$(cat "$RUNNER_TEMP/deploys.jq")")"; then
+            counting="$(printf '%s\n' "$answer" | grep '^count' | cut -f2- || true)"
+            stale="$(printf '%s\n' "$answer" | grep '^stale' | cut -f2- || true)"
+            if [ -n "$stale" ]; then
+              echo "::warning::${stale//$'\n'/; }. A deploy that neither starts nor finishes means the runner on the server, or the server itself, is not answering; it does not silence the checks."
+            fi
+            if [ -n "$counting" ]; then
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "::notice::${counting//$'\n'/; }. A deploy restarts the stack for some seconds, so the checks are skipped and this run is green. The next run checks again."
+            else
+              echo "No Deploy run is waiting or in progress."
+            fi
+          else
+            echo "::warning::GitHub did not answer whether a Deploy run is running, so the checks run. A red run may be a deploy: look at the Deploy history."
+          fi
+
       - name: Write the URL check
+        if: steps.deploy.outputs.skip != 'true'
         # The four checks below are the same script, so the retry and the error message live in one place.
         run: |
           cat > "$RUNNER_TEMP/check-url" <<'EOF'
@@ -67,13 +118,17 @@ jobs:
           chmod +x "$RUNNER_TEMP/check-url"
 
       - name: Check https://obikargo.co/health (obikargo.co API)
+        if: steps.deploy.outputs.skip != 'true'
         run: '"$RUNNER_TEMP/check-url" https://obikargo.co/health ''{"status":"ok"}'''
 
       - name: Check https://obikargo.co/ (customer site)
+        if: steps.deploy.outputs.skip != 'true'
         run: '"$RUNNER_TEMP/check-url" https://obikargo.co/'
 
       - name: Check https://admin.obikargo.co/ (admin panel)
+        if: steps.deploy.outputs.skip != 'true'
         run: '"$RUNNER_TEMP/check-url" https://admin.obikargo.co/'
 
       - name: Check https://obikargo.co/api/public/cities (obikargo.co API)
+        if: steps.deploy.outputs.skip != 'true'
         run: '"$RUNNER_TEMP/check-url" https://obikargo.co/api/public/cities'

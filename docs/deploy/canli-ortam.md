@@ -12,6 +12,7 @@ ObiKargo tek bir sunucuda çalışır: `obikargo.co` (müşteri sitesi) ve `admi
 | Dağıtım | `.github/workflows/deploy.yml`. Sunucudaki self-hosted runner `obikargo-makina2`, etiket `obikargo-prod` |
 | Uygulama | `~/ObiKargo`: Docker Compose projesi `obikargo`, profil `full` |
 | Veritabanı | Azure SQL Edge kapsayıcısı: SQL Server motor ailesi, ARM'da yerel çalışır. SQL Server'ın ARM imajı yok ve emülasyonda açılmıyor. Veri, `obikargo_mssql-data` adlı hacimde. Bağlantı yalnız `127.0.0.1:1433`. Yerel geliştirme `docker-compose.yml` ile SQL Server 2022 kullanır |
+| Yedek | Her gece `~/obikargo-backups` içinde bir arşiv (`scripts/backup-db.sh`); bir kopyası `Off-site backup` iş akışıyla GitHub Actions artefaktı olarak 14 gün durur. Bkz. "Yedek" |
 
 ## İstek nasıl geliyor
 
@@ -36,7 +37,7 @@ API, tünelin ve nginx'in ilettiği `X-Forwarded-Proto` ve `X-Forwarded-Host` ba
 
 **Kuyruk.** `concurrency: deploy` aynı anda tek dağıtım çalıştırır; süren dağıtım yarıda kesilmez.
 
-**İzleme.** `Uptime` iş akışı (`.github/workflows/uptime.yml`) saatte bir (saat :23'te) dört adresi dener: `https://obikargo.co/health` (gövdesi `{"status":"ok"}` olmalı), `https://obikargo.co/`, `https://admin.obikargo.co/` ve `https://obikargo.co/api/public/cities`. Her adres en çok üç kez denenir; üçünde de geçmezse çalışma kırmızı olur. Uyarı, GitHub'ın başarısız iş akışı e-postasıdır ve depo yöneticilerinin hepsine değil tek bir kişiye gider: zamanlanmış bir çalışmada bunu iş akışını oluşturan kullanıcıya (cron satırını başka biri değiştirirse bundan sonra ona), elle başlatılan çalışmada başlatana. O kişinin GitHub bildirim ayarlarında Actions için e-posta açık olmalı. Dağıtım sırasında yığın birkaç saniye kapalı olduğundan, bir dağıtımla çakışan çalışma kaza olmadan kırmızı olabilir; önce Deploy geçmişine bak.
+**İzleme.** `Uptime` iş akışı (`.github/workflows/uptime.yml`) saatte bir (saat :23'te) dört adresi dener: `https://obikargo.co/health` (gövdesi `{"status":"ok"}` olmalı), `https://obikargo.co/`, `https://admin.obikargo.co/` ve `https://obikargo.co/api/public/cities`. Her adres en çok üç kez denenir; üçünde de geçmezse çalışma kırmızı olur. Uyarı, GitHub'ın başarısız iş akışı e-postasıdır ve depo yöneticilerinin hepsine değil tek bir kişiye gider: zamanlanmış bir çalışmada bunu iş akışını oluşturan kullanıcıya (cron satırını başka biri değiştirirse bundan sonra ona), elle başlatılan çalışmada başlatana. O kişinin GitHub bildirim ayarlarında Actions için e-posta açık olmalı. Dağıtım yığını birkaç saniye kapalı tuttuğu için iş, kontrollerden önce GitHub API'sine sorar: başlamak üzere bekleyen ya da süren bir `Deploy` çalışması varsa kontroller atlanır ve çalışma yeşil biter (notla; yeşil burada "ölçülmedi" demektir, "ayakta" değil). On dakikadır başlamayan ya da 45 dakikadır süren bir dağıtım sayılmaz: bu, runner'ın ya da sunucunun yanıt vermediğine işaret eder; uyarı olarak yazılır ve kontroller çalışır. Soruya yanıt alınamazsa kontroller yine çalışır. Bu sorudan sonra başlayan bir dağıtımla hâlâ çakışabilir; kırmızı bir çalışmayı kaza saymadan önce Deploy geçmişine bak.
 
 ## Sunucuda elle müdahale
 
@@ -89,7 +90,12 @@ Veritabanının tek kopyası sunucudaki `obikargo_mssql-data` hacminde. `scripts
 - **Nasıl:** soğuk yedek. Veritabanı imajında `sqlcmd` yoktu ve çalışan veritabanı dosyalarını kopyalamak tutarlı olmaz; bu yüzden `api` ve `db` durdurulur, hacim arşivlenir, yığın geri başlatılır. Veritabanı kapsayıcısı kapatma sinyaline bir dakika içinde yanıt vermiyor; bu yüzden 20 saniye sonra Docker onu sonlandırır ve veritabanı bir sonraki açılışta işlem kaydından kurtarır (elektrik kesintisi gibi; ölçüldü: 12 saniyede sağlıklı, kayıt sayıları aynı). Toplam kesinti yaklaşık 35 saniye. Arşiv boyutu ve içeriği denetlenir; kullanılamıyorsa silinir. Arada bir hata olsa bile yığın geri başlatılır. Daha uzun beklemek için `STOP_TIMEOUT=60`.
 - **Elle:** `~/ObiKargo/scripts/backup-db.sh`. Saklama süresi: `KEEP_DAYS=7 ~/ObiKargo/scripts/backup-db.sh`.
 
-Yedekler sunucunun kendi diskinde: sunucu kaybolursa yedekler de gider. Dışarıya kopyalamak için `scp -r taylanmakine:~/obikargo-backups .`.
+Yedekler sunucunun kendi diskinde: sunucu kaybolursa yedekler de gider. Bu yüzden `Off-site backup` iş akışı (`.github/workflows/backup-offsite.yml`) her gece 04:41'de (02:41 UTC) en yeni arşivi olduğu gibi GitHub Actions'a yükler.
+
+- **Dış kopyalar nerede:** Actions → **Off-site backup** → bir çalışma → **Artifacts**. Arşiv `obikargo-db-<UTC-tarih-saat>` adıyla 14 gün saklanır, sonra GitHub siler. Depolama kotası 500 MB (özel depo, ücretsiz plan; organizasyondaki tüm artefaktlar için ortak): günde yaklaşık 9 MB, 14 gün yaklaşık 130 MB. Saklama süresini bu hesabı yapmadan artırma.
+- **İndirmek:** `gh run download <çalışma no> -n obikargo-db-<UTC-tarih-saat> -D <klasör>`. Çalışma numarası Actions'taki listede. Arşiv veritabanının kendisidir ve repoyu okuyabilen herkes indirebilir: kopyayı kimseyle paylaşma, işin bitince sil. Sunucudan toplu kopya: `scp -r taylanmakine:~/obikargo-backups .`
+- **Geri yükleme:** sunucudaki bir arşivle aynı işlem. İndirilen dosyayı sunucuda `~/obikargo-backups/` içine koy ve aşağıdaki adımları izle.
+- **Denetim:** iş akışı aynı zamanda gecelik yedeğin denetimidir. Arşiv yoksa, en yeni arşiv günden eskiyse ya da açılıp içindeki veritabanı dosyaları listelenemiyorsa iş kırmızı olur. Elle denemek için Actions → **Off-site backup** → Run workflow. Uyarı yolu `Uptime` ile aynı: zamanlanmış başarısız çalışmanın e-postası tek bir hesaba gider, iş akışını oluşturan ya da cron satırını en son değiştiren hesaba.
 
 **Geri yükleme** (mevcut veritabanının yerine geçer, önce durdurur):
 
