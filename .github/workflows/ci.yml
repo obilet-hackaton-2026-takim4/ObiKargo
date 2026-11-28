@@ -4,6 +4,16 @@ on:
   pull_request:
   push:
     branches: [main]
+    # "Deploy" starts by itself after a successful CI run on main, so a push that changes only documentation is
+    # deliberately neither checked nor deployed: it would cost hosted-runner minutes (every job bills at least one
+    # whole minute) and restart the live stack for nothing. Code paths (api/**, web/**, admin/**, scripts/**,
+    # .github/**, the compose files) always run: the workflow is skipped only when every changed file matches
+    # this list. Per the GitHub filter pattern rules "**/" also matches nothing, so '**/*.md' covers README.md
+    # and CLAUDE.md at the root as well as every Markdown file below it.
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'LICENSE'
 
 permissions:
   contents: read
@@ -70,63 +80,50 @@ jobs:
       - name: Test
         run: dotnet test api/ObiKargo.slnx -c Release --no-build --filter Category=SqlServer
 
-  web:
-    name: Web (müşteri sitesi)
+  web-admin:
+    # One job for both React apps. Every job is billed at least one whole minute and either app alone uses a
+    # fraction of it, so the former "web" and "admin" jobs share a runner and an npm cache. The steps are
+    # unchanged; each keeps its own working directory.
+    name: Web + Admin (lint, build)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    defaults:
-      run:
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            admin/package-lock.json
+      - name: Install (web)
         working-directory: web
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - name: Install
         run: npm ci
-      - name: Lint
+      - name: Lint (web)
+        working-directory: web
         run: npm run lint
-      - name: Build
+      - name: Build (web)
+        working-directory: web
         run: npm run build
-
-  admin:
-    name: Admin (yönetim paneli)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
+      - name: Install (admin)
         working-directory: admin
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: admin/package-lock.json
-      - name: Install
         run: npm ci
-      - name: Lint
+      - name: Lint (admin)
+        working-directory: admin
         run: npm run lint
-      - name: Build
+      - name: Build (admin)
+        working-directory: admin
         run: npm run build
 
-  compose:
-    name: Compose (sunucu dosyası)
+  config:
+    # The former "compose" and "workflows" jobs: both take seconds, so they share a runner and one billed minute.
+    name: Config (compose, actionlint)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Validate
         run: ./scripts/check-compose.sh
-
-  workflows:
-    name: Workflows (actionlint)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
       - name: Lint
         run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:latest -color=false
 
