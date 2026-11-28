@@ -89,6 +89,34 @@ public class RateLimitTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.TooManyRequests, (await client.GetAsync("/api/public/stations")).StatusCode);
     }
 
+    [Fact]
+    public async Task Hitting_the_login_cap_leaves_other_endpoints_usable()
+    {
+        for (var attempt = 1; attempt <= 4; attempt++)
+        {
+            await WrongPasswordAsync("203.0.113.5");
+        }
+
+        // A partitioned limiter caches one limiter per key, so "no limit" must not be expressed with the client's
+        // own key: the request would then be counted by the cached login limiter.
+        Assert.Equal(HttpStatusCode.OK, (await WithClientIp(_factory.CreateClient(), "203.0.113.5").GetAsync("/api/public/cities")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Ordinary_requests_do_not_eat_into_the_login_budget()
+    {
+        var client = WithClientIp(_factory.CreateClient(), "203.0.113.6");
+        for (var attempt = 1; attempt <= 4; attempt++)
+        {
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/public/cities")).StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await WrongPasswordAsync("203.0.113.6")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await WrongPasswordAsync("203.0.113.6")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await WrongPasswordAsync("203.0.113.6")).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await WrongPasswordAsync("203.0.113.6")).StatusCode);
+    }
+
     private static HttpClient WithClientIp(HttpClient client, string ip)
     {
         client.DefaultRequestHeaders.Add("CF-Connecting-IP", ip);

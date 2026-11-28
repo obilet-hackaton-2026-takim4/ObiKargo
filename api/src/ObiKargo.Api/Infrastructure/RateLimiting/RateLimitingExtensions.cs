@@ -61,6 +61,11 @@ public static class RateLimitingExtensions
 
     private sealed class BaselineRateLimiting;
 
+    // A partitioned limiter keeps one limiter per partition key. Requests that a tighter budget does not apply to
+    // must therefore not reuse the client's key there, or they would be counted by the limiter already built for
+    // that client; they get a fixed key of their own instead.
+    private const string NotLimited = "not-limited";
+
     private static PartitionedRateLimiter<HttpContext> PerClient(int perMinute, Func<HttpContext, bool> appliesTo) =>
         PartitionedRateLimiter.Create<HttpContext, string>(context =>
             appliesTo(context)
@@ -69,7 +74,7 @@ public static class RateLimitingExtensions
                     PermitLimit = perMinute,
                     Window = TimeSpan.FromMinutes(1),
                 })
-                : RateLimitPartition.GetNoLimiter(ClientKey(context)));
+                : RateLimitPartition.GetNoLimiter(NotLimited));
 
     private static string ClientKey(HttpContext context)
     {
