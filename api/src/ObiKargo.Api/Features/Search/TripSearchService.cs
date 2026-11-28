@@ -95,7 +95,7 @@ public sealed class TripSearchService(
     private sealed record SearchCandidates(IReadOnlyList<Trip> Trips, IReadOnlyDictionary<int, Tariff> Tariffs);
 
     /// <summary>
-    /// Coarse filter in SQL: a scheduled trip of an active company with a from-city stop departing later on this day,
+    /// Coarse filter in SQL: a scheduled trip of an active company and an active bus with a from-city stop departing later on this day,
     /// followed by a to-city stop. The exact boarding/drop-off choice happens in memory. Entities are untracked and
     /// treated as read-only because they may be shared through the cache.
     /// </summary>
@@ -105,7 +105,7 @@ public sealed class TripSearchService(
         var trips = await db.Trips
             .AsNoTracking()
             .AsSplitQuery()
-            .Where(t => t.Status == TripStatus.Scheduled && t.Company.IsActive)
+            .Where(t => t.Status == TripStatus.Scheduled && t.Company.IsActive && t.Bus.IsActive)
             .Where(t => t.Stops.Any(from =>
                 from.Station.District.CityId == fromCityId
                 && from.DepartureAt >= dayStart

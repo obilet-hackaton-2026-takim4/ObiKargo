@@ -50,6 +50,47 @@ function digitsOnly(event: ChangeEvent<HTMLInputElement>) {
   event.target.value = event.target.value.replace(/\D/g, '')
 }
 
+/** API validation key (normalized: lower case, no spaces) -> id of the form field it belongs to. */
+const FIELD_BY_API_KEY: Record<string, string> = {
+  'sender.fullname': 'senderFullName',
+  'sender.phone': 'senderPhone',
+  'sender.email': 'senderEmail',
+  'receiver.fullname': 'receiverFullName',
+  'receiver.phone': 'receiverPhone',
+  'receiver.email': 'receiverEmail',
+  'cargo.description': 'cargoDescription',
+  'payment.cardholder': 'cardHolder',
+  'payment.cardnumber': 'cardNumber',
+  cardnumber: 'cardNumber',
+  'payment.expiry': 'cardExpiry',
+  'payment.cvv': 'cardCvv',
+  acceptances: 'acceptances',
+  insurance: 'insurance',
+}
+
+/** Splits the API's `errors` into messages per form field and the ones no field on this page owns. */
+function mapFieldErrors(errors: Record<string, string[]> | undefined) {
+  const byField: Record<string, string> = {}
+  const unmapped: string[] = []
+  for (const [key, messages] of Object.entries(errors ?? {})) {
+    const message = messages[0]
+    if (!message) continue
+    const field = FIELD_BY_API_KEY[key.toLowerCase().replace(/[\s_]/g, '')]
+    if (field) byField[field] ??= message
+    else unmapped.push(message)
+  }
+  return { byField, unmapped }
+}
+
+/** The API's message for one field, linked to the input via `${field}-error`. */
+function FieldError({ field, message }: { field: string; message: string | null }) {
+  return message ? (
+    <p id={`${field}-error`} className="field-error">
+      {message}
+    </p>
+  ) : null
+}
+
 /** A titled card that groups one part of the form. */
 function FormSection({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: ReactNode }) {
   return (
@@ -109,20 +150,19 @@ export default function PaymentPage() {
 
   const { trip, kg, desi } = checkout
 
-  // The API's validation keys (e.g. "payment.cardNumber", "acceptances") map onto form fields;
-  // anything else is shown as a general message, and 409 means the trip filled up meanwhile.
+  // The API's validation keys (e.g. "Sender.Email", "payment.cardNumber") map onto form fields and are
+  // shown under them; anything else is shown in the general message, and 409 means the trip filled up meanwhile.
   const orderError = createOrder.error instanceof ApiError ? createOrder.error : null
-  const problemErrors = orderError?.problem?.errors ?? {}
-  const fieldError = (keys: string[]) => {
-    for (const key of Object.keys(problemErrors)) {
-      const normalized = key.toLowerCase().replace(/[\s_]/g, '')
-      if (keys.includes(normalized)) return problemErrors[key][0] ?? null
-    }
-    return null
+  const fieldErrors = mapFieldErrors(orderError?.problem?.errors)
+  const fieldError = (field: string): string | null => fieldErrors.byField[field] ?? null
+  const acceptancesError = fieldError('acceptances')
+  const insuranceError = fieldError('insurance')
+  // aria-invalid + aria-describedby for a field, pointing at its error line when there is one.
+  const invalidProps = (field: string, hintId?: string) => {
+    const hasError = fieldError(field) !== null
+    const describedBy = [hintId, hasError ? `${field}-error` : null].filter(Boolean).join(' ')
+    return { 'aria-invalid': hasError || undefined, 'aria-describedby': describedBy || undefined }
   }
-  const cardNumberError = fieldError(['payment.cardnumber', 'cardnumber'])
-  const acceptancesError = fieldError(['acceptances'])
-  const insuranceError = fieldError(['insurance'])
 
   // Display only: the API adds the same fixed fees and returns the charged total.
   const chosenInsurance = (insuranceOptions.data ?? []).filter((option) => selectedInsurance.includes(option.code))
@@ -176,6 +216,13 @@ export default function PaymentPage() {
         const state: OrderConfirmationState = { order: response }
         // replace: going "back" from the confirmation must not land on a re-submittable form.
         navigate(paths.order(response.trackingNumber), { state, replace: true })
+      },
+      onError: (error) => {
+        // Take the user to the first field the API rejected, so the message under it is seen.
+        if (!(error instanceof ApiError)) return
+        const firstField = Object.keys(mapFieldErrors(error.problem?.errors).byField)[0]
+        const element = firstField ? document.getElementById(firstField) : null
+        if (element instanceof HTMLInputElement) element.focus()
       },
     })
   }
@@ -293,7 +340,8 @@ export default function PaymentPage() {
               <label htmlFor="senderFullName" className="field-label">
                 Ad Soyad
               </label>
-              <input id="senderFullName" name="senderFullName" className="field-input" autoComplete="name" maxLength={200} required />
+              <input id="senderFullName" name="senderFullName" className="field-input" autoComplete="name" maxLength={200} required {...invalidProps('senderFullName')} />
+              <FieldError field="senderFullName" message={fieldError('senderFullName')} />
             </div>
             <div>
               <label htmlFor="senderPhone" className="field-label">
@@ -308,7 +356,9 @@ export default function PaymentPage() {
                 placeholder="05xx xxx xx xx"
                 maxLength={32}
                 required
+                {...invalidProps('senderPhone')}
               />
+              <FieldError field="senderPhone" message={fieldError('senderPhone')} />
             </div>
             <div>
               <label htmlFor="senderEmail" className="field-label">
@@ -320,13 +370,14 @@ export default function PaymentPage() {
                 type="email"
                 className="field-input"
                 autoComplete="email"
-                aria-describedby="senderEmail-hint"
+                {...invalidProps('senderEmail', 'senderEmail-hint')}
                 maxLength={200}
                 required
               />
               <p id="senderEmail-hint" className="field-hint">
                 Takip numaranızı bu adrese göndeririz.
               </p>
+              <FieldError field="senderEmail" message={fieldError('senderEmail')} />
             </div>
           </FormSection>
 
@@ -335,7 +386,8 @@ export default function PaymentPage() {
               <label htmlFor="receiverFullName" className="field-label">
                 Ad Soyad
               </label>
-              <input id="receiverFullName" name="receiverFullName" className="field-input" autoComplete="off" maxLength={200} required />
+              <input id="receiverFullName" name="receiverFullName" className="field-input" autoComplete="off" maxLength={200} required {...invalidProps('receiverFullName')} />
+              <FieldError field="receiverFullName" message={fieldError('receiverFullName')} />
             </div>
             <div>
               <label htmlFor="receiverPhone" className="field-label">
@@ -350,7 +402,9 @@ export default function PaymentPage() {
                 placeholder="05xx xxx xx xx"
                 maxLength={32}
                 required
+                {...invalidProps('receiverPhone')}
               />
+              <FieldError field="receiverPhone" message={fieldError('receiverPhone')} />
             </div>
             <div>
               <label htmlFor="receiverEmail" className="field-label">
@@ -362,12 +416,13 @@ export default function PaymentPage() {
                 type="email"
                 className="field-input"
                 autoComplete="off"
-                aria-describedby="receiverEmail-hint"
+                {...invalidProps('receiverEmail', 'receiverEmail-hint')}
                 maxLength={200}
               />
               <p id="receiverEmail-hint" className="field-hint">
                 Doldurursanız takip numarasını alıcıya da göndeririz.
               </p>
+              <FieldError field="receiverEmail" message={fieldError('receiverEmail')} />
             </div>
             <p className="field-hint -mt-2 sm:col-span-2">
               Alıcı, kargoyu varış durağından kimliği ve takip numarasıyla teslim alır.
@@ -384,12 +439,13 @@ export default function PaymentPage() {
                 name="cargoDescription"
                 className="field-input"
                 placeholder="Örn. kitap, kıyafet"
-                aria-describedby="cargoDescription-hint"
+                {...invalidProps('cargoDescription', 'cargoDescription-hint')}
                 required
               />
               <p id="cargoDescription-hint" className="field-hint">
                 Yanıcı, patlayıcı ve bozulabilir içerikler taşınmaz.
               </p>
+              <FieldError field="cargoDescription" message={fieldError('cargoDescription')} />
             </div>
           </FormSection>
 
@@ -415,7 +471,8 @@ export default function PaymentPage() {
               <label htmlFor="cardHolder" className="field-label">
                 Kart üzerindeki isim
               </label>
-              <input id="cardHolder" name="cardHolder" className="field-input" autoComplete="off" maxLength={200} required />
+              <input id="cardHolder" name="cardHolder" className="field-input" autoComplete="off" maxLength={200} required {...invalidProps('cardHolder')} />
+              <FieldError field="cardHolder" message={fieldError('cardHolder')} />
             </div>
             <div className="sm:col-span-2">
               <label htmlFor="cardNumber" className="field-label">
@@ -433,10 +490,11 @@ export default function PaymentPage() {
                   maxLength={23}
                   onChange={formatCardNumberInput}
                   required
+                  {...invalidProps('cardNumber')}
                 />
                 <CreditCard className="pointer-events-none absolute top-1/2 right-3.5 size-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
               </div>
-              {cardNumberError ? <p className="field-error">{cardNumberError}</p> : null}
+              <FieldError field="cardNumber" message={fieldError('cardNumber')} />
             </div>
             <div>
               <label htmlFor="cardExpiry" className="field-label">
@@ -454,7 +512,9 @@ export default function PaymentPage() {
                 maxLength={5}
                 onChange={formatExpiryInput}
                 required
+                {...invalidProps('cardExpiry')}
               />
+              <FieldError field="cardExpiry" message={fieldError('cardExpiry')} />
             </div>
             <div>
               <label htmlFor="cardCvv" className="field-label">
@@ -472,7 +532,9 @@ export default function PaymentPage() {
                 maxLength={4}
                 onChange={digitsOnly}
                 required
+                {...invalidProps('cardCvv')}
               />
+              <FieldError field="cardCvv" message={fieldError('cardCvv')} />
             </div>
           </FormSection>
 
@@ -505,7 +567,7 @@ export default function PaymentPage() {
                 </label>
               ))}
             </div>
-            {acceptancesError ? <p className="field-error">{acceptancesError}</p> : null}
+            <FieldError field="acceptances" message={acceptancesError} />
           </fieldset>
 
           {isNoCapacity ? (
@@ -522,7 +584,9 @@ export default function PaymentPage() {
             </StatusMessage>
           ) : createOrder.isError ? (
             <StatusMessage variant="error" title="Sipariş oluşturulamadı">
-              {getErrorMessage(createOrder.error)}
+              {fieldErrors.unmapped.length > 0
+                ? fieldErrors.unmapped.join(' ')
+                : getErrorMessage(createOrder.error)}
             </StatusMessage>
           ) : null}
 

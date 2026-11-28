@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ObiKargo.Api.Data;
 using ObiKargo.Api.Domain;
+using ObiKargo.Api.Features.Search;
 using ObiKargo.Api.Infrastructure.Auth;
 
 namespace ObiKargo.Api.Features.Admin.Buses;
@@ -47,7 +48,7 @@ public sealed class SetBusActiveRequest
 [ApiController]
 [Route("api/admin")]
 [Tags("Admin - Buses")]
-public sealed class BusesController(AppDbContext db, ICurrentUser currentUser) : ControllerBase
+public sealed class BusesController(AppDbContext db, ICurrentUser currentUser, ISearchCache searchCache) : ControllerBase
 {
     [HttpGet("bus-models")]
     [Authorize]
@@ -155,6 +156,19 @@ public sealed class BusesController(AppDbContext db, ICurrentUser currentUser) :
 
         bus.IsActive = isActive;
         await db.SaveChangesAsync(ct);
+
+        // Search hides the trips of a passive bus (booking refuses them too), so cached results listing its
+        // upcoming trips are out of date either way.
+        var now = DateTime.UtcNow;
+        var tripIds = await db.Trips
+            .Where(t => t.BusId == bus.Id && t.Status == TripStatus.Scheduled && t.DepartureAt > now)
+            .Select(t => t.Id)
+            .ToListAsync(ct);
+        foreach (var tripId in tripIds)
+        {
+            searchCache.InvalidateTrip(tripId);
+        }
+
         return Ok(Map(bus));
     }
 

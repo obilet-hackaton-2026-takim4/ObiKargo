@@ -48,11 +48,14 @@ public class ProblemDetailsTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         using var body = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
         var errors = body.RootElement.GetProperty("errors");
-        Assert.Equal("TripId 1 ile 2147483647 arasında olmalıdır.", errors.GetProperty("TripId")[0].GetString());
-        Assert.Equal("Email geçerli bir e-posta adresi değil.", errors.GetProperty("Sender.Email")[0].GetString());
-        Assert.Equal("CardNumber en az 12 karakter olmalıdır.", errors.GetProperty("Payment.CardNumber")[0].GetString());
-        Assert.Equal("Expiry istenen biçimde değil.", errors.GetProperty("Payment.Expiry")[0].GetString());
-        Assert.Equal("Cvv istenen biçimde değil.", errors.GetProperty("Payment.Cvv")[0].GetString());
+        Assert.Equal("Sefer 1 ile 2147483647 arasında olmalıdır.", errors.GetProperty("TripId")[0].GetString());
+        Assert.Equal("E-posta geçerli bir e-posta adresi değil.", errors.GetProperty("Sender.Email")[0].GetString());
+        Assert.Equal("Kart numarası en az 12 karakter olmalıdır.", errors.GetProperty("Payment.CardNumber")[0].GetString());
+        Assert.Equal("Son kullanma tarihi istenen biçimde değil.", errors.GetProperty("Payment.Expiry")[0].GetString());
+        Assert.Equal("CVV istenen biçimde değil.", errors.GetProperty("Payment.Cvv")[0].GetString());
+        // No receiver in the body: its fields are named in Turkish, not by their C# names.
+        Assert.Equal("Ad soyad alanı zorunludur.", errors.GetProperty("Receiver.FullName")[0].GetString());
+        Assert.Equal("Telefon alanı zorunludur.", errors.GetProperty("Receiver.Phone")[0].GetString());
     }
 
     [Theory]

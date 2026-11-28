@@ -86,6 +86,8 @@ export function TripCreatePage() {
   const { user, hasPermission } = useAuth()
   const navigate = useNavigate()
   const isSiteAdmin = user?.isSiteAdmin === true
+  // Users without trips.manage are sent back to the list below; their lookups would only get 403s.
+  const canManage = hasPermission(Permissions.TripsManage)
 
   const [companyId, setCompanyId] = useState('')
   const [busId, setBusId] = useState('')
@@ -97,12 +99,13 @@ export function TripCreatePage() {
   const busesQuery = useQuery({
     queryKey: ['admin', 'buses', isSiteAdmin ? companyId : 'own'],
     queryFn: ({ signal }) => api.get<Bus[]>('/api/admin/buses', { query: { companyId }, signal }),
-    enabled: !isSiteAdmin || companyId !== '',
+    enabled: canManage && (!isSiteAdmin || companyId !== ''),
   })
   const templatesQuery = useQuery({
     queryKey: ['admin', 'route-templates'],
     queryFn: ({ signal }) => api.get<RouteTemplate[]>('/api/admin/trips/route-templates', { signal }),
     staleTime: Infinity,
+    enabled: canManage,
   })
   const stationsQuery = useQuery({
     queryKey: ['public', 'stations'],
@@ -126,7 +129,7 @@ export function TripCreatePage() {
     onSuccess: (detail) => navigate(`/seferler/${detail.trip.id}`, { replace: true }),
   })
 
-  if (!hasPermission(Permissions.TripsManage)) return <Navigate to="/seferler" replace />
+  if (!canManage) return <Navigate to="/seferler" replace />
 
   function updateRow(key: number, patch: Partial<StopRow>) {
     setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)))

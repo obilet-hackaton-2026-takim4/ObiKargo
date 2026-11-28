@@ -15,7 +15,7 @@ import {
 } from './pages/lazyPages'
 
 /**
- * Route table (Turkish slugs). When adding or renaming a route, also update
+ * Route table (Turkish slugs). When adding or renaming a route, also update nginx.conf (its route list),
  * src/lib/paths.ts and public/sitemap.xml.
  */
 export const router = createBrowserRouter([

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { useSupportChat } from '../api/queries'
 import type { ChatMessage } from '../api/types'
+import ChatText from './ChatText'
 import TicketForm from './TicketForm'
 import { getErrorMessage } from '../lib/errors'
 import { paths } from '../lib/paths'
@@ -121,7 +122,7 @@ export default function SupportWidget() {
                     : 'rounded-tl-sm bg-white text-slate-800 shadow-card'
                 }`}
               >
-                {message.content}
+                {message.role === 'assistant' ? <ChatText text={message.content} /> : message.content}
                 {message.trackingNumber ? (
                   <Link
                     to={paths.tracking(message.trackingNumber)}

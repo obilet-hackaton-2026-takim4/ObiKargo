@@ -142,7 +142,12 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 builder.Services
     .AddControllers()
     // Every text the API returns is Turkish and showable; DataAnnotations default to English.
-    .AddMvcOptions(options => options.ModelMetadataDetailsProviders.Add(new TurkishValidationMessages()))
+    .AddMvcOptions(options =>
+    {
+        options.ModelMetadataDetailsProviders.Add(new TurkishValidationMessages());
+        // "{0}" in those messages is the field's Turkish name, not "FullName".
+        options.ModelMetadataDetailsProviders.Add(new TurkishDisplayNames());
+    })
     .AddJsonOptions(o =>
     {
         o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());

@@ -43,6 +43,34 @@ public class AdminSearchCacheTests(ApiFactory factory) : IClassFixture<ApiFactor
         Assert.DoesNotContain(await SearchAsync(picked), r => r.TripId == picked.TripId);
     }
 
+    [Fact]
+    public async Task A_trip_of_a_passive_bus_disappears_from_the_customer_search_at_once()
+    {
+        var client = factory.CreateClient();
+        var login = await client.PostAsJsonAsync("/api/admin/auth/login", new LoginRequest { Email = DbSeeder.CompanyAdminEmail, Password = ApiFactory.CompanyPassword });
+        client.DefaultRequestHeaders.Authorization = new("Bearer", (await login.Content.ReadFromJsonAsync<LoginResponse>())!.AccessToken);
+
+        TripCandidate? picked = null;
+        foreach (var candidate in await FindBookableTripsAsync())
+        {
+            if ((await SearchAsync(candidate)).Any(r => r.TripId == candidate.TripId))
+            {
+                picked = candidate;
+                break;
+            }
+        }
+        Assert.NotNull(picked);
+
+        // Booking refuses a trip whose bus is passive, so search must not offer it either (nor serve it from cache).
+        var deactivate = await client.PostAsJsonAsync($"/api/admin/buses/{picked.BusId}/status", new { isActive = false });
+        Assert.Equal(HttpStatusCode.OK, deactivate.StatusCode);
+        Assert.DoesNotContain(await SearchAsync(picked), r => r.TripId == picked.TripId);
+
+        // Put the bus back for the other tests. Its trips reappear in search once the short cache entry expires.
+        var reactivate = await client.PostAsJsonAsync($"/api/admin/buses/{picked.BusId}/status", new { isActive = true });
+        Assert.Equal(HttpStatusCode.OK, reactivate.StatusCode);
+    }
+
     private async Task<List<TripSearchResult>> SearchAsync(TripCandidate candidate) =>
         await factory.CreateClient().GetFromJsonAsync<List<TripSearchResult>>(
             $"/api/public/trips/search?fromCityId={candidate.FromCityId}&toCityId={candidate.ToCityId}&date={candidate.Day:yyyy-MM-dd}&kg=1&desi=1")
@@ -69,11 +97,12 @@ public class AdminSearchCacheTests(ApiFactory factory) : IClassFixture<ApiFactor
             var stops = trip.Stops.OrderBy(s => s.Sequence).ToList();
             return new TripCandidate(
                 trip.Id,
+                trip.BusId,
                 stops.First().Station.District.CityId,
                 stops.Last().Station.District.CityId,
                 IstanbulTime.LocalDate(trip.DepartureAt));
         }).ToList();
     }
 
-    private sealed record TripCandidate(int TripId, int FromCityId, int ToCityId, DateOnly Day);
+    private sealed record TripCandidate(int TripId, int BusId, int FromCityId, int ToCityId, DateOnly Day);
 }

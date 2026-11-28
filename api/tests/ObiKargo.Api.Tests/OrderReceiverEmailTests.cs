@@ -230,7 +230,7 @@ public class OrderReceiverEmailTests(OrderReceiverEmailTests.Fixture fixture) : 
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var errors = (await JsonAsync(response)).GetProperty("errors");
-        Assert.Equal("Email geçerli bir e-posta adresi değil.", errors.GetProperty("Receiver.Email")[0].GetString());
+        Assert.Equal("E-posta geçerli bir e-posta adresi değil.", errors.GetProperty("Receiver.Email")[0].GetString());
         Assert.Equal(orders, await OrderCountAsync());
         Assert.Empty(fixture.Email.Sent);
     }

@@ -35,6 +35,8 @@ Web'de bir şey değişince yalnızca `npm run sync` yeterli; yerel projeler yen
   açılır, uygulamadaki form kaybolmaz.
 - Çentikli ekranlar için web `viewport-fit=cover` ve `env(safe-area-inset-*)` boşlukları kullanır (üst menü, alt
   bilgi, destek düğmesi ve paneli). Tarayıcıda bu değerler 0 olduğu için sitede görünüm değişmez.
+- Android'in geri tuşu `@capacitor/app` eklentisiyle uygulama içinde bir önceki sayfaya döner (eklenti yokken tuş
+  hangi sayfada basılırsa basılsın uygulamayı kapatıyordu). İlk sayfada tuş bir şey yapmaz.
 - Uygulama her zaman açık temadadır (Android `Theme.AppCompat.Light`, iOS `UIUserInterfaceStyle = Light`), durum
   çubuğu simgeleri koyudur.
 

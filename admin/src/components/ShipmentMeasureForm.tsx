@@ -75,7 +75,9 @@ export function ShipmentMeasureForm({ orderId, declaredKg, declaredDesi, status 
 
   // Pre-save preview: the server computes the settlement with the order's own tariff copy, exactly as the save will.
   const previewQuery = useQuery({
-    queryKey: ['admin', 'shipment', orderId, 'measure-preview', debouncedKg, debouncedDesi],
+    // Not under ['admin', 'shipment', orderId]: saving invalidates that key, and a preview refetched for an order that
+    // is no longer "Paid" only earns a 409.
+    queryKey: ['admin', 'measure-preview', orderId, debouncedKg, debouncedDesi],
     queryFn: ({ signal }) =>
       api.post<MeasureResponse>(`/api/admin/shipments/${orderId}/measure/preview`, previewBody, { signal }),
     enabled: canMeasure && previewBody !== null,

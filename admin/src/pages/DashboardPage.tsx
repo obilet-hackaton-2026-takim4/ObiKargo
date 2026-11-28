@@ -157,7 +157,7 @@ function DashboardBody({ summary }: { summary: DashboardSummary }) {
             value={trips.todayDepartures}
             icon={Route}
             tone="violet"
-            hint={`${trips.onTheRoad} sefer yolda · ${trips.upcomingScheduled} planlı`}
+            hint={`${trips.onTheRoad} yolda · toplam ${trips.upcomingScheduled} planlı sefer`}
             to="/seferler"
           />
         )}

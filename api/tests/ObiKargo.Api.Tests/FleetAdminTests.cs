@@ -230,6 +230,19 @@ public class TripsAdminTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Creating_a_trip_that_already_departed_is_a_validation_problem()
+    {
+        var (client, _) = await SignInAsync(DbSeeder.CompanyAdminEmail, ApiFactory.CompanyPassword);
+        var body = await TripBodyAsync(null, 0, DateTime.UtcNow.AddHours(-1));
+
+        var response = await client.PostAsJsonAsync("/api/admin/trips", body);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+        Assert.Equal("Seferin kalkış saati gelecekte olmalıdır.", Assert.Single(problem!.Errors["Stops"]));
+    }
+
+    [Fact]
     public async Task Site_admin_must_name_a_company_when_creating_a_trip()
     {
         var (client, _) = await SignInAsync(DbSeeder.SiteAdminEmail, ApiFactory.SiteAdminPassword);

@@ -200,6 +200,13 @@ public sealed class TripsController(
             return ValidationProblem(ModelState);
         }
 
+        // A trip that has already left could never be sold or simulated; it would only sit in the list as "Planlandı".
+        if (AsUtc(first.DepartureAt)!.Value <= DateTime.UtcNow)
+        {
+            ModelState.AddModelError(nameof(request.Stops), "Seferin kalkış saati gelecekte olmalıdır.");
+            return ValidationProblem(ModelState);
+        }
+
         DateTime? previousTime = null;
         for (var i = 0; i < request.Stops.Count; i++)
         {
