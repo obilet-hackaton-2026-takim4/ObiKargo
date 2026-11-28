@@ -130,6 +130,9 @@ jobs:
       - name: Test (e-mail Worker)
         working-directory: ops/email-worker
         run: node --test
+      # The nightly off-site copy's script, through its cases against that Worker code on fakes: nothing leaves the runner.
+      - name: Test (backup-offsite.sh)
+        run: bash scripts/test-backup-offsite.sh
 
   docker:
     name: Docker (imaj derlemesi)
