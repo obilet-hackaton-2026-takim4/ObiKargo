@@ -74,3 +74,12 @@ jobs:
         run: npm run lint
       - name: Build
         run: npm run build
+
+  compose:
+    name: Compose (sunucu dosyası)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate
+        run: ./scripts/check-compose.sh

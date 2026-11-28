@@ -1,0 +1,4 @@
+# actionlint configuration. The deploy workflow targets a self-hosted runner on the live server.
+self-hosted-runner:
+  labels:
+    - obikargo-prod

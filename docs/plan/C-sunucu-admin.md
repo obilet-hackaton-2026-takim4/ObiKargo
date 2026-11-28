@@ -19,10 +19,11 @@ Entity ve migration'a dokunmazsın. Alan gerekiyorsa Tufan'dan iste.
 - CI: `api`, `web`, `admin` işleri her PR'da çalışır. Elle tetiklenen `deploy.yml` taslağı.
 - `IEmailSender` arayüzü ve yalnızca log yazan uygulaması. `LlmOptions`, `SmtpOptions`.
 
-Doğrulanmamış olanlar, ilk işin bunlar:
-- Docker imajları bu ortamda derlenemedi (Docker yoktu). `docker compose --profile full up -d --build` ile dene.
-- Migration gerçek SQL Server'a uygulanmadı. Testler bellek içi SQLite ile geçiyor, SQL betiği üretildi. İlk `docker compose up` bunu doğrular.
-- `web/nginx.conf` ve `admin/nginx.conf` çalıştırılarak denenmedi.
+Canlı ortamın kurulumu ve müdahalesi: `docs/deploy/canli-ortam.md`. Planın gerisi (C2'den itibaren) geçerli.
+
+C1 ve C12'deki iki varsayım değişti, geçerli olan kararlar şunlar:
+- Ters vekil (Caddy ya da nginx) yerine Cloudflare Tunnel: sunucuda gelen port açılmaz.
+- SSH ile deploy ve deploy key yerine sunucuda self-hosted GitHub Actions runner: organizasyon deploy key'leri kapatmış.
 
 ## İşler
 

@@ -4,6 +4,7 @@ Sözleşmeyi, şemayı ya da iş bölümünü etkileyen her karar buraya tek sat
 
 | Tarih | Karar | Kim |
 | --- | --- | --- |
+| 2026-11-28 | Canlı ortam: `obikargo.co` (müşteri sitesi), `admin.obikargo.co` (panel), `https://obikargo.co/health`. Sunucuya giriş yalnız Cloudflare Tunnel ile, gelen port açılmaz. `main`'e her birleşme otomatik dağıtılır (sunucudaki self-hosted runner). SQL Server ARM sunucuda amd64 emülasyonunda çalışır. Bkz. `docs/deploy/canli-ortam.md`. | Taylan |
 | 2026-11-28 | MCP ucu "zaman kalırsa" katmanında. Destek botu MCP olmadan, backend içindeki doğrudan araç çağrısıyla çalışır. | Tufan |
 | 2026-11-28 | Gerçek ölçüm beyandan düşükse karta dummy iade kaydı (`Payment.Type = Refund`), yüksekse ek ücret (`ExtraCharge`). | Tufan |
 | 2026-11-28 | Mobil uygulama ve sigorta gibi ek satışlar "zaman kalırsa" katmanında. Web mobil öncelikli responsive olacak. | Tufan |
