@@ -1,5 +1,6 @@
 using ObiKargo.Api.Features.Orders;
 using ObiKargo.Api.Features.Search;
+using ObiKargo.Api.Features.Simulation;
 using ObiKargo.Api.Features.Tracking;
 
 namespace ObiKargo.Api.Features;
@@ -13,6 +14,9 @@ public static class CoreFeatures
         services.AddScoped<IOrderBookingService, OrderBookingService>();
         services.AddScoped<IReservationService, ReservationService>();
         services.AddScoped<ITrackingService, TrackingService>();
+
+        services.AddOptions<SimulationOptions>().BindConfiguration(SimulationOptions.SectionName);
+        services.AddScoped<SimulationEngine>();
         return services;
     }
 }
