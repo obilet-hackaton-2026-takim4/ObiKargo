@@ -1,3 +1,4 @@
+using ObiKargo.Api.Domain.Insurance;
 using ObiKargo.Api.Features.Search;
 
 namespace ObiKargo.Api.Features.Tracking;
@@ -23,6 +24,7 @@ public sealed record TrackingEvent(
 /// <param name="Status">OrderStatus name, e.g. "InTransit".</param>
 /// <param name="StatusText">Turkish label ready to display.</param>
 /// <param name="Events">Oldest first.</param>
+/// <param name="Insurance">Insurance bought with the order; empty when the parcel is not insured.</param>
 public sealed record TrackingResult(
     string TrackingNumber,
     string Status,
@@ -32,4 +34,5 @@ public sealed record TrackingResult(
     StopInfo To,
     DateTime EstimatedArrivalAt,
     TrackedCargo Cargo,
-    IReadOnlyList<TrackingEvent> Events);
+    IReadOnlyList<TrackingEvent> Events,
+    IReadOnlyList<OrderInsuranceLine> Insurance);

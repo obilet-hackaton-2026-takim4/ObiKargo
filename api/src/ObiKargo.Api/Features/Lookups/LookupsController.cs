@@ -1,12 +1,24 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ObiKargo.Api.Data;
+using ObiKargo.Api.Domain.Insurance;
 
 namespace ObiKargo.Api.Features.Lookups;
 
 public sealed record CityDto(int Id, string Name);
 
 public sealed record DistrictDto(int Id, string Name);
+
+/// <param name="Code">Send it in <c>insurance</c> of <c>POST /api/public/orders</c>.</param>
+/// <param name="Fee">Fixed fee added to the order total, independent of the cargo price.</param>
+/// <param name="CoverageLimit">Upper bound of the compensation; null when the cover refunds the paid price.</param>
+public sealed record InsuranceOptionDto(
+    string Code,
+    string Name,
+    string Description,
+    decimal Fee,
+    decimal? CoverageLimit,
+    string Currency);
 
 public sealed record StationDto(int Id, string Name, int CityId, string CityName, int DistrictId, string DistrictName);
 
@@ -53,4 +65,11 @@ public sealed class LookupsController(AppDbContext db) : ControllerBase
             .Select(s => new StationDto(s.Id, s.Name, s.District.CityId, s.District.City.Name, s.DistrictId, s.District.Name))
             .ToListAsync(ct);
     }
+
+    /// <summary>Insurance a customer can add at checkout (A9). Fixed fees; the same list for every company.</summary>
+    [HttpGet("insurance-options")]
+    public IReadOnlyList<InsuranceOptionDto> GetInsuranceOptions() =>
+        InsuranceCatalog.Products
+            .Select(p => new InsuranceOptionDto(p.Code, p.Name, p.Description, p.Fee, p.CoverageLimit, "TRY"))
+            .ToList();
 }

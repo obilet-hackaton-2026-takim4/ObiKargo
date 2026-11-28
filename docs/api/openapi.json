@@ -587,6 +587,46 @@
                 }
             }
         },
+        "/api/public/insurance-options": {
+            "get": {
+                "tags": [
+                    "Public - Lookups"
+                ],
+                "summary": "Insurance a customer can add at checkout (A9). Fixed fees; the same list for every company.",
+                "operationId": "Lookups_GetInsuranceOptions",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/InsuranceOptionDto"
+                                    }
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/InsuranceOptionDto"
+                                    }
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/InsuranceOptionDto"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/admin/auth/login": {
             "post": {
                 "tags": [
@@ -3632,6 +3672,17 @@
                     },
                     "acceptances": {
                         "$ref": "#/components/schemas/AcceptancesInput"
+                    },
+                    "insurance": {
+                        "maxItems": 10,
+                        "type": [
+                            "null",
+                            "array"
+                        ],
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Optional insurance codes from `GET /api/public/insurance-options`, e.g. [\"cancellation\", \"damage\"].\nEach fee is added to the price. An unknown code is a 400 (field `insurance`)."
                     }
                 }
             },
@@ -3820,6 +3871,45 @@
                     }
                 }
             },
+            "InsuranceOptionDto": {
+                "required": [
+                    "code",
+                    "name",
+                    "description",
+                    "fee",
+                    "coverageLimit",
+                    "currency"
+                ],
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "description": "Send it in `insurance` of `POST /api/public/orders`."
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "fee": {
+                        "type": "number",
+                        "description": "Fixed fee added to the order total, independent of the cargo price.",
+                        "format": "double"
+                    },
+                    "coverageLimit": {
+                        "type": [
+                            "null",
+                            "number"
+                        ],
+                        "description": "Upper bound of the compensation; null when the cover refunds the paid price.",
+                        "format": "double"
+                    },
+                    "currency": {
+                        "type": "string"
+                    }
+                }
+            },
             "LoginRequest": {
                 "required": [
                     "email",
@@ -3968,7 +4058,10 @@
                     "trackingNumber",
                     "totalPrice",
                     "currency",
-                    "status"
+                    "status",
+                    "cargoPrice",
+                    "insuranceFee",
+                    "insurance"
                 ],
                 "type": "object",
                 "properties": {
@@ -3981,6 +4074,7 @@
                     },
                     "totalPrice": {
                         "type": "number",
+                        "description": "Charged amount: cargo price plus InsuranceFee.",
                         "format": "double"
                     },
                     "currency": {
@@ -3988,8 +4082,45 @@
                     },
                     "status": {
                         "type": "string"
+                    },
+                    "cargoPrice": {
+                        "type": "number",
+                        "description": "Price of the cargo itself, from the declared kg/desi.",
+                        "format": "double"
+                    },
+                    "insuranceFee": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "insurance": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OrderInsuranceLine"
+                        },
+                        "description": "Insurance bought with the order; empty when none."
                     }
                 }
+            },
+            "OrderInsuranceLine": {
+                "required": [
+                    "code",
+                    "name",
+                    "fee"
+                ],
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "fee": {
+                        "type": "number",
+                        "format": "double"
+                    }
+                },
+                "description": "Insurance bought with an order, frozen at purchase time so later catalog changes do not alter it."
             },
             "PagedOfShipmentListItem": {
                 "required": [
@@ -4448,7 +4579,8 @@
                     "receiverPhone",
                     "description",
                     "events",
-                    "payments"
+                    "payments",
+                    "insurance"
                 ],
                 "type": "object",
                 "properties": {
@@ -4481,6 +4613,13 @@
                         "items": {
                             "$ref": "#/components/schemas/ShipmentPayment"
                         }
+                    },
+                    "insurance": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OrderInsuranceLine"
+                        },
+                        "description": "Insurance bought with the order; empty when none."
                     }
                 }
             },
@@ -4503,7 +4642,8 @@
                     "actualDesi",
                     "totalPrice",
                     "priceDifference",
-                    "createdAt"
+                    "createdAt",
+                    "isInsured"
                 ],
                 "type": "object",
                 "properties": {
@@ -4567,6 +4707,7 @@
                     },
                     "totalPrice": {
                         "type": "number",
+                        "description": "Cargo price plus the insurance fee, if any.",
                         "format": "double"
                     },
                     "priceDifference": {
@@ -4579,6 +4720,10 @@
                     "createdAt": {
                         "type": "string",
                         "format": "date-time"
+                    },
+                    "isInsured": {
+                        "type": "boolean",
+                        "description": "True when insurance was bought with the order."
                     }
                 }
             },
@@ -4948,7 +5093,8 @@
                     "to",
                     "estimatedArrivalAt",
                     "cargo",
-                    "events"
+                    "events",
+                    "insurance"
                 ],
                 "type": "object",
                 "properties": {
@@ -4985,6 +5131,13 @@
                             "$ref": "#/components/schemas/TrackingEvent"
                         },
                         "description": "Oldest first."
+                    },
+                    "insurance": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OrderInsuranceLine"
+                        },
+                        "description": "Insurance bought with the order; empty when the parcel is not insured."
                     }
                 }
             },

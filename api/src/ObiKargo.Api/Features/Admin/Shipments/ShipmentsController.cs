@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using ObiKargo.Api.Common;
 using ObiKargo.Api.Data;
 using ObiKargo.Api.Domain;
+using ObiKargo.Api.Domain.Insurance;
 using ObiKargo.Api.Domain.Pricing;
 using ObiKargo.Api.Features.Orders;
 using ObiKargo.Api.Features.Tracking;
@@ -22,6 +23,8 @@ public sealed class ShipmentListQuery : PageQuery
     public int? CompanyId { get; set; }
 }
 
+/// <param name="TotalPrice">Cargo price plus the insurance fee, if any.</param>
+/// <param name="IsInsured">True when insurance was bought with the order.</param>
 public sealed record ShipmentListItem(
     int OrderId,
     string TrackingNumber,
@@ -40,11 +43,13 @@ public sealed record ShipmentListItem(
     decimal? ActualDesi,
     decimal TotalPrice,
     decimal? PriceDifference,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    bool IsInsured);
 
 /// <param name="Type">PaymentType name: Charge, ExtraCharge or Refund.</param>
 public sealed record ShipmentPayment(string Type, string Status, decimal Amount, string? CardLast4, DateTime CreatedAt);
 
+/// <param name="Insurance">Insurance bought with the order; empty when none.</param>
 public sealed record ShipmentDetail(
     ShipmentListItem Shipment,
     string SenderPhone,
@@ -52,7 +57,8 @@ public sealed record ShipmentDetail(
     string ReceiverPhone,
     string? Description,
     IReadOnlyList<TrackingEvent> Events,
-    IReadOnlyList<ShipmentPayment> Payments);
+    IReadOnlyList<ShipmentPayment> Payments,
+    IReadOnlyList<OrderInsuranceLine> Insurance);
 
 public sealed class MeasureRequest
 {
@@ -145,7 +151,9 @@ public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUse
                 o.Cargo.ActualDesi,
                 o.TotalPrice,
                 o.Cargo.PriceDifference,
-                o.CreatedAt))
+                o.CreatedAt,
+                // ExtrasJson is written only when insurance was bought (OrderExtras.Serialize).
+                o.ExtrasJson != null))
             .ToListAsync(ct);
 
         var items = rows.Select(r => new ShipmentListItem(
@@ -166,7 +174,8 @@ public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUse
             r.ActualDesi,
             r.TotalPrice,
             r.PriceDifference,
-            r.CreatedAt)).ToList();
+            r.CreatedAt,
+            r.IsInsured)).ToList();
 
         return Ok(new Paged<ShipmentListItem>(items, query.Page, query.PageSize, totalCount));
     }
@@ -230,7 +239,8 @@ public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUse
                 rates, order.Cargo.DeclaredKg, order.Cargo.DeclaredDesi, request.ActualKg, request.ActualDesi, order.DistanceKm);
 
             order.Status = OrderStatus.Accepted;
-            order.TotalPrice = settlement.ActualPrice;
+            // The fixed insurance fee is not re-priced by the measurement; only the cargo part changes.
+            order.TotalPrice = settlement.ActualPrice + InsuranceCatalog.TotalFee(OrderExtras.Insurances(order.ExtrasJson));
             order.Cargo.PriceDifference = settlement.Difference;
             order.Cargo.MeasuredAt = now;
             order.Cargo.MeasuredByAdminUserId = currentUser.UserId;
@@ -458,6 +468,8 @@ public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUse
 
     private static ShipmentDetail MapDetail(Order order)
     {
+        var insurance = OrderExtras.Insurances(order.ExtrasJson);
+
         var events = order.Events
             .OrderBy(e => e.OccurredAt)
             .ThenBy(e => e.Id)
@@ -500,7 +512,8 @@ public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUse
             order.Cargo.ActualDesi,
             order.TotalPrice,
             order.Cargo.PriceDifference,
-            order.CreatedAt);
+            order.CreatedAt,
+            insurance.Count > 0);
 
         return new ShipmentDetail(
             shipment,
@@ -509,7 +522,8 @@ public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUse
             order.ReceiverPhone,
             order.Cargo.Description,
             events,
-            payments);
+            payments,
+            insurance);
     }
 
     /// <summary>Shape projected in SQL; enum labels are resolved in memory because the enum is stored as a string.</summary>
@@ -530,5 +544,6 @@ public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUse
         decimal? ActualDesi,
         decimal TotalPrice,
         decimal? PriceDifference,
-        DateTime CreatedAt);
+        DateTime CreatedAt,
+        bool IsInsured);
 }

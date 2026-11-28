@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using ObiKargo.Api.Domain.Insurance;
 
 namespace ObiKargo.Api.Features.Orders;
 
@@ -34,6 +35,11 @@ public sealed class OrdersController(IOrderBookingService booking) : ControllerB
         {
             ModelState.AddModelError("payment.cardNumber", "Kart numarası 12 ile 19 hane arasında olmalı ve yalnızca rakam içermelidir.");
         }
+        var insurance = InsuranceCatalog.Resolve(request.Insurance);
+        if (insurance is null)
+        {
+            ModelState.AddModelError("insurance", "Seçilen sigorta seçeneklerinden biri geçerli değil.");
+        }
         if (!ModelState.IsValid)
         {
             return ValidationProblem(ModelState);
@@ -53,7 +59,8 @@ public sealed class OrdersController(IOrderBookingService booking) : ControllerB
                 request.Receiver.FullName.Trim(),
                 request.Receiver.Phone.Trim(),
                 cardDigits![^4..],
-                ReceiverEmail: string.IsNullOrWhiteSpace(request.Receiver.Email) ? null : request.Receiver.Email.Trim()),
+                ReceiverEmail: string.IsNullOrWhiteSpace(request.Receiver.Email) ? null : request.Receiver.Email.Trim(),
+                Insurance: insurance),
             ct);
 
         switch (result.Error)

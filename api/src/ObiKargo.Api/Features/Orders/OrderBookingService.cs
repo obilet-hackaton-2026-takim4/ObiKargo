@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using ObiKargo.Api.Data;
 using ObiKargo.Api.Domain;
 using ObiKargo.Api.Domain.Capacity;
+using ObiKargo.Api.Domain.Insurance;
 using ObiKargo.Api.Domain.Pricing;
 using ObiKargo.Api.Features.Search;
 using ObiKargo.Api.Infrastructure.Email;
@@ -173,6 +174,11 @@ public sealed class OrderBookingService(
         var rates = new TariffRates(tariff.BaseFee, tariff.PricePerUnit, tariff.PricePerUnitKm);
         var distanceKm = journey.DistanceKm;
         var price = PriceCalculator.Calculate(rates, request.Kg, request.Desi, distanceKm);
+        var insurance = request.Insurance ?? [];
+        var insuranceFee = InsuranceCatalog.TotalFee(insurance);
+        // DeclaredPrice stays the cargo price, so the measurement settles the cargo only; the fixed insurance fee
+        // is part of the total and of the card charge.
+        var total = price + insuranceFee;
         var trackingNumber = await TrackingNumberGenerator.GenerateAsync(db, now, ct);
 
         var order = new Order
@@ -193,13 +199,14 @@ public sealed class OrderBookingService(
             ReceiverFullName = request.ReceiverFullName,
             ReceiverPhone = request.ReceiverPhone,
             DeclaredPrice = price,
-            TotalPrice = price,
+            TotalPrice = total,
             TariffBaseFee = rates.BaseFee,
             TariffPricePerUnit = rates.PricePerUnit,
             TariffPricePerUnitKm = rates.PricePerUnitKm,
             DistanceKm = distanceKm,
             KvkkAcceptedAt = now,
             TermsAcceptedAt = now,
+            ExtrasJson = OrderExtras.Serialize(insurance),
             IsSimulated = request.IsSimulated,
             CreatedAt = now,
             Cargo = new Cargo
@@ -214,7 +221,7 @@ public sealed class OrderBookingService(
                 {
                     Type = PaymentType.Charge,
                     Status = PaymentStatus.Succeeded,
-                    Amount = price,
+                    Amount = total,
                     CardLast4 = request.CardLast4,
                     CreatedAt = now,
                 },
@@ -253,10 +260,11 @@ public sealed class OrderBookingService(
         }
 
         logger.LogInformation(
-            "Order {OrderId} ({TrackingNumber}) booked on trip {TripId}: {Kg} kg, {Desi} desi, {Price} {Currency}, simulated={IsSimulated}.",
-            order.Id, trackingNumber, trip.Id, request.Kg, request.Desi, price, Currency, request.IsSimulated);
+            "Order {OrderId} ({TrackingNumber}) booked on trip {TripId}: {Kg} kg, {Desi} desi, {Price} {Currency} (insurance {InsuranceFee}), simulated={IsSimulated}.",
+            order.Id, trackingNumber, trip.Id, request.Kg, request.Desi, total, Currency, insuranceFee, request.IsSimulated);
 
-        return BookingResult.Success(new OrderConfirmation(order.Id, trackingNumber, price, Currency, nameof(OrderStatus.Paid)));
+        return BookingResult.Success(new OrderConfirmation(
+            order.Id, trackingNumber, total, Currency, nameof(OrderStatus.Paid), price, insuranceFee, insurance));
     }
 
     /// <summary>

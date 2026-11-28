@@ -148,6 +148,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/insurance-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Insurance a customer can add at checkout (A9). Fixed fees; the same list for every company. */
+        get: operations["Lookups_GetInsuranceOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/auth/login": {
         parameters: {
             query?: never;
@@ -736,6 +753,11 @@ export interface components {
             receiver: components["schemas"]["ReceiverInput"];
             payment: components["schemas"]["PaymentInput"];
             acceptances: components["schemas"]["AcceptancesInput"];
+            /**
+             * @description Optional insurance codes from `GET /api/public/insurance-options`, e.g. ["cancellation", "damage"].
+             *     Each fee is added to the price. An unknown code is a 400 (field `insurance`).
+             */
+            insurance?: null | string[];
         };
         CreateTicketRequest: {
             fullName: string;
@@ -797,6 +819,23 @@ export interface components {
             id: number;
             name: string;
         };
+        InsuranceOptionDto: {
+            /** @description Send it in `insurance` of `POST /api/public/orders`. */
+            code: string;
+            name: string;
+            description: string;
+            /**
+             * Format: double
+             * @description Fixed fee added to the order total, independent of the cargo price.
+             */
+            fee: number;
+            /**
+             * Format: double
+             * @description Upper bound of the compensation; null when the cover refunds the paid price.
+             */
+            coverageLimit: null | number;
+            currency: string;
+        };
         LoginRequest: {
             email: string;
             password: string;
@@ -848,10 +887,29 @@ export interface components {
             /** Format: int32 */
             orderId: number;
             trackingNumber: string;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Charged amount: cargo price plus InsuranceFee.
+             */
             totalPrice: number;
             currency: string;
             status: string;
+            /**
+             * Format: double
+             * @description Price of the cargo itself, from the declared kg/desi.
+             */
+            cargoPrice: number;
+            /** Format: double */
+            insuranceFee: number;
+            /** @description Insurance bought with the order; empty when none. */
+            insurance: components["schemas"]["OrderInsuranceLine"][];
+        };
+        /** @description Insurance bought with an order, frozen at purchase time so later catalog changes do not alter it. */
+        OrderInsuranceLine: {
+            code: string;
+            name: string;
+            /** Format: double */
+            fee: number;
         };
         PagedOfShipmentListItem: {
             items: components["schemas"]["ShipmentListItem"][];
@@ -1002,6 +1060,8 @@ export interface components {
             description: null | string;
             events: components["schemas"]["TrackingEvent"][];
             payments: components["schemas"]["ShipmentPayment"][];
+            /** @description Insurance bought with the order; empty when none. */
+            insurance: components["schemas"]["OrderInsuranceLine"][];
         };
         ShipmentListItem: {
             /** Format: int32 */
@@ -1026,12 +1086,17 @@ export interface components {
             actualKg: null | number;
             /** Format: double */
             actualDesi: null | number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Cargo price plus the insurance fee, if any.
+             */
             totalPrice: number;
             /** Format: double */
             priceDifference: null | number;
             /** Format: date-time */
             createdAt: string;
+            /** @description True when insurance was bought with the order. */
+            isInsured: boolean;
         };
         ShipmentPayment: {
             /** @description PaymentType name: Charge, ExtraCharge or Refund. */
@@ -1154,6 +1219,8 @@ export interface components {
             cargo: components["schemas"]["TrackedCargo"];
             /** @description Oldest first. */
             events: components["schemas"]["TrackingEvent"][];
+            /** @description Insurance bought with the order; empty when the parcel is not insured. */
+            insurance: components["schemas"]["OrderInsuranceLine"][];
         };
         TripCounts: {
             /**
@@ -1590,6 +1657,28 @@ export interface operations {
                     "text/plain": components["schemas"]["StationDto"][];
                     "application/json": components["schemas"]["StationDto"][];
                     "text/json": components["schemas"]["StationDto"][];
+                };
+            };
+        };
+    };
+    Lookups_GetInsuranceOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["InsuranceOptionDto"][];
+                    "application/json": components["schemas"]["InsuranceOptionDto"][];
+                    "text/json": components["schemas"]["InsuranceOptionDto"][];
                 };
             };
         };

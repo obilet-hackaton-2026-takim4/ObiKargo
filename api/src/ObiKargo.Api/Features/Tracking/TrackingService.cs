@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ObiKargo.Api.Data;
 using ObiKargo.Api.Domain;
+using ObiKargo.Api.Domain.Insurance;
 using ObiKargo.Api.Features.Search;
 
 namespace ObiKargo.Api.Features.Tracking;
@@ -60,6 +61,7 @@ public sealed class TrackingService(AppDbContext db) : ITrackingService
             // The drop-off stop is never the first stop of a trip, so it always has an arrival time.
             order.ToStop.ArrivalAt ?? order.ToStop.DepartureAt ?? default,
             new TrackedCargo(cargo.DeclaredKg, cargo.DeclaredDesi, cargo.ActualKg, cargo.ActualDesi, cargo.PriceDifference),
-            events);
+            events,
+            OrderExtras.Insurances(order.ExtrasJson));
     }
 }

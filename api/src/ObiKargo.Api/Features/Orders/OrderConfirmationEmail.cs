@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using ObiKargo.Api.Common;
 using ObiKargo.Api.Domain;
+using ObiKargo.Api.Domain.Insurance;
 using ObiKargo.Api.Infrastructure.Email;
 
 namespace ObiKargo.Api.Features.Orders;
@@ -24,7 +25,8 @@ public static class OrderConfirmationEmail
         string Place(TripStop stop) =>
             $"{stop.Station.Name}, {stop.Station.District.Name} / {stop.Station.District.City.Name}";
 
-        var rows = new (string Label, string Value)[]
+        var insurance = OrderExtras.Insurances(order.ExtrasJson);
+        var rows = new List<(string Label, string Value)>
         {
             ("Takip numarası", order.TrackingNumber),
             ("Firma", order.Company.Name),
@@ -36,6 +38,10 @@ public static class OrderConfirmationEmail
             ("Beyan edilen", $"{Number(order.Cargo.DeclaredKg)} kg, {Number(order.Cargo.DeclaredDesi)} desi"),
             ("Ödenen tutar", $"{Number(order.TotalPrice, "0.00")} TL"),
         };
+        if (insurance.Count > 0)
+        {
+            rows.Insert(rows.Count - 1, ("Sigorta", string.Join(", ", insurance.Select(i => i.Name))));
+        }
 
         var table = string.Concat(rows.Select(r =>
             $"<tr><td style=\"padding:6px 12px;color:#555\">{Html(r.Label)}</td>" +

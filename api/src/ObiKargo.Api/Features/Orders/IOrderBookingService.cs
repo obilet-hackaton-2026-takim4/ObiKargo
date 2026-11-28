@@ -1,3 +1,5 @@
+using ObiKargo.Api.Domain.Insurance;
+
 namespace ObiKargo.Api.Features.Orders;
 
 /// <summary>Everything needed to book a parcel. Already validated by the caller (controller or simulation).</summary>
@@ -6,6 +8,7 @@ namespace ObiKargo.Api.Features.Orders;
 /// <param name="ReceiverEmail">
 /// Optional address of the receiver, not stored on the order: when set, the confirmation e-mail goes there as well.
 /// </param>
+/// <param name="Insurance">Insurance already resolved by <see cref="InsuranceCatalog.Resolve"/>; null or empty = none.</param>
 public sealed record BookingRequest(
     int TripId,
     int FromStopId,
@@ -20,7 +23,8 @@ public sealed record BookingRequest(
     string ReceiverPhone,
     string? CardLast4,
     bool IsSimulated = false,
-    string? ReceiverEmail = null);
+    string? ReceiverEmail = null,
+    IReadOnlyList<OrderInsuranceLine>? Insurance = null);
 
 public enum BookingError
 {

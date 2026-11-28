@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using ObiKargo.Api.Domain.Insurance;
 
 namespace ObiKargo.Api.Features.Orders;
 
@@ -111,11 +112,24 @@ public sealed class CreateOrderRequest
 
     [Required]
     public AcceptancesInput Acceptances { get; set; } = new();
+
+    /// <summary>
+    /// Optional insurance codes from <c>GET /api/public/insurance-options</c>, e.g. ["cancellation", "damage"].
+    /// Each fee is added to the price. An unknown code is a 400 (field <c>insurance</c>).
+    /// </summary>
+    [MaxLength(10)]
+    public List<string>? Insurance { get; set; }
 }
 
+/// <param name="TotalPrice">Charged amount: cargo price plus <paramref name="InsuranceFee"/>.</param>
+/// <param name="CargoPrice">Price of the cargo itself, from the declared kg/desi.</param>
+/// <param name="Insurance">Insurance bought with the order; empty when none.</param>
 public sealed record OrderConfirmation(
     int OrderId,
     string TrackingNumber,
     decimal TotalPrice,
     string Currency,
-    string Status);
+    string Status,
+    decimal CargoPrice,
+    decimal InsuranceFee,
+    IReadOnlyList<OrderInsuranceLine> Insurance);
