@@ -141,6 +141,7 @@ Sözleşmeyi değiştirmen gerekirse: DTO'yu değiştir, `./scripts/export-opena
 | Fiyat hesabı (`PriceCalculator`) | A (hazır) | C, ölçüm ucunda |
 | Rezervasyonu ölçüme göre düzeltme (segmentlerdeki kg/desi) | A, `Features/Orders` içinde bir servis | C, ölçüm ucunda |
 | Gönderi sorgulama servisi | A, `Features/Tracking` içinde bir servis | C, canlı destek aracında |
+| Arama önbelleğini düşürme (`ISearchCache.InvalidateTrip`) | A, sipariş ve ölçümde çağırır | C, admin bir seferin durumunu, saatini ya da otobüsünü değiştirince |
 | E-posta gönderimi (`IEmailSender`) | C (SMTP uygulaması) | A, sipariş sonrası |
 | Canlı destek penceresi | B (arayüz) | C'nin `/support/chat` ucunu çağırır |
 | Menü ve izin anahtarları | C | `Domain/Identity.cs` ile `admin/src/auth/permissions.ts` aynı kalmalı |
@@ -155,7 +156,7 @@ Sözleşmeyi değiştirmen gerekirse: DTO'yu değiştir, `./scripts/export-opena
 | SQL Server | `localhost,1433`, kullanıcı `sa`, veritabanı `ObiKargo` |
 | Tam yığın | `docker compose --profile full up -d --build`: web 8081, admin 8082 |
 
-Ayar anahtarları (ortam değişkeninde `:` yerine `__`): `ConnectionStrings:Default`, `Database:AutoMigrate`, `Database:Seed`, `Jwt:SigningKey`, `Capacity:*`, `Simulation:Enabled`, `Simulation:IntervalSeconds`, `Seed:SiteAdminPassword`, `Seed:CompanyUserPassword`, `Llm:BaseUrl`, `Llm:ApiKey`, `Llm:Model`, `Smtp:*`, `Sentry:Dsn`, `Cors:AllowedOrigins`.
+Ayar anahtarları (ortam değişkeninde `:` yerine `__`): `ConnectionStrings:Default`, `Database:AutoMigrate`, `Database:Seed`, `Jwt:SigningKey`, `Capacity:*`, `Search:CacheSeconds` (30, 0 kapatır), `Simulation:Enabled`, `Simulation:IntervalSeconds`, `Simulation:OrdersPerTick`, `Seed:SiteAdminPassword`, `Seed:CompanyUserPassword`, `Llm:BaseUrl`, `Llm:ApiKey`, `Llm:Model`, `Smtp:*`, `Sentry:Dsn`, `Cors:AllowedOrigins`.
 
 `Llm:ApiKey`, `Smtp:Host` ve `Sentry:Dsn` boşken ilgili özellik kapalı sayılır. Uygulama bu yüzden açılışta çökmemelidir.
 
