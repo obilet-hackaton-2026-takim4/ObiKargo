@@ -1,11 +1,7 @@
 using ObiKargo.Api.Common;
-using ObiKargo.Api.Features.Admin.Buses;
 using ObiKargo.Api.Features.Admin.Companies;
 using ObiKargo.Api.Features.Admin.Reports;
-using ObiKargo.Api.Features.Admin.Shipments;
-using ObiKargo.Api.Features.Admin.Tariffs;
 using ObiKargo.Api.Features.Admin.Tickets;
-using ObiKargo.Api.Features.Admin.Trips;
 using ObiKargo.Api.Features.Admin.Users;
 using ObiKargo.Api.Features.Orders;
 using ObiKargo.Api.Features.Search;
@@ -60,57 +56,6 @@ public static class SampleData
                 new(nameof(ShipmentEventType.ArrivedAtStop), "Ara durağa ulaştı", null, departure.AddMinutes(95), "Kocaeli", "İzmit", "İzmit Otogarı"),
             ]);
     }
-
-    public static IReadOnlyList<TripListItem> AdminTrips()
-    {
-        var departure = Departure(Today);
-        return
-        [
-            new(501, 1, "Anadolu Yıldızı Turizm", "34 OBK 101", "Mercedes-Benz Travego 16", "İstanbul - Kocaeli - Bolu - Ankara",
-                departure, departure.AddMinutes(375), nameof(TripStatus.Scheduled), 4, 72, 310m, 455m),
-            new(503, 1, "Anadolu Yıldızı Turizm", "34 OBK 102", "Setra S 517 HD", "Ankara - Bolu - Kocaeli - İstanbul",
-                departure.AddHours(6), departure.AddHours(6).AddMinutes(380), nameof(TripStatus.Scheduled), 4, 41, 95m, 120m),
-        ];
-    }
-
-    public static TripDetail AdminTripDetail()
-    {
-        var trip = AdminTrips()[0];
-        var departure = trip.DepartureAt;
-        return new TripDetail(
-            trip,
-            [
-                new(1001, 0, 1, "Esenler Otogarı", "İstanbul", "Bayrampaşa", null, departure, 0),
-                new(1002, 1, 5, "İzmit Otogarı", "Kocaeli", "İzmit", departure.AddMinutes(95), departure.AddMinutes(105), 110),
-                new(1003, 2, 8, "Bolu Otogarı", "Bolu", "Merkez", departure.AddMinutes(225), departure.AddMinutes(240), 260),
-                new(1004, 3, 10, "AŞTİ", "Ankara", "Yenimahalle", departure.AddMinutes(375), null, 450),
-            ],
-            [
-                new(0, 33, 310m, 455m, 1265m, 1855m),
-                new(1, 30, 250m, 380m, 1400m, 2020m),
-                new(2, 26, 250m, 380m, 1500m, 2140m),
-            ]);
-    }
-
-    public static IReadOnlyList<BusModelDto> BusModels() =>
-    [
-        new(1, "Mercedes-Benz", "Travego 16", 46, 2400m, 3300m),
-        new(2, "Mercedes-Benz", "Tourismo 15", 46, 2200m, 3000m),
-        new(3, "MAN", "Lion's Coach", 50, 2500m, 3500m),
-        new(4, "Setra", "S 517 HD", 54, 2800m, 4000m),
-        new(5, "Setra", "S 516 HD", 50, 2600m, 3700m),
-    ];
-
-    public static IReadOnlyList<BusDto> Buses() =>
-    [
-        new(1, 1, "Anadolu Yıldızı Turizm", "34 OBK 101", BusModels()[0], true),
-        new(2, 1, "Anadolu Yıldızı Turizm", "34 OBK 102", BusModels()[3], true),
-    ];
-
-    public static IReadOnlyList<TariffDto> Tariffs() =>
-    [
-        new(1, 1, "Anadolu Yıldızı Turizm", "Standart Tarife", 60m, 4.5m, 0.012m, new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc), true),
-    ];
 
     public static IReadOnlyList<DailyReportRow> DailyReport()
     {
