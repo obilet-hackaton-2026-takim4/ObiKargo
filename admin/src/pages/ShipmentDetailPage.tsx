@@ -10,6 +10,7 @@ import { ErrorNotice } from '../components/ErrorNotice'
 import { PageHeader } from '../components/PageHeader'
 import { PlaceholderCard } from '../components/PlaceholderPage'
 import { SectionCard } from '../components/SectionCard'
+import { ShipmentStatusActions } from '../components/ShipmentStatusActions'
 import { StatusBadge } from '../components/StatusBadge'
 import { formatDateTime, formatDateTimeLong, formatMoney, formatSignedMoney } from '../lib/format'
 import {
@@ -126,6 +127,11 @@ export function ShipmentDetailPage() {
       <ShipmentHeader detail={detail} />
 
       <div className="space-y-6">
+        {/* Status actions are limited to staff who may also record measurements. */}
+        {hasPermission(Permissions.ShipmentsMeasure) && (
+          <ShipmentStatusActions orderId={orderId} status={shipment.status} />
+        )}
+
         <div className="grid gap-6 lg:grid-cols-2">
           <SectionCard title="Güzergâh ve sefer">
             <dl className="divide-y divide-slate-100">

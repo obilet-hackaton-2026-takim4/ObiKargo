@@ -112,27 +112,6 @@ public static class SampleData
         new(1, 1, "Anadolu Yıldızı Turizm", "Standart Tarife", 60m, 4.5m, 0.012m, new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc), true),
     ];
 
-    public static IReadOnlyList<ShipmentListItem> Shipments()
-    {
-        var departure = Departure(Today);
-        return
-        [
-            new(9001, TrackingNumber, nameof(OrderStatus.InTransit), "Yolda", 1, "Anadolu Yıldızı Turizm", "Deniz Aksoy", "Mert Kaplan",
-                "İstanbul", "Ankara", departure, 12m, 18m, 13.5m, 18m, 285.50m, 0m, departure.AddHours(-20)),
-            new(9002, "OBK2611280002", nameof(OrderStatus.Paid), "Teslim bekleniyor", 1, "Anadolu Yıldızı Turizm", "Elif Yaman", "Can Öztürk",
-                "İstanbul", "Bolu", departure.AddHours(6), 5m, 9m, null, null, 148.00m, null, departure.AddHours(-3)),
-        ];
-    }
-
-    public static ShipmentDetail ShipmentDetail() => new(
-        Shipments()[0],
-        "+90 555 000 00 01",
-        "deniz.aksoy@example.com",
-        "+90 555 000 00 02",
-        "Kitap kolisi",
-        Tracking().Events,
-        [new(nameof(PaymentType.Charge), nameof(PaymentStatus.Succeeded), 285.50m, "4242", Departure(Today).AddHours(-20))]);
-
     public static MeasureResponse Measure(int orderId) => new(orderId, 148.00m, 171.40m, 23.40m, "ExtraCharge");
 
     public static IReadOnlyList<DailyReportRow> DailyReport()

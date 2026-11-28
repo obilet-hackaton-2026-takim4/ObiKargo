@@ -1720,6 +1720,7 @@
                 "tags": [
                     "Admin - Shipments"
                 ],
+                "summary": "Manual status moves (docs/plan/kararlar.md): ReadyForPickup -&gt; Delivered and Paid/Accepted -&gt; Cancelled.\nInTransit and ReadyForPickup come from the simulation, so they have no action here.",
                 "operationId": "Shipments_UpdateStatus",
                 "parameters": [
                     {
@@ -1769,6 +1770,46 @@
                             "text/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ShipmentDetail"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
                                 }
                             }
                         }
