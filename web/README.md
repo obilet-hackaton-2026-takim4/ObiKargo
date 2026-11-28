@@ -36,7 +36,7 @@ web/
    │  └─ queryClient.ts    # QueryClient ayarları
    ├─ components/          # Layout, Header, Footer, SearchForm, TripCard, SupportWidget ...
    ├─ pages/               # her rota için bir sayfa; lazyPages.ts hepsini lazy yükler
-   ├─ content/legal.ts     # hukuki sayfaların (örnek) metinleri
+   ├─ content/legal.ts     # hukuki sayfaların metinleri
    ├─ hooks/               # useDocumentMeta
    └─ lib/                 # paths, format, tripSearch, checkout, errors
 ```
@@ -89,6 +89,8 @@ Referans: obilet ve enuygun'un arama ve sonuç akışı, daha sade ve mobil önc
 
 - **TypeScript 5.9'a sabitlendi.** Vite şablonu TypeScript 7 ile gelir; ancak `openapi-typescript` TypeScript 5 derleyici API'sine ihtiyaç duyduğu için `gen:api` TypeScript 7 ile çalışmaz.
 - **Lint aracı oxlint.** Güncel Vite şablonu ESLint yerine oxlint ile gelir; şablondaki ayar korunmuştur (`.oxlintrc.json`).
-- Ödeme ekranı gerçek tahsilat yapmaz; hukuki metinler ve iletişim bilgileri hackathon için yazılmış örnek içeriktir.
-- `sitemap.xml`, `robots.txt`, `llms.txt` ve `index.html` içindeki `https://obikargo.example` adresi yer tutucudur; canlıya çıkarken gerçek alan adıyla değiştirin.
+- Ödeme ekranı gerçek tahsilat yapmaz.
+- Hukuki metinler (`src/content/legal.ts`) hackathon için yazılmıştır; bir hukukçu incelememiştir ve hukuki danışma niteliği taşımaz.
+- İletişim e-postası `destek@obikargo.co` (footer, iletişim sayfası ve `index.html`).
+- Canlı adres `https://obikargo.co`; `sitemap.xml`, `robots.txt`, `llms.txt` ve `index.html` bu alan adını kullanır. Site başka bir alan adına taşınırsa bu dosyalar güncellenmelidir.
 - Sayfa başlığı ve açıklaması `useDocumentMeta(title, description)` ile ayarlanır; her sayfanın başında bir kez çağrılır.
