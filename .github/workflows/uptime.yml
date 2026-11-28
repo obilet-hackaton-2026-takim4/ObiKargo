@@ -1,4 +1,4 @@
-# Checks the live site every 15 minutes. There is no external monitor and no webhook: a failed run is the alert.
+# Checks the live site once an hour. There is no external monitor and no webhook: a failed run is the alert.
 #
 # ALERT PATH. A failed SCHEDULED run makes GitHub mail its "workflow failed" notification. That goes to one
 # account, not to every repository admin: the user who created this workflow (the author of the commit that
@@ -9,9 +9,11 @@
 #
 # COST. The repository is private and the organization is on GitHub Free: 2,000 hosted-runner minutes a
 # month, shared with CI, and every job bills at least one whole minute (GitHub rounds up). One run of this
-# workflow is therefore one minute, so "*/15" alone is 96 minutes a day, 2,880 a month. Once the included
+# workflow is therefore one minute: hourly is 24 minutes a day, about 720 a month, which leaves room for
+# CI (about 8 minutes per push). Every 15 minutes would be 2,880 a month on its own. Once the included
 # minutes are used up and no payment method is on file, GitHub blocks hosted jobs: CI stops, Deploy waits
-# for CI, and this check stops with them. Lower the cadence before that gets close.
+# for CI, and this check stops with them. Do not raise the cadence without doing this arithmetic.
+# The minute is deliberately not :00, :15, :30 or :45: GitHub queues scheduled runs late around the hour.
 #
 # A deploy restarts the stack for some seconds. A run that overlaps a deploy can fail without an incident;
 # look at the "Deploy" workflow history before treating a failure as one.
@@ -22,7 +24,7 @@ name: Uptime
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '23 * * * *'
   workflow_dispatch:
 
 permissions:
