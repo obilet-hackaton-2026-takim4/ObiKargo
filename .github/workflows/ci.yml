@@ -92,3 +92,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: Lint
         run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:latest -color=false
+
+  docker:
+    name: Docker (imaj derlemesi)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # Only builds: proves on every push that the three Dockerfiles and their build contexts are intact,
+      # instead of the server finding out at deploy time. Nothing is pushed and no registry is involved.
+      # CI builds for its own platform (amd64); the server still builds its own images for ARM.
+      - name: Build
+        run: docker compose --profile full build

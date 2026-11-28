@@ -26,7 +26,7 @@ Yönlendirme kuralları Cloudflare'da durur (tünel yapılandırması). `/api` d
 
 API, tünelin ve nginx'in ilettiği `X-Forwarded-Proto` ve `X-Forwarded-Host` başlıklarını okur (`UseForwardedHeaders`); bu yüzden belge kendini `https://obikargo.co/` olarak tanıtır ve Swagger'daki "Try it out" aynı origin'e çağrı yapar.
 
-`docker-compose.yml` yerel geliştirme içindir. Sunucuda ayrıca `docker-compose.server.yml` yüklenir; sunucudaki `.env` bunu `COMPOSE_FILE` ile söyler. Bu dosya portları `127.0.0.1`'e bağlar, `cloudflared` servisini ekler, gizli bilgileri zorunlu kılar ve API'yi `Production` olarak çalıştırır. İki dosyanın birlikte geçerli olduğunu `scripts/check-compose.sh` CI'da her push'ta denetler.
+`docker-compose.yml` yerel geliştirme içindir. Sunucuda ayrıca `docker-compose.server.yml` yüklenir; sunucudaki `.env` bunu `COMPOSE_FILE` ile söyler. Bu dosya portları `127.0.0.1`'e bağlar, `cloudflared` servisini ekler, gizli bilgileri zorunlu kılar ve API'yi `Production` olarak çalıştırır. İki dosyanın birlikte geçerli olduğunu `scripts/check-compose.sh` CI'da her push'ta denetler. CI'daki `docker` işi ayrıca her push'ta üç imajı da derler (`docker compose --profile full build`): imaj hiçbir yere itilmez, ama bozuk bir Dockerfile ya da derleme bağlamı sunucuda değil CI'da görünür. CI amd64 için derler; sunucu kendi imajını ARM için kendisi derler.
 
 ## Dağıtım
 
