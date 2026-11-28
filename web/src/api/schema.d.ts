@@ -67,7 +67,7 @@ export interface paths {
         };
         /**
          * Trips on the given day that pass through both cities in the right order and still have room for the parcel
-         *     on every segment in between, cheapest first.
+         *     on every segment in between, ordered by departure from the boarding stop.
          */
         get: operations["Search_Search"];
         put?: never;
