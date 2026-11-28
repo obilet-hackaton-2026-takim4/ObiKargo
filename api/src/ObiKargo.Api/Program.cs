@@ -15,7 +15,9 @@ using ObiKargo.Api.Features;
 using ObiKargo.Api.Features.Simulation;
 using ObiKargo.Api.Infrastructure.Auth;
 using ObiKargo.Api.Infrastructure.Email;
+using ObiKargo.Api.Infrastructure.Errors;
 using ObiKargo.Api.Infrastructure.Llm;
+using ObiKargo.Api.Infrastructure.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
@@ -84,6 +86,8 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 });
 builder.Services
     .AddControllers()
+    // Every text the API returns is Turkish and showable; DataAnnotations default to English.
+    .AddMvcOptions(options => options.ModelMetadataDetailsProviders.Add(new TurkishValidationMessages()))
     .AddJsonOptions(o =>
     {
         o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
@@ -96,7 +100,7 @@ builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
     o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
 });
-builder.Services.AddProblemDetails();
+builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = TurkishProblemDetails.Customize);
 
 var corsOrigins = config.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
@@ -158,6 +162,7 @@ var app = builder.Build();
 
 // First, so everything after it sees the public scheme and host.
 app.UseForwardedHeaders();
+app.UseBaselineSecurityHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
