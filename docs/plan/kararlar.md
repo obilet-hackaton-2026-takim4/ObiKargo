@@ -4,6 +4,7 @@ Sözleşmeyi, şemayı ya da iş bölümünü etkileyen her karar buraya tek sat
 
 | Tarih | Karar | Kim |
 | --- | --- | --- |
+| 2026-11-28 | C4 manuel durum geçişleri sözleşmedeki setle sınırlı: `ReadyForPickup → Delivered`, `Paid`/`Accepted → Cancelled`. `InTransit` ve `ReadyForPickup` simülasyondan gelir; `LoadedOnBus` elle işaretlenmez. | Taylan |
 | 2026-11-28 | MCP ucu "zaman kalırsa" katmanında. Destek botu MCP olmadan, backend içindeki doğrudan araç çağrısıyla çalışır. | Tufan |
 | 2026-11-28 | Gerçek ölçüm beyandan düşükse karta dummy iade kaydı (`Payment.Type = Refund`), yüksekse ek ücret (`ExtraCharge`). | Tufan |
 | 2026-11-28 | Mobil uygulama ve sigorta gibi ek satışlar "zaman kalırsa" katmanında. Web mobil öncelikli responsive olacak. | Tufan |

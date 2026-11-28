@@ -371,6 +371,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Manual status moves (docs/plan/kararlar.md): ReadyForPickup -&gt; Delivered and Paid/Accepted -&gt; Cancelled.
+         *     InTransit and ReadyForPickup come from the simulation, so they have no action here.
+         */
         post: operations["Shipments_UpdateStatus"];
         delete?: never;
         options?: never;
@@ -1917,6 +1921,28 @@ export interface operations {
                     "text/plain": components["schemas"]["ShipmentDetail"];
                     "application/json": components["schemas"]["ShipmentDetail"];
                     "text/json": components["schemas"]["ShipmentDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["ValidationProblemDetails"];
+                    "application/json": components["schemas"]["ValidationProblemDetails"];
+                    "text/json": components["schemas"]["ValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["ProblemDetails"];
+                    "application/json": components["schemas"]["ProblemDetails"];
+                    "text/json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Conflict */

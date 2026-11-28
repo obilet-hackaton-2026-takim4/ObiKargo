@@ -97,7 +97,7 @@ public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUse
 
         if (!string.IsNullOrWhiteSpace(query.Status))
         {
-            if (!ShipmentTexts.TryParseStatus(query.Status, out var status))
+            if (!TryParseStatus(query.Status, out var status))
             {
                 ModelState.AddModelError(nameof(query.Status),
                     "Geçersiz durum. Geçerli değerler: Paid, Accepted, InTransit, ReadyForPickup, Delivered, Cancelled.");
@@ -150,7 +150,7 @@ public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUse
             r.OrderId,
             r.TrackingNumber,
             r.Status.ToString(),
-            ShipmentTexts.StatusText(r.Status),
+            TrackingTexts.Status(r.Status),
             r.CompanyId,
             r.CompanyName,
             r.SenderName,
@@ -177,80 +177,12 @@ public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUse
     {
         // A company user may only see its own orders; another company's order is indistinguishable from a missing one.
         var companyId = currentUser.ScopeCompanyId(null);
-        var order = await db.Orders
+        var order = await DetailQuery(orderId, companyId)
             .AsNoTracking()
             .AsSplitQuery()
-            .Where(o => o.Id == orderId && (companyId == null || o.CompanyId == companyId))
-            .Include(o => o.Customer)
-            .Include(o => o.Company)
-            .Include(o => o.Cargo)
-            .Include(o => o.Trip)
-            .Include(o => o.FromStop).ThenInclude(s => s.Station).ThenInclude(s => s.District).ThenInclude(d => d.City)
-            .Include(o => o.ToStop).ThenInclude(s => s.Station).ThenInclude(s => s.District).ThenInclude(d => d.City)
-            .Include(o => o.Events).ThenInclude(e => e.Station).ThenInclude(s => s!.District).ThenInclude(d => d.City)
-            .Include(o => o.Payments)
             .SingleOrDefaultAsync(ct);
 
-        if (order is null)
-        {
-            return Problem(
-                statusCode: StatusCodes.Status404NotFound,
-                title: "Gönderi bulunamadı",
-                detail: "Bu gönderiye ait bir kayıt yok.");
-        }
-
-        var events = order.Events
-            .OrderBy(e => e.OccurredAt)
-            .ThenBy(e => e.Id)
-            .Select(e => new TrackingEvent(
-                e.Type.ToString(),
-                ShipmentTexts.EventTitle(e.Type),
-                e.Note,
-                e.OccurredAt,
-                e.Station?.District.City.Name,
-                e.Station?.District.Name,
-                e.Station?.Name))
-            .ToList();
-
-        var payments = order.Payments
-            .OrderBy(p => p.CreatedAt)
-            .ThenBy(p => p.Id)
-            .Select(p => new ShipmentPayment(
-                p.Type.ToString(),
-                p.Status.ToString(),
-                p.Amount,
-                p.CardLast4,
-                p.CreatedAt))
-            .ToList();
-
-        var shipment = new ShipmentListItem(
-            order.Id,
-            order.TrackingNumber,
-            order.Status.ToString(),
-            ShipmentTexts.StatusText(order.Status),
-            order.CompanyId,
-            order.Company.Name,
-            order.Customer.FullName,
-            order.ReceiverFullName,
-            order.FromStop.Station.District.City.Name,
-            order.ToStop.Station.District.City.Name,
-            order.Trip.DepartureAt,
-            order.Cargo.DeclaredKg,
-            order.Cargo.DeclaredDesi,
-            order.Cargo.ActualKg,
-            order.Cargo.ActualDesi,
-            order.TotalPrice,
-            order.Cargo.PriceDifference,
-            order.CreatedAt);
-
-        return Ok(new ShipmentDetail(
-            shipment,
-            order.Customer.Phone,
-            order.Customer.Email,
-            order.ReceiverPhone,
-            order.Cargo.Description,
-            events,
-            payments));
+        return order is null ? ShipmentNotFound() : Ok(MapDetail(order));
     }
 
     /// <summary>
@@ -277,12 +209,157 @@ public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUse
         return Ok(SampleData.Measure(orderId));
     }
 
+    /// <summary>
+    /// Manual status moves (docs/plan/kararlar.md): ReadyForPickup -> Delivered and Paid/Accepted -> Cancelled.
+    /// InTransit and ReadyForPickup come from the simulation, so they have no action here.
+    /// </summary>
     [HttpPost("{orderId:int}/status")]
     [HasPermission(Permissions.ShipmentsMeasure)]
     [ProducesResponseType<ShipmentDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
-    public ActionResult<ShipmentDetail> UpdateStatus(int orderId, [FromBody] UpdateShipmentStatusRequest request) =>
-        Ok(SampleData.ShipmentDetail());
+    public async Task<ActionResult<ShipmentDetail>> UpdateStatus(
+        int orderId,
+        [FromBody] UpdateShipmentStatusRequest request,
+        CancellationToken ct)
+    {
+        if (!TryParseStatus(request.Status, out var target))
+        {
+            ModelState.AddModelError(nameof(request.Status),
+                "Geçersiz durum. Geçerli değerler: Paid, Accepted, InTransit, ReadyForPickup, Delivered, Cancelled.");
+            return ValidationProblem(ModelState);
+        }
+
+        // The company scope comes first: another company's order is indistinguishable from a missing one.
+        var companyId = currentUser.ScopeCompanyId(null);
+        var order = await DetailQuery(orderId, companyId).FirstOrDefaultAsync(ct);
+        if (order is null)
+        {
+            return ShipmentNotFound();
+        }
+
+        if (!IsAllowedManualTransition(order.Status, target))
+        {
+            return Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "Durum değişikliği yapılamaz",
+                detail: $"Bu gönderi {TrackingTexts.Status(order.Status)} durumunda; " +
+                    $"{TrackingTexts.Status(target)} durumuna elle geçilemez.");
+        }
+
+        order.Status = target;
+        // A cancellation does NOT release the booked kg/desi on the trip segments: only the booking (A2) and the
+        // measurement correction (A5) services write segment load (docs/plan/A-cekirdek.md).
+        order.Events.Add(new ShipmentEvent
+        {
+            Type = target == OrderStatus.Delivered ? ShipmentEventType.Delivered : ShipmentEventType.Cancelled,
+            Station = target == OrderStatus.Delivered ? order.ToStop.Station : order.FromStop.Station,
+            OccurredAt = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync(ct);
+
+        return Ok(MapDetail(order));
+    }
+
+    /// <summary>Company-scoped order query with every navigation the detail response needs.</summary>
+    private IQueryable<Order> DetailQuery(int orderId, int? companyId) =>
+        db.Orders
+            .Where(o => o.Id == orderId && (companyId == null || o.CompanyId == companyId))
+            .Include(o => o.Customer)
+            .Include(o => o.Company)
+            .Include(o => o.Cargo)
+            .Include(o => o.Trip)
+            .Include(o => o.FromStop).ThenInclude(s => s.Station).ThenInclude(s => s.District).ThenInclude(d => d.City)
+            .Include(o => o.ToStop).ThenInclude(s => s.Station).ThenInclude(s => s.District).ThenInclude(d => d.City)
+            .Include(o => o.Events).ThenInclude(e => e.Station).ThenInclude(s => s!.District).ThenInclude(d => d.City)
+            .Include(o => o.Payments);
+
+    private ActionResult ShipmentNotFound() => Problem(
+        statusCode: StatusCodes.Status404NotFound,
+        title: "Gönderi bulunamadı",
+        detail: "Bu gönderiye ait bir kayıt yok.");
+
+    private static bool IsAllowedManualTransition(OrderStatus from, OrderStatus to) => (from, to) switch
+    {
+        (OrderStatus.ReadyForPickup, OrderStatus.Delivered) => true,
+        (OrderStatus.Paid, OrderStatus.Cancelled) => true,
+        (OrderStatus.Accepted, OrderStatus.Cancelled) => true,
+        _ => false,
+    };
+
+    /// <summary>Accepts only OrderStatus names (case-insensitive), not numeric values: the contract says "OrderStatus name".</summary>
+    private static bool TryParseStatus(string value, out OrderStatus status)
+    {
+        var trimmed = value.Trim();
+        foreach (var name in Enum.GetNames<OrderStatus>())
+        {
+            if (string.Equals(name, trimmed, StringComparison.OrdinalIgnoreCase))
+            {
+                status = Enum.Parse<OrderStatus>(name);
+                return true;
+            }
+        }
+
+        status = default;
+        return false;
+    }
+
+    private static ShipmentDetail MapDetail(Order order)
+    {
+        var events = order.Events
+            .OrderBy(e => e.OccurredAt)
+            .ThenBy(e => e.Id)
+            .Select(e => new TrackingEvent(
+                e.Type.ToString(),
+                TrackingTexts.EventTitle(e.Type),
+                e.Note,
+                e.OccurredAt,
+                e.Station?.District.City.Name,
+                e.Station?.District.Name,
+                e.Station?.Name))
+            .ToList();
+
+        var payments = order.Payments
+            .OrderBy(p => p.CreatedAt)
+            .ThenBy(p => p.Id)
+            .Select(p => new ShipmentPayment(
+                p.Type.ToString(),
+                p.Status.ToString(),
+                p.Amount,
+                p.CardLast4,
+                p.CreatedAt))
+            .ToList();
+
+        var shipment = new ShipmentListItem(
+            order.Id,
+            order.TrackingNumber,
+            order.Status.ToString(),
+            TrackingTexts.Status(order.Status),
+            order.CompanyId,
+            order.Company.Name,
+            order.Customer.FullName,
+            order.ReceiverFullName,
+            order.FromStop.Station.District.City.Name,
+            order.ToStop.Station.District.City.Name,
+            order.Trip.DepartureAt,
+            order.Cargo.DeclaredKg,
+            order.Cargo.DeclaredDesi,
+            order.Cargo.ActualKg,
+            order.Cargo.ActualDesi,
+            order.TotalPrice,
+            order.Cargo.PriceDifference,
+            order.CreatedAt);
+
+        return new ShipmentDetail(
+            shipment,
+            order.Customer.Phone,
+            order.Customer.Email,
+            order.ReceiverPhone,
+            order.Cargo.Description,
+            events,
+            payments);
+    }
 
     /// <summary>Shape projected in SQL; enum labels are resolved in memory because the enum is stored as a string.</summary>
     private sealed record ShipmentRow(
