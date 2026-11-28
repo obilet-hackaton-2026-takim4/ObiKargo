@@ -1,0 +1,8 @@
+# ObiKargo - hackathon project. Replace the host placeholder before going live.
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /odeme
+Disallow: /siparis/
+
+Sitemap: https://obikargo.example/sitemap.xml

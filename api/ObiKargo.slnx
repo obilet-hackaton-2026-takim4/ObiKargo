@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ObiKargo.Api/ObiKargo.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ObiKargo.Api.Tests/ObiKargo.Api.Tests.csproj" />
+  </Folder>
+</Solution>

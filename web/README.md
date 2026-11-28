@@ -1,0 +1,82 @@
+# ObiKargo Web
+
+ObiKargo'nun müşteri tarafı web uygulaması: sefer arama, otobüs seçimi, (demo) ödeme, takip numarası ve gönderi sorgulama.
+
+Bu klasör bir **iskelettir**: yönlendirme, sayfa düzeni ve API bağlantıları gerçek; sayfa içerikleri ve tasarım yer tutucudur.
+
+**Teknolojiler:** React 19 · Vite · TypeScript · React Router · TanStack Query · Tailwind CSS v4
+
+## Komutlar
+
+Node 22+ gerekir.
+
+```bash
+npm install        # bağımlılıkları kur
+npm run dev        # geliştirme sunucusu: http://localhost:5173
+npm run build      # tip kontrolü (tsc -b) + üretim derlemesi (dist/)
+npm run lint       # oxlint
+npm run preview    # dist/ çıktısını yerelde sun
+npm run gen:api    # OpenAPI'den API tiplerini üret (aşağıya bakın)
+```
+
+## Klasör yapısı
+
+```
+web/
+├─ index.html              # lang="tr", varsayılan title/description, Open Graph, JSON-LD
+├─ public/                 # robots.txt, sitemap.xml, llms.txt, favicon.svg
+└─ src/
+   ├─ main.tsx             # giriş noktası: QueryClientProvider + RouterProvider
+   ├─ router.tsx           # rota tablosu (Türkçe slug'lar)
+   ├─ index.css            # Tailwind + tema renkleri (brand-*) + ortak sınıflar (.btn, .field-input, .card ...)
+   ├─ api/
+   │  ├─ client.ts         # apiGet / apiPost, ApiError
+   │  ├─ types.ts          # schema.d.ts üzerinden takma adlar
+   │  ├─ queries.ts        # TanStack Query hook'ları (useCities, useTripSearch, useTracking, useCreateOrder ...)
+   │  └─ queryClient.ts    # QueryClient ayarları
+   ├─ components/          # Layout, Header, Footer, SearchForm, TripCard, SupportWidget ...
+   ├─ pages/               # her rota için bir sayfa; lazyPages.ts hepsini lazy yükler
+   ├─ content/legal.ts     # hukuki sayfaların (örnek) metinleri
+   ├─ hooks/               # useDocumentMeta
+   └─ lib/                 # paths, format, tripSearch, checkout, errors
+```
+
+### Sayfalar
+
+| Yol | Sayfa |
+| --- | --- |
+| `/` | Ana sayfa + sefer arama formu |
+| `/seferler?fromCityId&toCityId&date&kg&desi` | Sefer sonuçları |
+| `/odeme` | Demo ödeme + sözleşme onayları (seçilen sefer router `state` ile gelir) |
+| `/siparis/:trackingNumber` | Sipariş onayı |
+| `/gonderi-sorgula`, `/gonderi-sorgula/:trackingNumber` | Gönderi sorgulama |
+| `/hakkimizda`, `/iletisim` | Kurumsal sayfalar |
+| `/kvkk`, `/mesafeli-satis-sozlesmesi`, `/tasima-kosullari`, `/cerez-politikasi` | Hukuki sayfalar (`LegalPage` + `content/legal.ts`) |
+
+Yeni sayfa eklerken: `src/pages/` altına bileşeni yazın, `pages/lazyPages.ts` ve `router.tsx` dosyalarına ekleyin, `lib/paths.ts` ile `public/sitemap.xml` dosyalarını güncelleyin.
+
+## API ve proxy
+
+- İstekler `src/api/client.ts` üzerinden, göreli yollarla gider (`/api/public/...`).
+- Geliştirmede Vite, `/api` ile başlayan istekleri `http://localhost:8080` adresine yönlendirir (`vite.config.ts` → `server.proxy`). Tarayıcı yalnızca `localhost:5173` ile konuştuğu için CORS ayarı gerekmez. Backend'in 8080 portunda çalışıyor olması yeterlidir.
+- API başka bir adresteyse `.env.example` dosyasını `.env.local` olarak kopyalayıp `VITE_API_BASE_URL` değerini verin (örn. `https://api.ornek-adres.example`). Boş bırakılırsa aynı origin kullanılır. Bu durumda API tarafında CORS açık olmalıdır.
+- Canlı ortamda Vite proxy'si yoktur: ya `/api` yolu sunucuda (reverse proxy) backend'e yönlendirilmeli ya da derleme sırasında `VITE_API_BASE_URL` verilmelidir.
+- Uygulama tek sayfalık (SPA) olduğu için statik sunucu, bulunamayan yolları `index.html` dosyasına düşürmelidir (örn. nginx `try_files $uri /index.html`).
+
+## API tiplerini yeniden üretme
+
+Tel tipleri `docs/api/openapi.json` sözleşmesinden üretilir:
+
+```bash
+npm run gen:api   # ../docs/api/openapi.json → src/api/schema.d.ts
+```
+
+`src/api/types.ts` bu çıktıya kısa takma adlar verir; uygulama tipleri oradan alır. Yeni bir tipe ihtiyaç olursa elle yazmayın, `types.ts` içine takma ad ekleyin. `schema.d.ts` elle düzenlenmez; API değiştikçe komut yeniden çalıştırılır.
+
+## Notlar
+
+- **TypeScript 5.9'a sabitlendi.** Vite şablonu TypeScript 7 ile gelir; ancak `openapi-typescript` TypeScript 5 derleyici API'sine ihtiyaç duyduğu için `gen:api` TypeScript 7 ile çalışmaz.
+- **Lint aracı oxlint.** Güncel Vite şablonu ESLint yerine oxlint ile gelir; şablondaki ayar korunmuştur (`.oxlintrc.json`).
+- Ödeme ekranı gerçek tahsilat yapmaz; hukuki metinler ve iletişim bilgileri hackathon için yazılmış örnek içeriktir.
+- `sitemap.xml`, `robots.txt`, `llms.txt` ve `index.html` içindeki `https://obikargo.example` adresi yer tutucudur; canlıya çıkarken gerçek alan adıyla değiştirin.
+- Sayfa başlığı ve açıklaması `useDocumentMeta(title, description)` ile ayarlanır; her sayfanın başında bir kez çağrılır.

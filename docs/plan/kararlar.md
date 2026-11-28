@@ -1,0 +1,14 @@
+# Karar günlüğü
+
+Sözleşmeyi, şemayı ya da iş bölümünü etkileyen her karar buraya tek satır olarak eklenir. En yeni satır en üsttedir ve çelişki halinde o geçerlidir.
+
+| Tarih | Karar | Kim |
+| --- | --- | --- |
+| 2026-11-28 | MCP ucu "zaman kalırsa" katmanında. Destek botu MCP olmadan, backend içindeki doğrudan araç çağrısıyla çalışır. | Tufan |
+| 2026-11-28 | Gerçek ölçüm beyandan düşükse karta dummy iade kaydı (`Payment.Type = Refund`), yüksekse ek ücret (`ExtraCharge`). | Tufan |
+| 2026-11-28 | Mobil uygulama ve sigorta gibi ek satışlar "zaman kalırsa" katmanında. Web mobil öncelikli responsive olacak. | Tufan |
+| 2026-11-28 | Müşteri üyeliği yok, misafir sipariş. Gönderi takip numarasıyla bulunur. | Tufan |
+| 2026-11-28 | Tek .NET API, iki React uygulaması (web, admin). Admin için ayrı backend yok. | Tufan |
+| 2026-11-28 | Kollar: A çekirdek (Tufan), B web ve mobil (Hakan), C sunucu, admin ve DevOps (Taylan). | Tufan |
+| 2026-11-28 | Seed: 3 gerçek otobüs markasından 5 model, 10 kurgusal firma. | Tufan |
+| 2026-11-28 | Demo, ekibin bulut sunucusunda Docker Compose ile çalışır. E-posta sağlayıcısını ekip ayarlar. | Tufan |

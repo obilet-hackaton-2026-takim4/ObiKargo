@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0f766e" />
+
+    <!-- Defaults for the first paint and for crawlers that do not run JS.
+         Per-page values are set at runtime by src/hooks/useDocumentMeta.ts. -->
+    <title>ObiKargo | Otobüsle şehirler arası kargo gönderimi</title>
+    <meta
+      name="description"
+      content="ObiKargo ile kargonuzu şehirler arası otobüs seferlerinin boş bagaj kapasitesinde gönderin. Sefer arayın, otobüsünüzü seçin, takip numaranızla gönderinizi izleyin."
+    />
+
+    <!-- Open Graph. Host is a placeholder; TODO: add og:image once a share image exists. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ObiKargo" />
+    <meta property="og:locale" content="tr_TR" />
+    <meta property="og:url" content="https://obikargo.example/" />
+    <meta property="og:title" content="ObiKargo | Otobüsle şehirler arası kargo gönderimi" />
+    <meta
+      property="og:description"
+      content="Kargonuzu şehirler arası otobüs seferlerinin boş bagaj kapasitesinde gönderin. Sefer arayın, otobüsünüzü seçin, gönderinizi takip edin."
+    />
+    <meta name="twitter:card" content="summary" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": "ObiKargo",
+        "url": "https://obikargo.example/",
+        "logo": "https://obikargo.example/favicon.svg",
+        "description": "Şehirler arası otobüs seferlerinin boş bagaj kapasitesinde kargo taşımacılığı pazaryeri.",
+        "areaServed": "TR",
+        "contactPoint": {
+          "@type": "ContactPoint",
+          "contactType": "customer support",
+          "email": "destek@obikargo.example",
+          "availableLanguage": "Turkish"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

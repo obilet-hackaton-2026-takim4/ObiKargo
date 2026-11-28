@@ -1,0 +1,4152 @@
+{
+    "openapi": "3.1.1",
+    "info": {
+        "title": "ObiKargo API",
+        "description": "Sözleşme tek doğruluk kaynağıdır. İstemci tipleri bu belgeden üretilir (web ve admin: npm run gen:api).",
+        "version": "1.0.0"
+    },
+    "servers": [
+        {
+            "url": "http://127.0.0.1:8099/"
+        }
+    ],
+    "paths": {
+        "/api/public/tracking/{trackingNumber}": {
+            "get": {
+                "tags": [
+                    "Public - Tracking"
+                ],
+                "summary": "Tracking numbers look like OBK followed by 10 digits. Lookup is case-insensitive.",
+                "operationId": "Tracking_Get",
+                "parameters": [
+                    {
+                        "name": "trackingNumber",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TrackingResult"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TrackingResult"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TrackingResult"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/public/support/chat": {
+            "post": {
+                "tags": [
+                    "Public - Support"
+                ],
+                "summary": "One chat turn. The model (GLM via ILlmClient) may call two server-side tools: look up a shipment by tracking\nnumber, and open a ticket. The API key never reaches the browser.",
+                "operationId": "Support_Chat",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ChatRequest"
+                            }
+                        },
+                        "text/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ChatRequest"
+                            }
+                        },
+                        "application/*+json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ChatRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ChatResponse"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ChatResponse"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ChatResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/public/support/tickets": {
+            "post": {
+                "tags": [
+                    "Public - Support"
+                ],
+                "summary": "Creates a ticket that shows up in the admin panel (Destek Talepleri).",
+                "operationId": "Support_CreateTicket",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateTicketRequest"
+                            }
+                        },
+                        "text/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateTicketRequest"
+                            }
+                        },
+                        "application/*+json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateTicketRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TicketCreated"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TicketCreated"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TicketCreated"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/public/trips/search": {
+            "get": {
+                "tags": [
+                    "Public - Search"
+                ],
+                "summary": "Trips on the given day that pass through both cities in the right order and still have room for the parcel\non every segment in between, cheapest first.",
+                "operationId": "Search_Search",
+                "parameters": [
+                    {
+                        "name": "fromCityId",
+                        "in": "query",
+                        "schema": {
+                            "maximum": 2147483647,
+                            "minimum": 1,
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    },
+                    {
+                        "name": "toCityId",
+                        "in": "query",
+                        "schema": {
+                            "maximum": 2147483647,
+                            "minimum": 1,
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    },
+                    {
+                        "name": "date",
+                        "in": "query",
+                        "description": "Local (Europe/Istanbul) calendar day of departure from the boarding stop.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "kg",
+                        "in": "query",
+                        "description": "Declared weight. At least one of kg / desi must be greater than zero.",
+                        "schema": {
+                            "maximum": 1000,
+                            "minimum": 0,
+                            "type": "number",
+                            "format": "double"
+                        }
+                    },
+                    {
+                        "name": "desi",
+                        "in": "query",
+                        "description": "Declared volumetric size (width x length x height in cm / 3000).",
+                        "schema": {
+                            "maximum": 1000,
+                            "minimum": 0,
+                            "type": "number",
+                            "format": "double"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/TripSearchResult"
+                                    }
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/TripSearchResult"
+                                    }
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/TripSearchResult"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/public/orders": {
+            "post": {
+                "tags": [
+                    "Public - Orders"
+                ],
+                "summary": "Books capacity on every segment of the journey, takes the dummy payment and returns the tracking number.\n409 when the trip no longer has room (someone else booked in the meantime).",
+                "operationId": "Orders_Create",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateOrderRequest"
+                            }
+                        },
+                        "text/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateOrderRequest"
+                            }
+                        },
+                        "application/*+json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateOrderRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OrderConfirmation"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OrderConfirmation"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OrderConfirmation"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/public/cities": {
+            "get": {
+                "tags": [
+                    "Public - Lookups"
+                ],
+                "summary": "Cities that have at least one active station, i.e. cities a parcel can be sent from or to.",
+                "operationId": "Lookups_GetCities",
+                "parameters": [
+                    {
+                        "name": "all",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/CityDto"
+                                    }
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/CityDto"
+                                    }
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/CityDto"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/public/cities/{cityId}/districts": {
+            "get": {
+                "tags": [
+                    "Public - Lookups"
+                ],
+                "operationId": "Lookups_GetDistricts",
+                "parameters": [
+                    {
+                        "name": "cityId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/DistrictDto"
+                                    }
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/DistrictDto"
+                                    }
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/DistrictDto"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/public/stations": {
+            "get": {
+                "tags": [
+                    "Public - Lookups"
+                ],
+                "operationId": "Lookups_GetStations",
+                "parameters": [
+                    {
+                        "name": "cityId",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/StationDto"
+                                    }
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/StationDto"
+                                    }
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/StationDto"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/auth/login": {
+            "post": {
+                "tags": [
+                    "Admin - Auth"
+                ],
+                "operationId": "Auth_Login",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/LoginRequest"
+                            }
+                        },
+                        "text/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/LoginRequest"
+                            }
+                        },
+                        "application/*+json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/LoginRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LoginResponse"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LoginResponse"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LoginResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/auth/me": {
+            "get": {
+                "tags": [
+                    "Admin - Auth"
+                ],
+                "summary": "Current user with fresh roles and permissions from the database.",
+                "operationId": "Auth_Me",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MeResponse"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MeResponse"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MeResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/users": {
+            "get": {
+                "tags": [
+                    "Admin - Users"
+                ],
+                "operationId": "Users_List",
+                "parameters": [
+                    {
+                        "name": "companyId",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/AdminUserDto"
+                                    }
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/AdminUserDto"
+                                    }
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/AdminUserDto"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Admin - Users"
+                ],
+                "operationId": "Users_Create",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateAdminUserRequest"
+                            }
+                        },
+                        "text/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateAdminUserRequest"
+                            }
+                        },
+                        "application/*+json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateAdminUserRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminUserDto"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminUserDto"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminUserDto"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/roles": {
+            "get": {
+                "tags": [
+                    "Admin - Users"
+                ],
+                "operationId": "Users_ListRoles",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/RoleDto"
+                                    }
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/RoleDto"
+                                    }
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/RoleDto"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/trips": {
+            "get": {
+                "tags": [
+                    "Admin - Trips"
+                ],
+                "operationId": "Trips_List",
+                "parameters": [
+                    {
+                        "name": "date",
+                        "in": "query",
+                        "description": "Local (Europe/Istanbul) departure day.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "companyId",
+                        "in": "query",
+                        "description": "Ignored for company users (they always see their own company).",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    },
+                    {
+                        "name": "pageSize",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PagedOfTripListItem"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PagedOfTripListItem"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PagedOfTripListItem"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Admin - Trips"
+                ],
+                "summary": "Creates a trip with its stops and one segment per pair of consecutive stops.",
+                "operationId": "Trips_Create",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateTripRequest"
+                            }
+                        },
+                        "text/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateTripRequest"
+                            }
+                        },
+                        "application/*+json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateTripRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TripDetail"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TripDetail"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TripDetail"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/trips/{id}": {
+            "get": {
+                "tags": [
+                    "Admin - Trips"
+                ],
+                "operationId": "Trips_Get",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TripDetail"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TripDetail"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TripDetail"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/tickets": {
+            "get": {
+                "tags": [
+                    "Admin - Tickets"
+                ],
+                "summary": "Company users see tickets tied to their own shipments; tickets without a company go to site administrators.",
+                "operationId": "Tickets_List",
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "description": "TicketStatus name: Open, InProgress or Resolved.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    },
+                    {
+                        "name": "pageSize",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PagedOfTicketDto"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PagedOfTicketDto"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PagedOfTicketDto"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/tickets/{id}": {
+            "put": {
+                "tags": [
+                    "Admin - Tickets"
+                ],
+                "operationId": "Tickets_Update",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateTicketRequest"
+                            }
+                        },
+                        "text/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateTicketRequest"
+                            }
+                        },
+                        "application/*+json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateTicketRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TicketDto"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TicketDto"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TicketDto"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/tariffs": {
+            "get": {
+                "tags": [
+                    "Admin - Tariffs"
+                ],
+                "operationId": "Tariffs_List",
+                "parameters": [
+                    {
+                        "name": "companyId",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/TariffDto"
+                                    }
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/TariffDto"
+                                    }
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/TariffDto"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Admin - Tariffs"
+                ],
+                "operationId": "Tariffs_Create",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveTariffRequest"
+                            }
+                        },
+                        "text/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveTariffRequest"
+                            }
+                        },
+                        "application/*+json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveTariffRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TariffDto"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TariffDto"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TariffDto"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/tariffs/{id}": {
+            "put": {
+                "tags": [
+                    "Admin - Tariffs"
+                ],
+                "operationId": "Tariffs_Update",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveTariffRequest"
+                            }
+                        },
+                        "text/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveTariffRequest"
+                            }
+                        },
+                        "application/*+json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveTariffRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TariffDto"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TariffDto"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TariffDto"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/shipments": {
+            "get": {
+                "tags": [
+                    "Admin - Shipments"
+                ],
+                "operationId": "Shipments_List",
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "description": "OrderStatus name, e.g. \"Paid\".",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "trackingNumber",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "date",
+                        "in": "query",
+                        "description": "Local (Europe/Istanbul) day of the trip's departure.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "companyId",
+                        "in": "query",
+                        "description": "Ignored for company users.",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    },
+                    {
+                        "name": "pageSize",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PagedOfShipmentListItem"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PagedOfShipmentListItem"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PagedOfShipmentListItem"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/shipments/{orderId}": {
+            "get": {
+                "tags": [
+                    "Admin - Shipments"
+                ],
+                "operationId": "Shipments_Get",
+                "parameters": [
+                    {
+                        "name": "orderId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ShipmentDetail"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ShipmentDetail"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ShipmentDetail"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/shipments/{orderId}/measure": {
+            "post": {
+                "tags": [
+                    "Admin - Shipments"
+                ],
+                "summary": "The company weighs/measures the parcel at drop-off and enters the real values. The server recalculates the price\nwith the tariff copy stored on the order and records an extra charge or a (dummy) card refund for the difference.",
+                "operationId": "Shipments_Measure",
+                "parameters": [
+                    {
+                        "name": "orderId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MeasureRequest"
+                            }
+                        },
+                        "text/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MeasureRequest"
+                            }
+                        },
+                        "application/*+json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MeasureRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MeasureResponse"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MeasureResponse"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MeasureResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/shipments/{orderId}/status": {
+            "post": {
+                "tags": [
+                    "Admin - Shipments"
+                ],
+                "operationId": "Shipments_UpdateStatus",
+                "parameters": [
+                    {
+                        "name": "orderId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateShipmentStatusRequest"
+                            }
+                        },
+                        "text/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateShipmentStatusRequest"
+                            }
+                        },
+                        "application/*+json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateShipmentStatusRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ShipmentDetail"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ShipmentDetail"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ShipmentDetail"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/reports/daily": {
+            "get": {
+                "tags": [
+                    "Admin - Reports"
+                ],
+                "summary": "One row per day, oldest first. Company users only ever get their own company's numbers.",
+                "operationId": "Reports_Daily",
+                "parameters": [
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "Inclusive, local (Europe/Istanbul) day. Defaults to 7 days ago.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Inclusive. Defaults to today.",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "companyId",
+                        "in": "query",
+                        "description": "Ignored for company users.",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    },
+                    {
+                        "name": "includeSimulated",
+                        "in": "query",
+                        "description": "Include orders created by the simulation job. Default true so the demo has data.",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/DailyReportRow"
+                                    }
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/DailyReportRow"
+                                    }
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/DailyReportRow"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/companies": {
+            "get": {
+                "tags": [
+                    "Admin - Companies"
+                ],
+                "operationId": "Companies_List",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/CompanyDto"
+                                    }
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/CompanyDto"
+                                    }
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/CompanyDto"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Admin - Companies"
+                ],
+                "operationId": "Companies_Create",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveCompanyRequest"
+                            }
+                        },
+                        "text/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveCompanyRequest"
+                            }
+                        },
+                        "application/*+json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveCompanyRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CompanyDto"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CompanyDto"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CompanyDto"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/bus-models": {
+            "get": {
+                "tags": [
+                    "Admin - Buses"
+                ],
+                "operationId": "Buses_ListModels",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/BusModelDto"
+                                    }
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/BusModelDto"
+                                    }
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/BusModelDto"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/buses": {
+            "get": {
+                "tags": [
+                    "Admin - Buses"
+                ],
+                "operationId": "Buses_List",
+                "parameters": [
+                    {
+                        "name": "companyId",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/BusDto"
+                                    }
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/BusDto"
+                                    }
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/BusDto"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Admin - Buses"
+                ],
+                "operationId": "Buses_Create",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveBusRequest"
+                            }
+                        },
+                        "text/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveBusRequest"
+                            }
+                        },
+                        "application/*+json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveBusRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BusDto"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BusDto"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BusDto"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "AcceptancesInput": {
+                "type": "object",
+                "properties": {
+                    "kvkk": {
+                        "type": "boolean"
+                    },
+                    "distanceSales": {
+                        "type": "boolean"
+                    },
+                    "cargoTerms": {
+                        "type": "boolean",
+                        "description": "Includes the rule that a difference between declared and measured kg/desi is charged or refunded."
+                    }
+                },
+                "description": "Legal acceptances. All three must be true; the API rejects the order otherwise."
+            },
+            "AdminUserDto": {
+                "required": [
+                    "id",
+                    "fullName",
+                    "email",
+                    "companyId",
+                    "companyName",
+                    "roles",
+                    "isActive"
+                ],
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "fullName": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string"
+                    },
+                    "companyId": {
+                        "type": [
+                            "null",
+                            "integer"
+                        ],
+                        "format": "int32"
+                    },
+                    "companyName": {
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    },
+                    "roles": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "isActive": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "BusDto": {
+                "required": [
+                    "id",
+                    "companyId",
+                    "companyName",
+                    "plateNumber",
+                    "model",
+                    "isActive"
+                ],
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "companyId": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "companyName": {
+                        "type": "string"
+                    },
+                    "plateNumber": {
+                        "type": "string"
+                    },
+                    "model": {
+                        "$ref": "#/components/schemas/BusModelDto"
+                    },
+                    "isActive": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "BusModelDto": {
+                "required": [
+                    "id",
+                    "brand",
+                    "model",
+                    "seatCount",
+                    "luggageCapacityKg",
+                    "luggageCapacityDesi"
+                ],
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "brand": {
+                        "type": "string"
+                    },
+                    "model": {
+                        "type": "string"
+                    },
+                    "seatCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "luggageCapacityKg": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "luggageCapacityDesi": {
+                        "type": "number",
+                        "format": "double"
+                    }
+                }
+            },
+            "BusRef": {
+                "required": [
+                    "brand",
+                    "model"
+                ],
+                "type": "object",
+                "properties": {
+                    "brand": {
+                        "type": "string"
+                    },
+                    "model": {
+                        "type": "string"
+                    }
+                }
+            },
+            "CargoInput": {
+                "type": "object",
+                "properties": {
+                    "kg": {
+                        "maximum": 1000,
+                        "minimum": 0,
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "desi": {
+                        "maximum": 1000,
+                        "minimum": 0,
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "description": {
+                        "maxLength": 500,
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    }
+                }
+            },
+            "ChatMessage": {
+                "required": [
+                    "role",
+                    "content"
+                ],
+                "type": "object",
+                "properties": {
+                    "role": {
+                        "pattern": "^(user|assistant)$",
+                        "type": "string",
+                        "description": "\"user\" or \"assistant\"."
+                    },
+                    "content": {
+                        "maxLength": 2000,
+                        "type": "string"
+                    }
+                }
+            },
+            "ChatRequest": {
+                "required": [
+                    "sessionId",
+                    "messages"
+                ],
+                "type": "object",
+                "properties": {
+                    "sessionId": {
+                        "maxLength": 64,
+                        "type": "string",
+                        "description": "Random id generated by the browser; used for rate limiting and logs only."
+                    },
+                    "messages": {
+                        "maxItems": 30,
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ChatMessage"
+                        },
+                        "description": "Whole visible conversation, oldest first. The last message must be from the user."
+                    }
+                }
+            },
+            "ChatResponse": {
+                "required": [
+                    "reply",
+                    "tracking",
+                    "ticketNumber"
+                ],
+                "type": "object",
+                "properties": {
+                    "reply": {
+                        "type": "string",
+                        "description": "Assistant text in Turkish."
+                    },
+                    "tracking": {
+                        "oneOf": [
+                            {
+                                "type": "null"
+                            },
+                            {
+                                "description": "Filled when the assistant looked up a shipment, so the widget can render a tracking card.",
+                                "$ref": "#/components/schemas/TrackingResult"
+                            }
+                        ]
+                    },
+                    "ticketNumber": {
+                        "type": [
+                            "null",
+                            "string"
+                        ],
+                        "description": "Filled when the assistant opened a support ticket."
+                    }
+                }
+            },
+            "CityDto": {
+                "required": [
+                    "id",
+                    "name"
+                ],
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                }
+            },
+            "CompanyDto": {
+                "required": [
+                    "id",
+                    "name",
+                    "slug",
+                    "phone",
+                    "isActive",
+                    "busCount",
+                    "createdAt"
+                ],
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "slug": {
+                        "type": "string"
+                    },
+                    "phone": {
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    },
+                    "isActive": {
+                        "type": "boolean"
+                    },
+                    "busCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                }
+            },
+            "CompanyRef": {
+                "required": [
+                    "id",
+                    "name"
+                ],
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                }
+            },
+            "CreateAdminUserRequest": {
+                "required": [
+                    "fullName",
+                    "email",
+                    "password",
+                    "roles"
+                ],
+                "type": "object",
+                "properties": {
+                    "fullName": {
+                        "maxLength": 200,
+                        "type": "string"
+                    },
+                    "email": {
+                        "maxLength": 200,
+                        "type": "string"
+                    },
+                    "password": {
+                        "maxLength": 200,
+                        "minLength": 8,
+                        "type": "string"
+                    },
+                    "companyId": {
+                        "type": [
+                            "null",
+                            "integer"
+                        ],
+                        "description": "Null creates a site administrator (site administrators only). Company users can only create users for their own company.",
+                        "format": "int32"
+                    },
+                    "roles": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Role names. Site-level roles cannot be given to a company user."
+                    }
+                }
+            },
+            "CreateOrderRequest": {
+                "required": [
+                    "cargo",
+                    "sender",
+                    "receiver",
+                    "payment",
+                    "acceptances"
+                ],
+                "type": "object",
+                "properties": {
+                    "tripId": {
+                        "maximum": 2147483647,
+                        "minimum": 1,
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "fromStopId": {
+                        "maximum": 2147483647,
+                        "minimum": 1,
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "toStopId": {
+                        "maximum": 2147483647,
+                        "minimum": 1,
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "cargo": {
+                        "$ref": "#/components/schemas/CargoInput"
+                    },
+                    "sender": {
+                        "$ref": "#/components/schemas/SenderInput"
+                    },
+                    "receiver": {
+                        "$ref": "#/components/schemas/ReceiverInput"
+                    },
+                    "payment": {
+                        "$ref": "#/components/schemas/PaymentInput"
+                    },
+                    "acceptances": {
+                        "$ref": "#/components/schemas/AcceptancesInput"
+                    }
+                }
+            },
+            "CreateTicketRequest": {
+                "required": [
+                    "fullName",
+                    "email",
+                    "subject",
+                    "message"
+                ],
+                "type": "object",
+                "properties": {
+                    "fullName": {
+                        "maxLength": 200,
+                        "type": "string"
+                    },
+                    "email": {
+                        "maxLength": 200,
+                        "type": "string"
+                    },
+                    "phone": {
+                        "maxLength": 32,
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    },
+                    "trackingNumber": {
+                        "maxLength": 20,
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    },
+                    "subject": {
+                        "maxLength": 200,
+                        "type": "string"
+                    },
+                    "message": {
+                        "maxLength": 4000,
+                        "type": "string"
+                    }
+                }
+            },
+            "CreateTripRequest": {
+                "required": [
+                    "stops"
+                ],
+                "type": "object",
+                "properties": {
+                    "companyId": {
+                        "type": [
+                            "null",
+                            "integer"
+                        ],
+                        "description": "Required for site administrators; ignored for company users.",
+                        "format": "int32"
+                    },
+                    "busId": {
+                        "maximum": 2147483647,
+                        "minimum": 1,
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "stops": {
+                        "minItems": 2,
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TripStopInput"
+                        },
+                        "description": "At least two stops, in travel order."
+                    }
+                }
+            },
+            "DailyReportRow": {
+                "required": [
+                    "date",
+                    "orderCount",
+                    "revenue",
+                    "cargoKg",
+                    "cargoDesi",
+                    "extraCharges",
+                    "refunds"
+                ],
+                "type": "object",
+                "properties": {
+                    "date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "orderCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "revenue": {
+                        "type": "number",
+                        "description": "Sum of charges and extra charges minus refunds.",
+                        "format": "double"
+                    },
+                    "cargoKg": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "cargoDesi": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "extraCharges": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "refunds": {
+                        "type": "number",
+                        "format": "double"
+                    }
+                }
+            },
+            "DistrictDto": {
+                "required": [
+                    "id",
+                    "name"
+                ],
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                }
+            },
+            "LoginRequest": {
+                "required": [
+                    "email",
+                    "password"
+                ],
+                "type": "object",
+                "properties": {
+                    "email": {
+                        "maxLength": 200,
+                        "type": "string"
+                    },
+                    "password": {
+                        "maxLength": 200,
+                        "type": "string"
+                    }
+                }
+            },
+            "LoginResponse": {
+                "required": [
+                    "accessToken",
+                    "expiresAt",
+                    "user"
+                ],
+                "type": "object",
+                "properties": {
+                    "accessToken": {
+                        "type": "string"
+                    },
+                    "expiresAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "user": {
+                        "$ref": "#/components/schemas/MeResponse"
+                    }
+                }
+            },
+            "MeasureRequest": {
+                "type": "object",
+                "properties": {
+                    "actualKg": {
+                        "maximum": 1000,
+                        "minimum": 0,
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "actualDesi": {
+                        "maximum": 1000,
+                        "minimum": 0,
+                        "type": "number",
+                        "format": "double"
+                    }
+                }
+            },
+            "MeasureResponse": {
+                "required": [
+                    "orderId",
+                    "declaredPrice",
+                    "actualPrice",
+                    "priceDifference",
+                    "settlement"
+                ],
+                "type": "object",
+                "properties": {
+                    "orderId": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "declaredPrice": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "actualPrice": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "priceDifference": {
+                        "type": "number",
+                        "description": "Actual minus declared. Positive = extra charge, negative = refund.",
+                        "format": "double"
+                    },
+                    "settlement": {
+                        "type": "string",
+                        "description": "None, ExtraCharge or Refund."
+                    }
+                }
+            },
+            "MeResponse": {
+                "required": [
+                    "id",
+                    "fullName",
+                    "email",
+                    "companyId",
+                    "companyName",
+                    "isSiteAdmin",
+                    "roles",
+                    "permissions"
+                ],
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "fullName": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string"
+                    },
+                    "companyId": {
+                        "type": [
+                            "null",
+                            "integer"
+                        ],
+                        "description": "Null for site administrators.",
+                        "format": "int32"
+                    },
+                    "companyName": {
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    },
+                    "isSiteAdmin": {
+                        "type": "boolean"
+                    },
+                    "roles": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "permissions": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Permission keys; the admin app draws its menu and guards its routes from this list."
+                    }
+                }
+            },
+            "OrderConfirmation": {
+                "required": [
+                    "orderId",
+                    "trackingNumber",
+                    "totalPrice",
+                    "currency",
+                    "status"
+                ],
+                "type": "object",
+                "properties": {
+                    "orderId": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "trackingNumber": {
+                        "type": "string"
+                    },
+                    "totalPrice": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    }
+                }
+            },
+            "PagedOfShipmentListItem": {
+                "required": [
+                    "items",
+                    "page",
+                    "pageSize",
+                    "totalCount"
+                ],
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ShipmentListItem"
+                        }
+                    },
+                    "page": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "pageSize": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "totalCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                }
+            },
+            "PagedOfTicketDto": {
+                "required": [
+                    "items",
+                    "page",
+                    "pageSize",
+                    "totalCount"
+                ],
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TicketDto"
+                        }
+                    },
+                    "page": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "pageSize": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "totalCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                }
+            },
+            "PagedOfTripListItem": {
+                "required": [
+                    "items",
+                    "page",
+                    "pageSize",
+                    "totalCount"
+                ],
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TripListItem"
+                        }
+                    },
+                    "page": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "pageSize": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "totalCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                }
+            },
+            "PaymentInput": {
+                "required": [
+                    "cardHolder",
+                    "cardNumber",
+                    "expiry",
+                    "cvv"
+                ],
+                "type": "object",
+                "properties": {
+                    "cardHolder": {
+                        "maxLength": 200,
+                        "type": "string"
+                    },
+                    "cardNumber": {
+                        "maxLength": 23,
+                        "minLength": 12,
+                        "type": "string"
+                    },
+                    "expiry": {
+                        "pattern": "^(0[1-9]|1[0-2])\\/\\d{2}$",
+                        "type": "string",
+                        "description": "MM/YY"
+                    },
+                    "cvv": {
+                        "pattern": "^\\d{3,4}$",
+                        "type": "string"
+                    }
+                },
+                "description": "Dummy card form. Nothing is sent to a payment provider and only the last four digits are stored."
+            },
+            "ProblemDetails": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    },
+                    "title": {
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    },
+                    "status": {
+                        "type": [
+                            "null",
+                            "integer"
+                        ],
+                        "format": "int32"
+                    },
+                    "detail": {
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    },
+                    "instance": {
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    }
+                }
+            },
+            "ReceiverInput": {
+                "required": [
+                    "fullName",
+                    "phone"
+                ],
+                "type": "object",
+                "properties": {
+                    "fullName": {
+                        "maxLength": 200,
+                        "type": "string"
+                    },
+                    "phone": {
+                        "maxLength": 32,
+                        "type": "string"
+                    }
+                }
+            },
+            "RoleDto": {
+                "required": [
+                    "id",
+                    "name",
+                    "isSiteLevel",
+                    "permissions"
+                ],
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "isSiteLevel": {
+                        "type": "boolean"
+                    },
+                    "permissions": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                }
+            },
+            "SaveBusRequest": {
+                "required": [
+                    "plateNumber"
+                ],
+                "type": "object",
+                "properties": {
+                    "companyId": {
+                        "type": [
+                            "null",
+                            "integer"
+                        ],
+                        "description": "Required for site administrators; ignored for company users.",
+                        "format": "int32"
+                    },
+                    "busModelId": {
+                        "maximum": 2147483647,
+                        "minimum": 1,
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "plateNumber": {
+                        "maxLength": 16,
+                        "type": "string"
+                    }
+                }
+            },
+            "SaveCompanyRequest": {
+                "required": [
+                    "name"
+                ],
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "maxLength": 200,
+                        "type": "string"
+                    },
+                    "phone": {
+                        "maxLength": 32,
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    },
+                    "isActive": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "SaveTariffRequest": {
+                "required": [
+                    "name"
+                ],
+                "type": "object",
+                "properties": {
+                    "companyId": {
+                        "type": [
+                            "null",
+                            "integer"
+                        ],
+                        "description": "Required for site administrators; ignored for company users.",
+                        "format": "int32"
+                    },
+                    "name": {
+                        "maxLength": 200,
+                        "type": "string"
+                    },
+                    "baseFee": {
+                        "maximum": 100000,
+                        "minimum": 0,
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "pricePerUnit": {
+                        "maximum": 100000,
+                        "minimum": 0,
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "pricePerUnitKm": {
+                        "maximum": 1000,
+                        "minimum": 0,
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "validFrom": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "isActive": {
+                        "type": "boolean",
+                        "description": "Activating a tariff deactivates the company's other tariffs: one active tariff per company."
+                    }
+                }
+            },
+            "SenderInput": {
+                "required": [
+                    "fullName",
+                    "phone",
+                    "email"
+                ],
+                "type": "object",
+                "properties": {
+                    "fullName": {
+                        "maxLength": 200,
+                        "type": "string"
+                    },
+                    "phone": {
+                        "maxLength": 32,
+                        "type": "string"
+                    },
+                    "email": {
+                        "maxLength": 200,
+                        "type": "string"
+                    }
+                }
+            },
+            "ShipmentDetail": {
+                "required": [
+                    "shipment",
+                    "senderPhone",
+                    "senderEmail",
+                    "receiverPhone",
+                    "description",
+                    "events",
+                    "payments"
+                ],
+                "type": "object",
+                "properties": {
+                    "shipment": {
+                        "$ref": "#/components/schemas/ShipmentListItem"
+                    },
+                    "senderPhone": {
+                        "type": "string"
+                    },
+                    "senderEmail": {
+                        "type": "string"
+                    },
+                    "receiverPhone": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    },
+                    "events": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TrackingEvent"
+                        }
+                    },
+                    "payments": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ShipmentPayment"
+                        }
+                    }
+                }
+            },
+            "ShipmentListItem": {
+                "required": [
+                    "orderId",
+                    "trackingNumber",
+                    "status",
+                    "statusText",
+                    "companyId",
+                    "companyName",
+                    "senderName",
+                    "receiverName",
+                    "fromCity",
+                    "toCity",
+                    "tripDepartureAt",
+                    "declaredKg",
+                    "declaredDesi",
+                    "actualKg",
+                    "actualDesi",
+                    "totalPrice",
+                    "priceDifference",
+                    "createdAt"
+                ],
+                "type": "object",
+                "properties": {
+                    "orderId": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "trackingNumber": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "statusText": {
+                        "type": "string"
+                    },
+                    "companyId": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "companyName": {
+                        "type": "string"
+                    },
+                    "senderName": {
+                        "type": "string"
+                    },
+                    "receiverName": {
+                        "type": "string"
+                    },
+                    "fromCity": {
+                        "type": "string"
+                    },
+                    "toCity": {
+                        "type": "string"
+                    },
+                    "tripDepartureAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "declaredKg": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "declaredDesi": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "actualKg": {
+                        "type": [
+                            "null",
+                            "number"
+                        ],
+                        "format": "double"
+                    },
+                    "actualDesi": {
+                        "type": [
+                            "null",
+                            "number"
+                        ],
+                        "format": "double"
+                    },
+                    "totalPrice": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "priceDifference": {
+                        "type": [
+                            "null",
+                            "number"
+                        ],
+                        "format": "double"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                }
+            },
+            "ShipmentPayment": {
+                "required": [
+                    "type",
+                    "status",
+                    "amount",
+                    "cardLast4",
+                    "createdAt"
+                ],
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "description": "PaymentType name: Charge, ExtraCharge or Refund."
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "amount": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "cardLast4": {
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                }
+            },
+            "StationDto": {
+                "required": [
+                    "id",
+                    "name",
+                    "cityId",
+                    "cityName",
+                    "districtId",
+                    "districtName"
+                ],
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "cityId": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "cityName": {
+                        "type": "string"
+                    },
+                    "districtId": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "districtName": {
+                        "type": "string"
+                    }
+                }
+            },
+            "StopInfo": {
+                "required": [
+                    "stopId",
+                    "sequence",
+                    "stationName",
+                    "cityName",
+                    "districtName",
+                    "arrivalAt",
+                    "departureAt"
+                ],
+                "type": "object",
+                "properties": {
+                    "stopId": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "sequence": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "stationName": {
+                        "type": "string"
+                    },
+                    "cityName": {
+                        "type": "string"
+                    },
+                    "districtName": {
+                        "type": "string"
+                    },
+                    "arrivalAt": {
+                        "type": [
+                            "null",
+                            "string"
+                        ],
+                        "description": "UTC. Null for the first stop of the trip.",
+                        "format": "date-time"
+                    },
+                    "departureAt": {
+                        "type": [
+                            "null",
+                            "string"
+                        ],
+                        "description": "UTC. Null for the last stop of the trip.",
+                        "format": "date-time"
+                    }
+                }
+            },
+            "TariffDto": {
+                "required": [
+                    "id",
+                    "companyId",
+                    "companyName",
+                    "name",
+                    "baseFee",
+                    "pricePerUnit",
+                    "pricePerUnitKm",
+                    "validFrom",
+                    "isActive"
+                ],
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "companyId": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "companyName": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "baseFee": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "pricePerUnit": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "pricePerUnitKm": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "validFrom": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "isActive": {
+                        "type": "boolean"
+                    }
+                },
+                "description": "Price = BaseFee + billable * PricePerUnit + billable * distanceKm * PricePerUnitKm, billable = max(kg, desi)."
+            },
+            "TicketCreated": {
+                "required": [
+                    "ticketNumber"
+                ],
+                "type": "object",
+                "properties": {
+                    "ticketNumber": {
+                        "type": "string"
+                    }
+                }
+            },
+            "TicketDto": {
+                "required": [
+                    "id",
+                    "ticketNumber",
+                    "source",
+                    "status",
+                    "fullName",
+                    "email",
+                    "phone",
+                    "trackingNumber",
+                    "companyId",
+                    "companyName",
+                    "subject",
+                    "message",
+                    "resolutionNote",
+                    "createdAt",
+                    "resolvedAt"
+                ],
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "ticketNumber": {
+                        "type": "string"
+                    },
+                    "source": {
+                        "type": "string",
+                        "description": "Chat or ContactForm."
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "fullName": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string"
+                    },
+                    "phone": {
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    },
+                    "trackingNumber": {
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    },
+                    "companyId": {
+                        "type": [
+                            "null",
+                            "integer"
+                        ],
+                        "format": "int32"
+                    },
+                    "companyName": {
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    },
+                    "subject": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "resolutionNote": {
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "resolvedAt": {
+                        "type": [
+                            "null",
+                            "string"
+                        ],
+                        "format": "date-time"
+                    }
+                }
+            },
+            "TrackedCargo": {
+                "required": [
+                    "declaredKg",
+                    "declaredDesi",
+                    "actualKg",
+                    "actualDesi",
+                    "priceDifference"
+                ],
+                "type": "object",
+                "properties": {
+                    "declaredKg": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "declaredDesi": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "actualKg": {
+                        "type": [
+                            "null",
+                            "number"
+                        ],
+                        "format": "double"
+                    },
+                    "actualDesi": {
+                        "type": [
+                            "null",
+                            "number"
+                        ],
+                        "format": "double"
+                    },
+                    "priceDifference": {
+                        "type": [
+                            "null",
+                            "number"
+                        ],
+                        "format": "double"
+                    }
+                }
+            },
+            "TrackingEvent": {
+                "required": [
+                    "type",
+                    "title",
+                    "description",
+                    "occurredAt",
+                    "cityName",
+                    "districtName",
+                    "stationName"
+                ],
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "description": "ShipmentEventType name, e.g. \"ArrivedAtStop\"."
+                    },
+                    "title": {
+                        "type": "string",
+                        "description": "Short Turkish label ready to display."
+                    },
+                    "description": {
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    },
+                    "occurredAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "cityName": {
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    },
+                    "districtName": {
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    },
+                    "stationName": {
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    }
+                }
+            },
+            "TrackingResult": {
+                "required": [
+                    "trackingNumber",
+                    "status",
+                    "statusText",
+                    "companyName",
+                    "from",
+                    "to",
+                    "estimatedArrivalAt",
+                    "cargo",
+                    "events"
+                ],
+                "type": "object",
+                "properties": {
+                    "trackingNumber": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string",
+                        "description": "OrderStatus name, e.g. \"InTransit\"."
+                    },
+                    "statusText": {
+                        "type": "string",
+                        "description": "Turkish label ready to display."
+                    },
+                    "companyName": {
+                        "type": "string"
+                    },
+                    "from": {
+                        "$ref": "#/components/schemas/StopInfo"
+                    },
+                    "to": {
+                        "$ref": "#/components/schemas/StopInfo"
+                    },
+                    "estimatedArrivalAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "cargo": {
+                        "$ref": "#/components/schemas/TrackedCargo"
+                    },
+                    "events": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TrackingEvent"
+                        },
+                        "description": "Oldest first."
+                    }
+                }
+            },
+            "TripDetail": {
+                "required": [
+                    "trip",
+                    "stops",
+                    "segments"
+                ],
+                "type": "object",
+                "properties": {
+                    "trip": {
+                        "$ref": "#/components/schemas/TripListItem"
+                    },
+                    "stops": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TripStopDetail"
+                        }
+                    },
+                    "segments": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TripSegmentDetail"
+                        }
+                    }
+                }
+            },
+            "TripListItem": {
+                "required": [
+                    "id",
+                    "companyId",
+                    "companyName",
+                    "busPlate",
+                    "busModel",
+                    "route",
+                    "departureAt",
+                    "arrivalAt",
+                    "status",
+                    "stopCount",
+                    "seatOccupancyPercent",
+                    "bookedCargoKg",
+                    "bookedCargoDesi"
+                ],
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "companyId": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "companyName": {
+                        "type": "string"
+                    },
+                    "busPlate": {
+                        "type": "string"
+                    },
+                    "busModel": {
+                        "type": "string"
+                    },
+                    "route": {
+                        "type": "string",
+                        "description": "Display text such as \"İstanbul - Bolu - Ankara\"."
+                    },
+                    "departureAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "arrivalAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "stopCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "seatOccupancyPercent": {
+                        "type": "integer",
+                        "description": "Highest seat occupancy over the trip's segments.",
+                        "format": "int32"
+                    },
+                    "bookedCargoKg": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "bookedCargoDesi": {
+                        "type": "number",
+                        "format": "double"
+                    }
+                }
+            },
+            "TripSearchResult": {
+                "required": [
+                    "tripId",
+                    "company",
+                    "bus",
+                    "fromStop",
+                    "toStop",
+                    "durationMinutes",
+                    "stops",
+                    "availableKg",
+                    "availableDesi",
+                    "price",
+                    "currency"
+                ],
+                "type": "object",
+                "properties": {
+                    "tripId": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "company": {
+                        "$ref": "#/components/schemas/CompanyRef"
+                    },
+                    "bus": {
+                        "$ref": "#/components/schemas/BusRef"
+                    },
+                    "fromStop": {
+                        "description": "Where the parcel boards.",
+                        "$ref": "#/components/schemas/StopInfo"
+                    },
+                    "toStop": {
+                        "description": "Where the parcel is dropped off.",
+                        "$ref": "#/components/schemas/StopInfo"
+                    },
+                    "durationMinutes": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "stops": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StopInfo"
+                        },
+                        "description": "Every stop between FromStop and ToStop inclusive, in order."
+                    },
+                    "availableKg": {
+                        "type": "number",
+                        "description": "Free capacity on the tightest segment of this journey.",
+                        "format": "double"
+                    },
+                    "availableDesi": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "price": {
+                        "type": "number",
+                        "description": "Price for the kg/desi in the query, from the company's active tariff.",
+                        "format": "double"
+                    },
+                    "currency": {
+                        "type": "string"
+                    }
+                }
+            },
+            "TripSegmentDetail": {
+                "required": [
+                    "sequence",
+                    "soldSeats",
+                    "cargoKg",
+                    "cargoDesi",
+                    "freeKg",
+                    "freeDesi"
+                ],
+                "type": "object",
+                "properties": {
+                    "sequence": {
+                        "type": "integer",
+                        "description": "Segment starts at the stop with this sequence.",
+                        "format": "int32"
+                    },
+                    "soldSeats": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "cargoKg": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "cargoDesi": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "freeKg": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "freeDesi": {
+                        "type": "number",
+                        "format": "double"
+                    }
+                }
+            },
+            "TripStopDetail": {
+                "required": [
+                    "stopId",
+                    "sequence",
+                    "stationId",
+                    "stationName",
+                    "cityName",
+                    "districtName",
+                    "arrivalAt",
+                    "departureAt",
+                    "distanceFromStartKm"
+                ],
+                "type": "object",
+                "properties": {
+                    "stopId": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "sequence": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "stationId": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "stationName": {
+                        "type": "string"
+                    },
+                    "cityName": {
+                        "type": "string"
+                    },
+                    "districtName": {
+                        "type": "string"
+                    },
+                    "arrivalAt": {
+                        "type": [
+                            "null",
+                            "string"
+                        ],
+                        "format": "date-time"
+                    },
+                    "departureAt": {
+                        "type": [
+                            "null",
+                            "string"
+                        ],
+                        "format": "date-time"
+                    },
+                    "distanceFromStartKm": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                }
+            },
+            "TripStopInput": {
+                "type": "object",
+                "properties": {
+                    "stationId": {
+                        "maximum": 2147483647,
+                        "minimum": 1,
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "arrivalAt": {
+                        "type": [
+                            "null",
+                            "string"
+                        ],
+                        "description": "UTC. Omit for the first stop.",
+                        "format": "date-time"
+                    },
+                    "departureAt": {
+                        "type": [
+                            "null",
+                            "string"
+                        ],
+                        "description": "UTC. Omit for the last stop.",
+                        "format": "date-time"
+                    },
+                    "distanceFromStartKm": {
+                        "maximum": 5000,
+                        "minimum": 0,
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                }
+            },
+            "UpdateShipmentStatusRequest": {
+                "required": [
+                    "status"
+                ],
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "type": "string",
+                        "description": "OrderStatus name. Allowed manual moves: ReadyForPickup -&gt; Delivered, Paid/Accepted -&gt; Cancelled."
+                    }
+                }
+            },
+            "UpdateTicketRequest": {
+                "required": [
+                    "status"
+                ],
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "type": "string"
+                    },
+                    "resolutionNote": {
+                        "maxLength": 4000,
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    }
+                }
+            },
+            "ValidationProblemDetails": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    },
+                    "title": {
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    },
+                    "status": {
+                        "type": [
+                            "null",
+                            "integer"
+                        ],
+                        "format": "int32"
+                    },
+                    "detail": {
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    },
+                    "instance": {
+                        "type": [
+                            "null",
+                            "string"
+                        ]
+                    },
+                    "errors": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "securitySchemes": {
+            "Bearer": {
+                "type": "http",
+                "description": "POST /api/admin/auth/login yanıtındaki accessToken",
+                "scheme": "bearer",
+                "bearerFormat": "JWT"
+            }
+        }
+    },
+    "tags": [
+        {
+            "name": "Public - Tracking"
+        },
+        {
+            "name": "Public - Support"
+        },
+        {
+            "name": "Public - Search"
+        },
+        {
+            "name": "Public - Orders"
+        },
+        {
+            "name": "Public - Lookups"
+        },
+        {
+            "name": "Admin - Auth"
+        },
+        {
+            "name": "Admin - Users"
+        },
+        {
+            "name": "Admin - Trips"
+        },
+        {
+            "name": "Admin - Tickets"
+        },
+        {
+            "name": "Admin - Tariffs"
+        },
+        {
+            "name": "Admin - Shipments"
+        },
+        {
+            "name": "Admin - Reports"
+        },
+        {
+            "name": "Admin - Companies"
+        },
+        {
+            "name": "Admin - Buses"
+        }
+    ]
+}

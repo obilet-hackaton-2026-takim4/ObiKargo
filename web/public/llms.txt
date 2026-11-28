@@ -1,0 +1,26 @@
+# ObiKargo
+
+> ObiKargo, şehirler arası otobüs firmalarının seferlerindeki boş bagaj kapasitesini kargo taşımacılığı için kullanıma açan bir pazaryeridir. Gönderici; çıkış şehri, varış şehri, tarih ve kargo ölçülerini (kg / desi) girerek uygun seferleri listeler, bir otobüs seçer, ödemeyi tamamlar ve takip numarası alır.
+
+Not: Bu site bir hackathon projesidir; ödeme ekranı gerçek tahsilat yapmaz ve hukuki metinler örnek metindir.
+
+## Nasıl çalışır
+
+- Gönderici kargosunu seçtiği seferin kalkış durağına teslim eder; alıcı varış durağından teslim alır.
+- Beyan edilen kg / desi teslim noktasında ölçülür; fark çıkarsa ücret farkı tahsil veya iade edilir.
+- Her gönderi takip numarasıyla adım adım izlenebilir.
+
+## Ana sayfalar
+
+- [Sefer ara](https://obikargo.example/): Nereden, nereye, tarih, kg ve desi ile uygun otobüs seferlerini arama
+- [Seferler](https://obikargo.example/seferler): Arama sonuçları; firma, duraklar, tahmini varış, uygun kapasite ve fiyat
+- [Gönderi sorgula](https://obikargo.example/gonderi-sorgula): Takip numarası ile gönderi durumu ve hareket geçmişi
+- [Hakkımızda](https://obikargo.example/hakkimizda): ObiKargo'nun ne yaptığı
+- [İletişim](https://obikargo.example/iletisim): Destek ve iletişim kanalları
+
+## Hukuki metinler
+
+- [KVKK Aydınlatma Metni](https://obikargo.example/kvkk)
+- [Mesafeli Satış Sözleşmesi](https://obikargo.example/mesafeli-satis-sozlesmesi)
+- [Taşıma Koşulları](https://obikargo.example/tasima-kosullari)
+- [Çerez Politikası](https://obikargo.example/cerez-politikasi)

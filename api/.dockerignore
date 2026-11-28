@@ -1,0 +1,31 @@
+# Build çıktıları
+**/bin/
+**/obj/
+**/out/
+**/publish/
+
+# Test çıktıları
+**/TestResults/
+**/coverage/
+**/*.trx
+**/coverage.*.xml
+
+# IDE / işletim sistemi
+**/.vs/
+**/.vscode/
+**/.idea/
+**/*.user
+**/*.suo
+**/.DS_Store
+
+# Gizli bilgiler ve yerel ayarlar
+**/.env
+**/.env.*
+**/secrets.json
+
+# İmaja gerekmeyenler
+.git
+.gitignore
+Dockerfile
+.dockerignore
+**/*.md

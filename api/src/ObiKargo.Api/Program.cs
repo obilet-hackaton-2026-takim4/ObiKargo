@@ -1,0 +1,168 @@
+using System.Text;
+using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
+using ObiKargo.Api.Data;
+using ObiKargo.Api.Data.Seed;
+using ObiKargo.Api.Domain;
+using ObiKargo.Api.Domain.Capacity;
+using ObiKargo.Api.Features.Simulation;
+using ObiKargo.Api.Infrastructure.Auth;
+using ObiKargo.Api.Infrastructure.Email;
+using ObiKargo.Api.Infrastructure.Llm;
+
+var builder = WebApplication.CreateBuilder(args);
+var config = builder.Configuration;
+
+// ---- Options -------------------------------------------------------------------------------------------------------
+builder.Services.Configure<JwtOptions>(config.GetSection(JwtOptions.SectionName));
+builder.Services.Configure<CapacityOptions>(config.GetSection(CapacityOptions.SectionName));
+builder.Services.Configure<SeedOptions>(config.GetSection(SeedOptions.SectionName));
+builder.Services.Configure<SmtpOptions>(config.GetSection(SmtpOptions.SectionName));
+builder.Services.Configure<LlmOptions>(config.GetSection(LlmOptions.SectionName));
+
+var jwt = config.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
+if (Encoding.UTF8.GetByteCount(jwt.SigningKey) < 32)
+{
+    throw new InvalidOperationException(
+        "Jwt:SigningKey is missing or shorter than 32 bytes. Set the JWT_SIGNING_KEY secret (env var Jwt__SigningKey).");
+}
+
+// ---- Data ----------------------------------------------------------------------------------------------------------
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlServer(config.GetConnectionString("Default"), sql => sql.EnableRetryOnFailure()));
+builder.Services.AddScoped<DbSeeder>();
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton(TimeProvider.System);
+
+// ---- Auth ----------------------------------------------------------------------------------------------------------
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+builder.Services.AddSingleton<ITokenService, TokenService>();
+builder.Services.AddSingleton<IPasswordHasher<AdminUser>, PasswordHasher<AdminUser>>();
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        // Keep claim names exactly as issued ("sub", "perm", ...) instead of the legacy XML-schema names.
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidIssuer = jwt.Issuer,
+            ValidAudience = jwt.Audience,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.SigningKey)),
+            ValidateIssuerSigningKey = true,
+            ClockSkew = TimeSpan.FromMinutes(1),
+        };
+    });
+builder.Services.AddAuthorization(options => options.AddObiKargoPolicies());
+
+// ---- Infrastructure owned by workstream C (replace the placeholders there) --------------------------------------------
+builder.Services.AddSingleton<IEmailSender, LogEmailSender>();
+
+// ---- Background work -------------------------------------------------------------------------------------------------
+builder.Services.AddHostedService<SimulationService>();
+
+// ---- HTTP ------------------------------------------------------------------------------------------------------------
+builder.Services
+    .AddControllers()
+    .AddJsonOptions(o =>
+    {
+        o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+        // Numbers are numbers: a quoted "12" is a 400, and the contract says number instead of number-or-string.
+        o.JsonSerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+    });
+// The OpenAPI generator reads these (minimal API) options, so they must match the controller options above.
+builder.Services.ConfigureHttpJsonOptions(o =>
+{
+    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+});
+builder.Services.AddProblemDetails();
+
+var corsOrigins = config.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
+    policy.WithOrigins(corsOrigins).AllowAnyHeader().AllowAnyMethod()));
+
+const string bearerScheme = "Bearer";
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer((document, _, _) =>
+    {
+        document.Info.Title = "ObiKargo API";
+        document.Info.Description =
+            "Sözleşme tek doğruluk kaynağıdır. İstemci tipleri bu belgeden üretilir (web ve admin: npm run gen:api).";
+        document.Components ??= new OpenApiComponents();
+        document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+        document.Components.SecuritySchemes[bearerScheme] = new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.Http,
+            Scheme = "bearer",
+            BearerFormat = "JWT",
+            Description = "POST /api/admin/auth/login yanıtındaki accessToken",
+        };
+        return Task.CompletedTask;
+    });
+
+    // Mark every endpoint that requires a signed-in user, so Swagger UI sends the token and the docs show the lock.
+    options.AddOperationTransformer((operation, context, _) =>
+    {
+        // Query models are C# classes (PascalCase); binding is case-insensitive, so publish the camelCase the clients use.
+        foreach (var parameter in operation.Parameters?.OfType<OpenApiParameter>() ?? [])
+        {
+            if (parameter.In == ParameterLocation.Query && parameter.Name is { Length: > 0 } name)
+            {
+                parameter.Name = char.ToLowerInvariant(name[0]) + name[1..];
+            }
+        }
+
+        // Stable ids ("Search_Search", "Shipments_Measure") so generated clients get named operations.
+        var route = context.Description.ActionDescriptor.RouteValues;
+        if (route.TryGetValue("controller", out var controller) && route.TryGetValue("action", out var action))
+        {
+            operation.OperationId = $"{controller}_{action}";
+        }
+
+        var metadata = context.Description.ActionDescriptor.EndpointMetadata;
+        if (metadata.OfType<IAuthorizeData>().Any() && !metadata.OfType<IAllowAnonymous>().Any())
+        {
+            operation.Security ??= [];
+            operation.Security.Add(new OpenApiSecurityRequirement
+            {
+                [new OpenApiSecuritySchemeReference(bearerScheme, context.Document)] = [],
+            });
+        }
+        return Task.CompletedTask;
+    });
+});
+
+var app = builder.Build();
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+
+// The contract is public on purpose during the hackathon: three people and their AI assistants read it.
+app.MapOpenApi();
+app.UseSwaggerUI(options =>
+{
+    options.SwaggerEndpoint("/openapi/v1.json", "ObiKargo API v1");
+    options.RoutePrefix = "swagger";
+});
+
+app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllers();
+app.MapGet("/health", () => Results.Ok(new { status = "ok" })).ExcludeFromDescription();
+
+await app.InitializeDatabaseAsync();
+await app.RunAsync();
+
+/// <summary>Exposed so integration tests can reference the entry assembly.</summary>
+public partial class Program;

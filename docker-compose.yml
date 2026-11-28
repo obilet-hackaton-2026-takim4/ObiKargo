@@ -1,0 +1,85 @@
+# ObiKargo - yerel geliştirme ve demo sunucusu
+#
+#   docker compose up -d --build                   -> yalnızca db + api (frontend'ler yerelde Vite ile çalışır)
+#   docker compose --profile full up -d --build    -> db + api + web + admin
+#
+# Değişkenler kök dizindeki .env dosyasından okunur (bkz. .env.example).
+# .env yoksa aşağıdaki varsayılanlar kullanılır; bunlar YALNIZCA geliştirme içindir.
+
+name: obikargo
+
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    # SQL Server'ın arm64 imajı yok; Apple Silicon'da emülasyonla çalışsın diye sabitlendi.
+    platform: linux/amd64
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:-ObiKargo_Dev_2026!}"
+    ports:
+      # Yalnızca makinenin kendisinden erişilir (SSMS, Azure Data Studio, dotnet ef). Dışarıya açılmaz.
+      - "127.0.0.1:1433:1433"
+    volumes:
+      - mssql-data:/var/opt/mssql
+    healthcheck:
+      # $$ -> değişken compose tarafından değil, konteynerin içindeki kabuk tarafından çözülür.
+      test:
+        - CMD-SHELL
+        - /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -Q "SELECT 1" || exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  api:
+    build:
+      context: ./api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: "${ASPNETCORE_ENVIRONMENT:-Development}"
+      ASPNETCORE_URLS: "http://+:8080"
+      ConnectionStrings__Default: "Server=db,1433;Database=ObiKargo;User Id=sa;Password=${MSSQL_SA_PASSWORD:-ObiKargo_Dev_2026!};TrustServerCertificate=True"
+      Database__AutoMigrate: "true"
+      Database__Seed: "true"
+      Jwt__SigningKey: "${JWT_SIGNING_KEY:-dev-only-signing-key-change-me-32chars-min}"
+      Llm__ApiKey: "${ZAI_API_KEY:-}"
+      Llm__BaseUrl: "${LLM_BASE_URL:-https://api.z.ai/api/coding/paas/v4}"
+      Llm__Model: "${LLM_MODEL:-glm-5.3-flash}"
+      Sentry__Dsn: "${SENTRY_DSN:-}"
+      Smtp__Host: "${SMTP_HOST:-}"
+      Smtp__Port: "${SMTP_PORT:-587}"
+      Smtp__User: "${SMTP_USER:-}"
+      Smtp__Password: "${SMTP_PASSWORD:-}"
+      Smtp__From: "${SMTP_FROM:-}"
+      Seed__SiteAdminPassword: "${SEED_SITE_ADMIN_PASSWORD:-Admin123!}"
+      Seed__CompanyUserPassword: "${SEED_COMPANY_USER_PASSWORD:-Firma123!}"
+      Simulation__Enabled: "${SIMULATION_ENABLED:-true}"
+
+  web:
+    profiles: ["full"]
+    build:
+      context: ./web
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "8081:80"
+
+  admin:
+    profiles: ["full"]
+    build:
+      context: ./admin
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "8082:80"
+
+volumes:
+  mssql-data:
