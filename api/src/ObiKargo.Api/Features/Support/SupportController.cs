@@ -1,5 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using ObiKargo.Api.Data;
+using ObiKargo.Api.Domain;
 using ObiKargo.Api.Features.Shared;
 using ObiKargo.Api.Features.Tracking;
 
@@ -58,7 +61,7 @@ public sealed record TicketCreated(string TicketNumber);
 [ApiController]
 [Route("api/public/support")]
 [Tags("Public - Support")]
-public sealed class SupportController : ControllerBase
+public sealed class SupportController(AppDbContext db) : ControllerBase
 {
     /// <summary>
     /// One chat turn. The model (GLM via ILlmClient) may call two server-side tools: look up a shipment by tracking
@@ -85,9 +88,48 @@ public sealed class SupportController : ControllerBase
     [HttpPost("tickets")]
     [ProducesResponseType<TicketCreated>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
-    public ActionResult<TicketCreated> CreateTicket([FromBody] CreateTicketRequest request)
+    public async Task<ActionResult<TicketCreated>> CreateTicket([FromBody] CreateTicketRequest request, CancellationToken ct)
     {
-        // TODO(C): persist a SupportTicket; when TrackingNumber resolves to an order, set OrderId and CompanyId.
-        return StatusCode(StatusCodes.Status201Created, new TicketCreated(SampleData.TicketNumber));
+        // A known tracking number ties the ticket to the order's company, so the right team sees it.
+        int? orderId = null;
+        int? companyId = null;
+        string? trackingNumber = null;
+        if (!string.IsNullOrWhiteSpace(request.TrackingNumber))
+        {
+            trackingNumber = request.TrackingNumber.Trim().ToUpperInvariant();
+            var order = await db.Orders
+                .AsNoTracking()
+                .Where(o => o.TrackingNumber == trackingNumber)
+                .Select(o => new { o.Id, o.CompanyId })
+                .FirstOrDefaultAsync(ct);
+            if (order is null)
+            {
+                ModelState.AddModelError(nameof(request.TrackingNumber), "Bu takip numarasına ait gönderi bulunamadı.");
+                return ValidationProblem(ModelState);
+            }
+
+            orderId = order.Id;
+            companyId = order.CompanyId;
+        }
+
+        var ticket = new SupportTicket
+        {
+            TicketNumber = await TicketNumberGenerator.GenerateAsync(db, ct),
+            Source = TicketSource.ContactForm,
+            Status = TicketStatus.Open,
+            FullName = request.FullName.Trim(),
+            Email = request.Email.Trim(),
+            Phone = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim(),
+            TrackingNumber = trackingNumber,
+            OrderId = orderId,
+            CompanyId = companyId,
+            Subject = request.Subject.Trim(),
+            Message = request.Message.Trim(),
+            CreatedAt = DateTime.UtcNow,
+        };
+        db.SupportTickets.Add(ticket);
+        await db.SaveChangesAsync(ct);
+
+        return StatusCode(StatusCodes.Status201Created, new TicketCreated(ticket.TicketNumber));
     }
 }
