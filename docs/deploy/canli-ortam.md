@@ -36,6 +36,8 @@ API, tünelin ve nginx'in ilettiği `X-Forwarded-Proto` ve `X-Forwarded-Host` ba
 
 **Kuyruk.** `concurrency: deploy` aynı anda tek dağıtım çalıştırır; süren dağıtım yarıda kesilmez.
 
+**İzleme.** `Uptime` iş akışı (`.github/workflows/uptime.yml`) her 15 dakikada bir dört adresi dener: `https://obikargo.co/health` (gövdesi `{"status":"ok"}` olmalı), `https://obikargo.co/`, `https://admin.obikargo.co/` ve `https://obikargo.co/api/public/cities`. Her adres en çok üç kez denenir; üçünde de geçmezse çalışma kırmızı olur. Uyarı, GitHub'ın başarısız iş akışı e-postasıdır ve depo yöneticilerinin hepsine değil tek bir kişiye gider: zamanlanmış bir çalışmada bunu iş akışını oluşturan kullanıcıya (cron satırını başka biri değiştirirse bundan sonra ona), elle başlatılan çalışmada başlatana. O kişinin GitHub bildirim ayarlarında Actions için e-posta açık olmalı. Dağıtım sırasında yığın birkaç saniye kapalı olduğundan, bir dağıtımla çakışan çalışma kaza olmadan kırmızı olabilir; önce Deploy geçmişine bak.
+
 ## Sunucuda elle müdahale
 
 ```bash
