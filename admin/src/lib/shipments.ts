@@ -17,7 +17,7 @@ const ORDER_STATUS_LABELS: Record<string, string> = Object.fromEntries(
 const ORDER_STATUS_CLASSES: Record<string, string> = {
   Paid: 'bg-amber-50 text-amber-800 ring-amber-200',
   Accepted: 'bg-sky-50 text-sky-800 ring-sky-200',
-  InTransit: 'bg-indigo-50 text-indigo-800 ring-indigo-200',
+  InTransit: 'bg-brand-50 text-brand-800 ring-brand-200',
   ReadyForPickup: 'bg-violet-50 text-violet-800 ring-violet-200',
   Delivered: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
   Cancelled: 'bg-slate-100 text-slate-600 ring-slate-200',
@@ -30,7 +30,7 @@ const PAYMENT_TYPE_LABELS: Record<string, string> = {
 }
 
 const PAYMENT_TYPE_CLASSES: Record<string, string> = {
-  Charge: 'bg-indigo-50 text-indigo-800 ring-indigo-200',
+  Charge: 'bg-brand-50 text-brand-800 ring-brand-200',
   ExtraCharge: 'bg-amber-50 text-amber-800 ring-amber-200',
   Refund: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
 }

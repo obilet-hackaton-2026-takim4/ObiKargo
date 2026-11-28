@@ -24,7 +24,7 @@ import {
 } from '../lib/shipments'
 
 const BACK_LINK = (
-  <Link to="/kargolar" className="text-sm font-medium text-indigo-700 hover:underline">
+  <Link to="/kargolar" className="text-sm font-medium text-brand-700 hover:underline">
     ← Kargo Hareketleri
   </Link>
 )
@@ -49,10 +49,10 @@ function ShipmentNotFound() {
   return (
     <>
       <PageHeader title="Kargo detayı" />
-      <div className="rounded-lg border border-slate-200 bg-white p-8 text-center shadow-sm">
+      <div className="card p-8 text-center">
         <p className="text-lg font-semibold text-slate-900">Kayıt bulunamadı</p>
         <p className="mt-1 text-sm text-slate-600">Bu kargo kaydı bulunamadı veya görüntüleme yetkiniz yok.</p>
-        <Link to="/kargolar" className="mt-4 inline-block text-sm font-medium text-indigo-700 hover:underline">
+        <Link to="/kargolar" className="mt-4 inline-block text-sm font-medium text-brand-700 hover:underline">
           ← Kargo Hareketleri
         </Link>
       </div>
@@ -65,7 +65,7 @@ function ShipmentHeader({ detail }: { detail: ShipmentDetail }) {
 
   return (
     <div className="mb-6">
-      <Link to="/kargolar" className="text-sm font-medium text-indigo-700 hover:underline">
+      <Link to="/kargolar" className="text-sm font-medium text-brand-700 hover:underline">
         ← Kargo Hareketleri
       </Link>
       <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -98,7 +98,7 @@ export function ShipmentDetailPage() {
     return (
       <>
         <PageHeader title="Kargo detayı" actions={BACK_LINK} />
-        <div className="rounded-lg border border-slate-200 bg-white p-6 text-sm text-slate-600 shadow-sm">
+        <div className="card p-6 text-sm text-slate-600">
           Kargo yükleniyor…
         </div>
       </>
@@ -150,12 +150,12 @@ export function ShipmentDetailPage() {
               <div>
                 <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Gönderici</h3>
                 <p className="mt-1 font-medium text-slate-900">{shipment.senderName}</p>
-                <a href={`tel:${detail.senderPhone}`} className="mt-1 block text-sm text-indigo-700 hover:underline">
+                <a href={`tel:${detail.senderPhone}`} className="mt-1 block text-sm text-brand-700 hover:underline">
                   {detail.senderPhone}
                 </a>
                 <a
                   href={`mailto:${detail.senderEmail}`}
-                  className="block text-sm break-all text-indigo-700 hover:underline"
+                  className="block text-sm break-all text-brand-700 hover:underline"
                 >
                   {detail.senderEmail}
                 </a>
@@ -165,7 +165,7 @@ export function ShipmentDetailPage() {
                 <p className="mt-1 font-medium text-slate-900">{shipment.receiverName}</p>
                 <a
                   href={`tel:${detail.receiverPhone}`}
-                  className="mt-1 block text-sm text-indigo-700 hover:underline"
+                  className="mt-1 block text-sm text-brand-700 hover:underline"
                 >
                   {detail.receiverPhone}
                 </a>
@@ -267,7 +267,7 @@ export function ShipmentDetailPage() {
                   <li key={`${event.type}-${event.occurredAt}-${index}`} className="relative">
                     <span
                       aria-hidden="true"
-                      className="absolute top-1.5 -left-[26px] size-2.5 rounded-full bg-indigo-500 ring-4 ring-white"
+                      className="absolute top-1.5 -left-[26px] size-2.5 rounded-full bg-brand-500 ring-4 ring-white"
                     />
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <p className="font-medium text-slate-900">{event.title}</p>

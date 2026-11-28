@@ -1,16 +1,138 @@
 @import 'tailwindcss';
 
+/*
+ * Design tokens of the admin panel.
+ *
+ * `brand-*` is the same teal as the customer site (web/src/index.css), so both apps read as one product.
+ * `ink-*` is the dark navy of the sidebar and the login hero.
+ * The `indigo-*` scale is mapped onto `brand-*` so older screens written with indigo classes follow the theme;
+ * write `brand-*` in new code.
+ */
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-brand-50: oklch(98.4% 0.014 180.72);
+  --color-brand-100: oklch(95.3% 0.051 180.801);
+  --color-brand-200: oklch(91% 0.096 180.426);
+  --color-brand-300: oklch(85.5% 0.138 181.071);
+  --color-brand-400: oklch(77.7% 0.152 181.912);
+  --color-brand-500: oklch(70.4% 0.14 182.503);
+  --color-brand-600: oklch(60% 0.118 184.704);
+  --color-brand-700: oklch(51.1% 0.096 186.391);
+  --color-brand-800: oklch(43.7% 0.078 188.216);
+  --color-brand-900: oklch(38.6% 0.063 188.416);
+  --color-brand-950: oklch(27.7% 0.046 192.524);
+
+  --color-indigo-50: var(--color-brand-50);
+  --color-indigo-100: var(--color-brand-100);
+  --color-indigo-200: var(--color-brand-200);
+  --color-indigo-300: var(--color-brand-300);
+  --color-indigo-400: var(--color-brand-400);
+  --color-indigo-500: var(--color-brand-500);
+  --color-indigo-600: var(--color-brand-700);
+  --color-indigo-700: var(--color-brand-800);
+  --color-indigo-800: var(--color-brand-900);
+  --color-indigo-900: var(--color-brand-950);
+
+  --color-ink-700: oklch(32% 0.035 240);
+  --color-ink-800: oklch(25% 0.03 240);
+  --color-ink-900: oklch(20% 0.027 240);
+  --color-ink-950: oklch(16% 0.024 240);
+
+  --color-canvas: oklch(97.6% 0.004 220);
+}
+
 @layer base {
   html {
     color-scheme: light;
   }
 
   body {
-    @apply bg-slate-50 text-slate-900 antialiased;
+    @apply bg-canvas font-sans text-slate-900 antialiased;
+    font-feature-settings: 'cv11', 'ss01';
   }
 
   button:not(:disabled),
   [role='button']:not(:disabled) {
     cursor: pointer;
+  }
+}
+
+/* Shared building blocks; pages compose these instead of repeating long class lists. */
+@layer components {
+  .btn {
+    @apply inline-flex h-9 items-center justify-center gap-2 rounded-lg px-3.5 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .btn-sm {
+    @apply h-8 px-2.5 text-xs;
+  }
+
+  .btn-primary {
+    @apply bg-brand-700 text-white shadow-sm hover:bg-brand-800;
+  }
+
+  .btn-secondary {
+    @apply border border-slate-200 bg-white text-slate-700 shadow-xs hover:border-slate-300 hover:bg-slate-50;
+  }
+
+  .btn-ghost {
+    @apply text-slate-600 hover:bg-slate-100 hover:text-slate-900;
+  }
+
+  .btn-danger {
+    @apply bg-red-600 text-white shadow-sm hover:bg-red-700;
+  }
+
+  .btn-danger-outline {
+    @apply border border-red-200 bg-white text-red-700 hover:bg-red-50;
+  }
+
+  .field-label {
+    @apply mb-1.5 block text-xs font-semibold tracking-wide text-slate-600;
+  }
+
+  .field-input {
+    @apply block h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 shadow-xs transition-colors placeholder:text-slate-400 focus:border-brand-500 focus:ring-3 focus:ring-brand-500/15 focus:outline-none disabled:bg-slate-50 disabled:text-slate-500;
+  }
+
+  .field-hint {
+    @apply mt-1 text-xs text-slate-500;
+  }
+
+  .field-error {
+    @apply mt-1 text-xs font-medium text-red-600;
+  }
+
+  .card {
+    @apply rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgb(15_23_42/0.04)];
+  }
+
+  .table-base {
+    @apply min-w-full text-left text-sm;
+  }
+
+  .table-base thead th {
+    @apply border-b border-slate-200 bg-slate-50/70 px-4 py-2.5 text-[11px] font-semibold tracking-wider whitespace-nowrap text-slate-500 uppercase;
+  }
+
+  .table-base tbody td {
+    @apply border-b border-slate-100 px-4 py-3 align-middle text-slate-700;
+  }
+
+  .table-base tbody tr:last-child td {
+    @apply border-b-0;
+  }
+
+  .table-row-link {
+    @apply cursor-pointer transition-colors hover:bg-brand-50/40;
+  }
+
+  .link {
+    @apply font-medium text-brand-700 hover:text-brand-800 hover:underline;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
   }
 }

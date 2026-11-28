@@ -1,3 +1,5 @@
+import { TriangleAlert } from 'lucide-react'
+
 interface ErrorNoticeProps {
   /** Turkish, user-facing message (see `getErrorMessage`). */
   message: string
@@ -6,14 +8,11 @@ interface ErrorNoticeProps {
 
 export function ErrorNotice({ message, onRetry }: ErrorNoticeProps) {
   return (
-    <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-6 text-center">
+    <div role="alert" className="flex flex-col items-center gap-3 rounded-2xl border border-red-200 bg-red-50/70 p-6 text-center">
+      <TriangleAlert className="size-5 text-red-600" aria-hidden="true" />
       <p className="text-sm font-medium text-red-800">{message}</p>
       {onRetry && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="mt-3 rounded-md border border-red-300 bg-white px-3 py-1.5 text-sm font-medium text-red-800 hover:bg-red-100"
-        >
+        <button type="button" onClick={onRetry} className="btn btn-sm btn-danger-outline">
           Tekrar dene
         </button>
       )}

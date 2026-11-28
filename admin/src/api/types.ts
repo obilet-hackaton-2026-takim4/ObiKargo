@@ -22,13 +22,18 @@ export interface Paged<T> {
   totalCount: number
 }
 
+export type DashboardSummary = Schemas['DashboardSummary']
+
 export type TripListItem = Schemas['TripListItem']
+export type RouteTemplate = Schemas['RouteTemplate']
+export type TripStopInput = Schemas['TripStopInput']
 export type TripDetail = Schemas['TripDetail']
 export type CreateTripRequest = Schemas['CreateTripRequest']
 
 export type BusModel = Schemas['BusModelDto']
 export type Bus = Schemas['BusDto']
 export type SaveBusRequest = Schemas['SaveBusRequest']
+export type SetBusActiveRequest = Schemas['SetBusActiveRequest']
 
 export type Tariff = Schemas['TariffDto']
 export type SaveTariffRequest = Schemas['SaveTariffRequest']
@@ -43,12 +48,15 @@ export type UpdateShipmentStatusRequest = Schemas['UpdateShipmentStatusRequest']
 
 export type DailyReportRow = Schemas['DailyReportRow']
 
+export type Station = Schemas['StationDto']
+
 export type Company = Schemas['CompanyDto']
 export type SaveCompanyRequest = Schemas['SaveCompanyRequest']
 
 export type AdminUser = Schemas['AdminUserDto']
 export type Role = Schemas['RoleDto']
 export type CreateAdminUserRequest = Schemas['CreateAdminUserRequest']
+export type SetUserActiveRequest = Schemas['SetUserActiveRequest']
 
 export type Ticket = Schemas['TicketDto']
 export type UpdateTicketRequest = Schemas['UpdateTicketRequest']

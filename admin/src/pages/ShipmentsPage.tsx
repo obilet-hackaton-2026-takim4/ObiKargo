@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api, getErrorMessage } from '../api/client'
 import type { Company, Paged, ShipmentListItem } from '../api/types'
 import { useAuth } from '../auth/useAuth'
@@ -23,20 +23,29 @@ interface Filters {
 
 const EMPTY_FILTERS: Filters = { status: '', date: '', companyId: '' }
 
-const fieldClass =
-  'mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm shadow-xs focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none'
+const fieldClass = 'field-input'
 
-const labelClass = 'block text-sm font-medium text-slate-700'
+const labelClass = 'field-label'
 
 export function ShipmentsPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const isSiteAdmin = user?.isSiteAdmin === true
 
-  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
+  // Links from the top bar search (?takip=) and the dashboard (?durum=) open the list pre-filtered.
+  const [searchParams] = useSearchParams()
+  const [filters, setFilters] = useState<Filters>(() => ({ ...EMPTY_FILTERS, status: searchParams.get('durum') ?? '' }))
   const [page, setPage] = useState(1)
   // Typing a tracking number must not fire a request per key.
-  const [trackingInput, setTrackingInput] = useState('')
+  const [trackingInput, setTrackingInput] = useState(() => searchParams.get('takip') ?? '')
+  const takipParam = searchParams.get('takip')
+  const [lastTakipParam, setLastTakipParam] = useState(takipParam)
+  if (takipParam !== lastTakipParam) {
+    // A new top bar search while this page is open.
+    setLastTakipParam(takipParam)
+    setTrackingInput(takipParam ?? '')
+    setPage(1)
+  }
   const debouncedTracking = useDebouncedValue(trackingInput)
 
   const companiesQuery = useQuery({
@@ -84,10 +93,10 @@ export function ShipmentsPage() {
 
   return (
     <>
-      <PageHeader title="Kargo Hareketleri" />
+      <PageHeader title="Kargo Hareketleri" description="Gönderileri izleyin, gişede ölçüm girin ve teslimleri işaretleyin." />
 
       <div className="space-y-4">
-        <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="card p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-baseline gap-3">
               <h2 className="text-sm font-semibold text-slate-900">Filtreler</h2>
@@ -99,7 +108,7 @@ export function ShipmentsPage() {
               <button
                 type="button"
                 onClick={clearFilters}
-                className="text-sm font-medium text-indigo-700 hover:underline"
+                className="text-sm font-medium text-brand-700 hover:underline"
               >
                 Filtreleri temizle
               </button>
@@ -183,10 +192,10 @@ export function ShipmentsPage() {
         {shipmentsQuery.isError ? (
           <ErrorNotice message={getErrorMessage(shipmentsQuery.error)} onRetry={() => void shipmentsQuery.refetch()} />
         ) : (
-          <div className="rounded-lg border border-slate-200 bg-white shadow-sm">
+          <div className="card overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-slate-200 text-sm">
-                <thead className="bg-slate-50 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
+              <table className="table-base">
+                <thead>
                   <tr>
                     <th scope="col" className="px-4 py-3">
                       Takip no
@@ -220,7 +229,7 @@ export function ShipmentsPage() {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody>
                   {shipmentsQuery.isPending ? (
                     <tr>
                       <td colSpan={COLUMN_COUNT} className="px-4 py-10 text-center text-slate-500">
@@ -238,13 +247,13 @@ export function ShipmentsPage() {
                       <tr
                         key={shipment.orderId}
                         onClick={() => navigate(`/kargolar/${shipment.orderId}`)}
-                        className="cursor-pointer hover:bg-slate-50"
+                        className="table-row-link"
                       >
                         <td className="px-4 py-3 whitespace-nowrap">
                           <Link
                             to={`/kargolar/${shipment.orderId}`}
                             onClick={(event) => event.stopPropagation()}
-                            className="font-mono text-sm font-medium text-indigo-700 hover:underline"
+                            className="font-mono text-sm font-medium text-brand-700 hover:underline"
                           >
                             {shipment.trackingNumber}
                           </Link>
@@ -292,7 +301,7 @@ export function ShipmentsPage() {
             </div>
 
             {data && (
-              <div className="border-t border-slate-200 px-4 py-3">
+              <div className="border-t border-slate-100 px-4 py-3">
                 <Pagination
                   page={page}
                   pageSize={PAGE_SIZE}

@@ -8,7 +8,7 @@ import { SectionCard } from './SectionCard'
 type StatusAction = 'Delivered' | 'Cancelled'
 
 const primaryButtonClass =
-  'rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60'
+  'rounded-md bg-brand-700 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-60'
 
 const dangerButtonClass =
   'rounded-md border border-red-300 bg-white px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60'

@@ -1,3 +1,15 @@
+import {
+  Building2,
+  Bus,
+  ChartColumn,
+  LayoutDashboard,
+  LifeBuoy,
+  Package,
+  Receipt,
+  Route,
+  Users,
+  type LucideIcon,
+} from 'lucide-react'
 import type { ComponentType } from 'react'
 import { Permissions, type AccessRule } from '../auth/permissions'
 import { BusesPage } from '../pages/BusesPage'
@@ -8,6 +20,8 @@ import { ShipmentDetailPage } from '../pages/ShipmentDetailPage'
 import { ShipmentsPage } from '../pages/ShipmentsPage'
 import { TariffsPage } from '../pages/TariffsPage'
 import { TicketsPage } from '../pages/TicketsPage'
+import { TripCreatePage } from '../pages/TripCreatePage'
+import { TripDetailPage } from '../pages/TripDetailPage'
 import { TripsPage } from '../pages/TripsPage'
 import { UsersPage } from '../pages/UsersPage'
 
@@ -18,9 +32,16 @@ export interface SubRoute {
   component: ComponentType
 }
 
+/** Sidebar sections, in display order. */
+export const MENU_GROUPS = ['Genel', 'Operasyon', 'Filo ve fiyat', 'Analiz', 'Yönetim'] as const
+export type MenuGroup = (typeof MENU_GROUPS)[number]
+
 export interface MenuItem extends AccessRule {
   /** Sidebar label (Turkish). */
   label: string
+  /** Sidebar section. */
+  group: MenuGroup
+  icon: LucideIcon
   /** Absolute path (Turkish slug). */
   path: string
   /** Page rendered at `path`. */
@@ -40,25 +61,48 @@ export interface MenuItem extends AccessRule {
  * differently from what the menu shows. To add a screen, add an entry here.
  */
 export const menuItems: MenuItem[] = [
-  { label: 'Panel', path: '/', permission: null, component: DashboardPage },
-  { label: 'Seferler', path: '/seferler', permission: Permissions.TripsView, component: TripsPage },
-  { label: 'Otobüsler', path: '/otobusler', permission: Permissions.BusesManage, component: BusesPage },
-  { label: 'Tarifeler', path: '/tarifeler', permission: Permissions.TariffsManage, component: TariffsPage },
+  { label: 'Panel', group: 'Genel', icon: LayoutDashboard, path: '/', permission: null, component: DashboardPage },
   {
     label: 'Kargo Hareketleri',
+    group: 'Operasyon',
+    icon: Package,
     path: '/kargolar',
     permission: Permissions.ShipmentsView,
     component: ShipmentsPage,
     subRoutes: [{ path: '/kargolar/:orderId', component: ShipmentDetailPage }],
   },
-  { label: 'Raporlar', path: '/raporlar', permission: Permissions.ReportsView, component: ReportsPage },
+  {
+    label: 'Seferler',
+    group: 'Operasyon',
+    icon: Route,
+    path: '/seferler',
+    permission: Permissions.TripsView,
+    component: TripsPage,
+    subRoutes: [
+      // Listed before the detail route; the form itself also checks trips.manage.
+      { path: '/seferler/yeni', component: TripCreatePage },
+      { path: '/seferler/:tripId', component: TripDetailPage },
+    ],
+  },
+  { label: 'Otobüsler', group: 'Filo ve fiyat', icon: Bus, path: '/otobusler', permission: Permissions.BusesManage, component: BusesPage },
+  { label: 'Tarifeler', group: 'Filo ve fiyat', icon: Receipt, path: '/tarifeler', permission: Permissions.TariffsManage, component: TariffsPage },
+  { label: 'Raporlar', group: 'Analiz', icon: ChartColumn, path: '/raporlar', permission: Permissions.ReportsView, component: ReportsPage },
   {
     label: 'Firmalar',
+    group: 'Yönetim',
+    icon: Building2,
     path: '/firmalar',
     permission: Permissions.CompaniesManage,
     siteAdminOnly: true,
     component: CompaniesPage,
   },
-  { label: 'Kullanıcılar', path: '/kullanicilar', permission: Permissions.UsersManage, component: UsersPage },
-  { label: 'Destek Talepleri', path: '/destek-talepleri', permission: Permissions.TicketsView, component: TicketsPage },
+  { label: 'Kullanıcılar', group: 'Yönetim', icon: Users, path: '/kullanicilar', permission: Permissions.UsersManage, component: UsersPage },
+  {
+    label: 'Destek Talepleri',
+    group: 'Yönetim',
+    icon: LifeBuoy,
+    path: '/destek-talepleri',
+    permission: Permissions.TicketsView,
+    component: TicketsPage,
+  },
 ]

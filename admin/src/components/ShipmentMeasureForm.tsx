@@ -6,10 +6,9 @@ import { formatMoney, formatSignedMoney } from '../lib/format'
 import { formatMeasurement, priceDifferenceClass, priceDifferenceLabel } from '../lib/shipments'
 import { SectionCard } from './SectionCard'
 
-const inputClass =
-  'mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm shadow-xs focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 focus:outline-none'
+const inputClass = 'field-input'
 
-const labelClass = 'block text-sm font-medium text-slate-700'
+const labelClass = 'field-label'
 
 const SETTLEMENT_LABELS: Record<string, string> = {
   None: 'Fark yok',
@@ -137,7 +136,7 @@ export function ShipmentMeasureForm({ orderId, declaredKg, declaredDesi, status 
                 type="button"
                 onClick={submit}
                 disabled={isPending}
-                className="rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                className="rounded-md bg-brand-700 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-60"
               >
                 {isPending ? 'Kaydediliyor…' : 'Ölçümü kaydet'}
               </button>
