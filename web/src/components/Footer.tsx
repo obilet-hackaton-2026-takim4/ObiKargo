@@ -57,10 +57,10 @@ export default function Footer() {
             <li className="flex items-center gap-2">
               <Mail className="size-4 text-accent-400" aria-hidden="true" />
               <a
-                href="mailto:destek@obikargo.example"
+                href="mailto:destek@obikargo.co"
                 className="focus-ring rounded hover:text-white"
               >
-                destek@obikargo.example
+                destek@obikargo.co
               </a>
             </li>
             <li className="flex items-center gap-2">
