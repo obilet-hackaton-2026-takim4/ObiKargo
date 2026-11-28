@@ -66,7 +66,7 @@ Veritabanının tek kopyası sunucudaki `obikargo_mssql-data` hacminde. `scripts
 
 - **Ne zaman:** her gün 04:30'da (Türkiye saati), `ubuntu` kullanıcısının crontab'ından (`crontab -l` ile görünür).
 - **Nereye:** `~/obikargo-backups/obikargo-db-<UTC-tarih-saat>.tar.gz`, 14 gün saklanır. Günlük: `~/obikargo-backups/backup.log`.
-- **Nasıl:** soğuk yedek. Veritabanı imajında `sqlcmd` yoktu ve çalışan veritabanı dosyalarını kopyalamak tutarlı olmaz; bu yüzden `api` ve `db` durdurulur, hacim arşivlenir, yığın geri başlatılır. Arşiv boyutu ve içeriği denetlenir; kullanılamıyorsa silinir. Arada bir hata olsa bile yığın geri başlatılır.
+- **Nasıl:** soğuk yedek. Veritabanı imajında `sqlcmd` yoktu ve çalışan veritabanı dosyalarını kopyalamak tutarlı olmaz; bu yüzden `api` ve `db` durdurulur, hacim arşivlenir, yığın geri başlatılır. Veritabanı kapsayıcısı kapatma sinyaline bir dakika içinde yanıt vermiyor; bu yüzden 20 saniye sonra Docker onu sonlandırır ve veritabanı bir sonraki açılışta işlem kaydından kurtarır (elektrik kesintisi gibi; ölçüldü: 12 saniyede sağlıklı, kayıt sayıları aynı). Toplam kesinti yaklaşık 35 saniye. Arşiv boyutu ve içeriği denetlenir; kullanılamıyorsa silinir. Arada bir hata olsa bile yığın geri başlatılır. Daha uzun beklemek için `STOP_TIMEOUT=60`.
 - **Elle:** `~/ObiKargo/scripts/backup-db.sh`. Saklama süresi: `KEEP_DAYS=7 ~/ObiKargo/scripts/backup-db.sh`.
 
 Yedekler sunucunun kendi diskinde: sunucu kaybolursa yedekler de gider. Dışarıya kopyalamak için `scp -r taylanmakine:~/obikargo-backups .`.
