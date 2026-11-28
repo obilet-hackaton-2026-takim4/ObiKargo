@@ -11,9 +11,9 @@ export default function LegalPage({ slug }: { slug: LegalSlug }) {
   return (
     <article className="container-page max-w-3xl py-8 sm:py-12">
       <PageHeader title={document.title} eyebrow="Hukuki" />
-      <Notice tone="warning" title="Örnek metin">
+      <Notice tone="info" title="Hackathon notu">
         <p>
-          Bu metin hackathon için hazırlanmış örnek bir metindir; hukuki geçerliliği yoktur.
+          Bu metinler hackathon projesi kapsamında hazırlanmıştır; hukuki danışma niteliği taşımaz.
         </p>
       </Notice>
       <div className="card mt-6 space-y-6">
