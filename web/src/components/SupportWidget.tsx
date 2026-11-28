@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { useSupportChat } from '../api/queries'
 import type { ChatMessage } from '../api/types'
+import TicketForm from './TicketForm'
 import { getErrorMessage } from '../lib/errors'
 import { paths } from '../lib/paths'
 
@@ -33,7 +34,7 @@ export default function SupportWidget() {
   const [sessionId] = useState(createSessionId)
   const [messages, setMessages] = useState<WidgetMessage[]>([])
   const [draft, setDraft] = useState('')
-  const [isTicketStubVisible, setIsTicketStubVisible] = useState(false)
+  const [isTicketFormVisible, setIsTicketFormVisible] = useState(false)
   const chat = useSupportChat()
   const listEndRef = useRef<HTMLDivElement>(null)
 
@@ -73,9 +74,7 @@ export default function SupportWidget() {
   }
 
   function handleOpenTicket() {
-    // TODO: replace this stub with a real ticket form wired to useCreateTicket()
-    // (fullName, email, phone?, trackingNumber?, subject, message).
-    setIsTicketStubVisible(true)
+    setIsTicketFormVisible(true)
   }
 
   return (
@@ -164,10 +163,25 @@ export default function SupportWidget() {
               </p>
             ) : null}
 
-            {isTicketStubVisible ? (
-              <p className="rounded-lg border border-dashed border-slate-300 p-3 text-slate-600">
-                Destek talebi formu yakında burada olacak.
-              </p>
+            {isTicketFormVisible ? (
+              <div className="rounded-2xl rounded-tl-sm bg-white p-3 shadow-card">
+                <p className="mb-2 font-semibold text-slate-800">Destek talebi açın</p>
+                <TicketForm
+                  compact
+                  onCancel={() => setIsTicketFormVisible(false)}
+                  onCreated={(ticketNumber) => {
+                    setMessages((current) => [
+                      ...current,
+                      {
+                        role: 'assistant',
+                        content: 'Destek talebiniz oluşturuldu. Ekibimiz en kısa sürede size dönecek.',
+                        ticketNumber,
+                      },
+                    ])
+                    setIsTicketFormVisible(false)
+                  }}
+                />
+              </div>
             ) : null}
 
             <div ref={listEndRef} />

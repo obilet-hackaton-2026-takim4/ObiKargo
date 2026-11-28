@@ -2,6 +2,7 @@ import { CreditCard, FileCheck2, Lock, Package, Receipt, User, UserRoundCheck, t
 import type { ChangeEvent, FormEvent, ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useCreateOrder } from '../api/queries'
+import { ApiError } from '../api/client'
 import type { CreateOrderRequest } from '../api/types'
 import CheckoutSteps from '../components/CheckoutSteps'
 import CompanyAvatar from '../components/CompanyAvatar'
@@ -58,8 +59,9 @@ function FormSection({ icon: Icon, title, children }: { icon: LucideIcon; title:
  * DUMMY payment step: collects sender/receiver/card fields and the legal acceptances,
  * then creates the order. No real payment happens anywhere.
  *
- * Placeholder form: fields are uncontrolled and rely on native validation only.
- * TODO: input masks, proper field-level validation and API validation error mapping.
+ * Fields are uncontrolled with input masks and native validation; the API's validation
+ * errors are mapped onto the matching fields, and a 409 ("no capacity left") offers a
+ * return to the trip list.
  */
 export default function PaymentPage() {
   useDocumentMeta(
@@ -93,6 +95,21 @@ export default function PaymentPage() {
   }
 
   const { trip, kg, desi } = checkout
+
+  // The API's validation keys (e.g. "payment.cardNumber", "acceptances") map onto form fields;
+  // anything else is shown as a general message, and 409 means the trip filled up meanwhile.
+  const orderError = createOrder.error instanceof ApiError ? createOrder.error : null
+  const problemErrors = orderError?.problem?.errors ?? {}
+  const fieldError = (keys: string[]) => {
+    for (const key of Object.keys(problemErrors)) {
+      const normalized = key.toLowerCase().replace(/[\s_]/g, '')
+      if (keys.includes(normalized)) return problemErrors[key][0] ?? null
+    }
+    return null
+  }
+  const cardNumberError = fieldError(['payment.cardnumber', 'cardnumber'])
+  const acceptancesError = fieldError(['acceptances'])
+  const isNoCapacity = orderError?.status === 409
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -345,6 +362,7 @@ export default function PaymentPage() {
                 />
                 <CreditCard className="pointer-events-none absolute top-1/2 right-3.5 size-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
               </div>
+              {cardNumberError ? <p className="field-error">{cardNumberError}</p> : null}
             </div>
             <div>
               <label htmlFor="cardExpiry" className="field-label">
@@ -411,9 +429,22 @@ export default function PaymentPage() {
                 </label>
               ))}
             </div>
+            {acceptancesError ? <p className="field-error">{acceptancesError}</p> : null}
           </fieldset>
 
-          {createOrder.isError ? (
+          {isNoCapacity ? (
+            <StatusMessage
+              variant="error"
+              title="Bu seferde yer kalmadı"
+              action={
+                <button type="button" className="btn btn-accent" onClick={() => navigate(-1)}>
+                  Sefer listesine dön
+                </button>
+              }
+            >
+              {getErrorMessage(createOrder.error)}
+            </StatusMessage>
+          ) : createOrder.isError ? (
             <StatusMessage variant="error" title="Sipariş oluşturulamadı">
               {getErrorMessage(createOrder.error)}
             </StatusMessage>

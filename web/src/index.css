@@ -163,6 +163,10 @@
     @apply mt-1.5 text-xs text-slate-500;
   }
 
+  .field-error {
+    @apply mt-1.5 text-sm font-medium text-red-700;
+  }
+
   .field-input {
     @apply block min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-base text-slate-900 transition-[border-color,box-shadow] duration-150 placeholder:text-slate-400 hover:border-slate-400 focus:border-brand-600 focus:ring-4 focus:ring-brand-600/15 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500 aria-invalid:border-red-500 aria-invalid:focus:ring-red-500/15;
   }
