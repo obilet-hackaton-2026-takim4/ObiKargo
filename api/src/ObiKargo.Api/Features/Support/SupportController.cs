@@ -1,10 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using ObiKargo.Api.Data;
 using ObiKargo.Api.Domain;
-using ObiKargo.Api.Features.Shared;
-using ObiKargo.Api.Features.Tracking;
 
 namespace ObiKargo.Api.Features.Support;
 
@@ -32,7 +28,7 @@ public sealed class ChatRequest
 /// <param name="Reply">Assistant text in Turkish.</param>
 /// <param name="Tracking">Filled when the assistant looked up a shipment, so the widget can render a tracking card.</param>
 /// <param name="TicketNumber">Filled when the assistant opened a support ticket.</param>
-public sealed record ChatResponse(string Reply, TrackingResult? Tracking, string? TicketNumber);
+public sealed record ChatResponse(string Reply, Tracking.TrackingResult? Tracking, string? TicketNumber);
 
 public sealed class CreateTicketRequest
 {
@@ -61,27 +57,40 @@ public sealed record TicketCreated(string TicketNumber);
 [ApiController]
 [Route("api/public/support")]
 [Tags("Public - Support")]
-public sealed class SupportController(AppDbContext db) : ControllerBase
+public sealed class SupportController(
+    ISupportChatService chat,
+    SupportChatRateLimiter rateLimiter,
+    SupportTicketService tickets) : ControllerBase
 {
     /// <summary>
-    /// One chat turn. The model (GLM via ILlmClient) may call two server-side tools: look up a shipment by tracking
-    /// number, and open a ticket. The API key never reaches the browser.
+    /// One chat turn with the support assistant (GLM via ILlmClient). The model may call two server-side tools:
+    /// look up a shipment by tracking number, and open a ticket. The API key never reaches the browser. When the model
+    /// is unavailable the rule-based assistant answers instead, so the demo never stalls.
     /// </summary>
     [HttpPost("chat")]
     [ProducesResponseType<ChatResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
-    public ActionResult<ChatResponse> Chat([FromBody] ChatRequest request)
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<ChatResponse>> Chat([FromBody] ChatRequest request, CancellationToken ct)
     {
-        // TODO(C): call ILlmClient with a short Turkish system prompt + tools (track shipment, open ticket), rate limit per
-        // SessionId/IP, and fall back to a rule-based answer when the LLM is unavailable. See docs/plan/C-sunucu-admin.md.
-        var last = request.Messages[^1].Content;
-        var mentionsTracking = last.Contains(SampleData.TrackingNumber, StringComparison.OrdinalIgnoreCase);
-        return Ok(mentionsTracking
-            ? new ChatResponse("Gönderinizi buldum, güncel durumu aşağıda görebilirsiniz. (örnek yanıt)", SampleData.Tracking(), null)
-            : new ChatResponse(
-                $"Merhaba, ObiKargo destek asistanıyım. Bu henüz örnek bir yanıt. Takip için {SampleData.TrackingNumber} numarasını deneyebilirsiniz.",
-                null,
-                null));
+        if (request.Messages[^1].Role != "user")
+        {
+            ModelState.AddModelError(nameof(request.Messages), "Son mesaj kullanıcıdan olmalıdır.");
+            return ValidationProblem(ModelState);
+        }
+
+        // Behind the live proxies the client IP arrives in X-Forwarded-For; the session id keeps the key stable.
+        var forwardedFor = Request.Headers["X-Forwarded-For"].FirstOrDefault()?.Split(',')[0].Trim();
+        var clientKey = $"{request.SessionId}:{forwardedFor ?? Request.HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown"}";
+        if (!rateLimiter.TryAcquire(clientKey))
+        {
+            return Problem(
+                statusCode: StatusCodes.Status429TooManyRequests,
+                title: "Çok fazla istek",
+                detail: "Kısa sürede çok fazla destek mesajı gönderildi. Lütfen biraz bekleyip tekrar deneyin.");
+        }
+
+        return Ok(await chat.ReplyAsync(request, ct));
     }
 
     /// <summary>Creates a ticket that shows up in the admin panel (Destek Talepleri).</summary>
@@ -90,46 +99,13 @@ public sealed class SupportController(AppDbContext db) : ControllerBase
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<TicketCreated>> CreateTicket([FromBody] CreateTicketRequest request, CancellationToken ct)
     {
-        // A known tracking number ties the ticket to the order's company, so the right team sees it.
-        int? orderId = null;
-        int? companyId = null;
-        string? trackingNumber = null;
-        if (!string.IsNullOrWhiteSpace(request.TrackingNumber))
+        var created = await tickets.CreateAsync(request, TicketSource.ContactForm, ct);
+        if (!created.Succeeded)
         {
-            trackingNumber = request.TrackingNumber.Trim().ToUpperInvariant();
-            var order = await db.Orders
-                .AsNoTracking()
-                .Where(o => o.TrackingNumber == trackingNumber)
-                .Select(o => new { o.Id, o.CompanyId })
-                .FirstOrDefaultAsync(ct);
-            if (order is null)
-            {
-                ModelState.AddModelError(nameof(request.TrackingNumber), "Bu takip numarasına ait gönderi bulunamadı.");
-                return ValidationProblem(ModelState);
-            }
-
-            orderId = order.Id;
-            companyId = order.CompanyId;
+            ModelState.AddModelError(nameof(request.TrackingNumber), "Bu takip numarasına ait gönderi bulunamadı.");
+            return ValidationProblem(ModelState);
         }
 
-        var ticket = new SupportTicket
-        {
-            TicketNumber = await TicketNumberGenerator.GenerateAsync(db, ct),
-            Source = TicketSource.ContactForm,
-            Status = TicketStatus.Open,
-            FullName = request.FullName.Trim(),
-            Email = request.Email.Trim(),
-            Phone = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim(),
-            TrackingNumber = trackingNumber,
-            OrderId = orderId,
-            CompanyId = companyId,
-            Subject = request.Subject.Trim(),
-            Message = request.Message.Trim(),
-            CreatedAt = DateTime.UtcNow,
-        };
-        db.SupportTickets.Add(ticket);
-        await db.SaveChangesAsync(ct);
-
-        return StatusCode(StatusCodes.Status201Created, new TicketCreated(ticket.TicketNumber));
+        return StatusCode(StatusCodes.Status201Created, new TicketCreated(created.TicketNumber!));
     }
 }

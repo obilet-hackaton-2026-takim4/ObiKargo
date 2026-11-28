@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -5,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using ObiKargo.Api.Data;
@@ -13,6 +15,7 @@ using ObiKargo.Api.Domain;
 using ObiKargo.Api.Domain.Capacity;
 using ObiKargo.Api.Features;
 using ObiKargo.Api.Features.Simulation;
+using ObiKargo.Api.Features.Support;
 using ObiKargo.Api.Infrastructure.Auth;
 using ObiKargo.Api.Infrastructure.Email;
 using ObiKargo.Api.Infrastructure.Errors;
@@ -71,6 +74,21 @@ builder.Services.AddCoreFeatures();
 
 // ---- Infrastructure owned by workstream C (replace the placeholders there) --------------------------------------------
 builder.Services.AddSingleton<IEmailSender, LogEmailSender>();
+
+// ---- Live support (workstream C, C6) -----------------------------------------------------------------------------------
+builder.Services.AddHttpClient<ILlmClient, ZaiLlmClient>((sp, http) =>
+{
+    var llm = sp.GetRequiredService<IOptions<LlmOptions>>().Value;
+    http.BaseAddress = new Uri(llm.BaseUrl.TrimEnd('/') + "/");
+    http.Timeout = TimeSpan.FromSeconds(Math.Max(5, llm.TimeoutSeconds));
+    if (!string.IsNullOrWhiteSpace(llm.ApiKey))
+    {
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", llm.ApiKey);
+    }
+});
+builder.Services.AddScoped<ISupportChatService, SupportChatService>();
+builder.Services.AddScoped<SupportTicketService>();
+builder.Services.AddSingleton<SupportChatRateLimiter>();
 
 // ---- Background work -------------------------------------------------------------------------------------------------
 builder.Services.AddHostedService<SimulationService>();

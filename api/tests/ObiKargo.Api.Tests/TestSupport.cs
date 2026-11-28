@@ -23,8 +23,8 @@ public sealed class SqliteAppDbContext(DbContextOptions<AppDbContext> options) :
     }
 }
 
-/// <summary>Boots the real API (Program.cs) against a private, seeded SQLite database.</summary>
-public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+/// <summary>Boots the real API (Program.cs) against a private, seeded SQLite database. Derivable to swap services.</summary>
+public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string SiteAdminPassword = "Site-Test-1!";
     public const string CompanyPassword = "Company-Test-1!";
@@ -56,7 +56,13 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
             services.AddSingleton(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options);
             services.AddScoped<AppDbContext, SqliteAppDbContext>();
+            ConfigureTestServices(services);
         });
+    }
+
+    /// <summary>Override point for test classes: swap service registrations (e.g. the LLM client).</summary>
+    protected virtual void ConfigureTestServices(IServiceCollection services)
+    {
     }
 
     public async Task InitializeAsync()

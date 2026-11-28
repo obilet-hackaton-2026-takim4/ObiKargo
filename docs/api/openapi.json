@@ -77,7 +77,7 @@
                 "tags": [
                     "Public - Support"
                 ],
-                "summary": "One chat turn. The model (GLM via ILlmClient) may call two server-side tools: look up a shipment by tracking\nnumber, and open a ticket. The API key never reaches the browser.",
+                "summary": "One chat turn with the support assistant (GLM via ILlmClient). The model may call two server-side tools:\nlook up a shipment by tracking number, and open a ticket. The API key never reaches the browser. When the model\nis unavailable the rule-based assistant answers instead, so the demo never stalls.",
                 "operationId": "Support_Chat",
                 "requestBody": {
                     "content": {
@@ -136,6 +136,26 @@
                             "text/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
                                 }
                             }
                         }

@@ -31,8 +31,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * One chat turn. The model (GLM via ILlmClient) may call two server-side tools: look up a shipment by tracking
-         *     number, and open a ticket. The API key never reaches the browser.
+         * One chat turn with the support assistant (GLM via ILlmClient). The model may call two server-side tools:
+         *     look up a shipment by tracking number, and open a ticket. The API key never reaches the browser. When the model
+         *     is unavailable the rule-based assistant answers instead, so the demo never stalls.
          */
         post: operations["Support_Chat"];
         delete?: never;
@@ -1299,6 +1300,17 @@ export interface operations {
                     "text/plain": components["schemas"]["ValidationProblemDetails"];
                     "application/json": components["schemas"]["ValidationProblemDetails"];
                     "text/json": components["schemas"]["ValidationProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["ProblemDetails"];
+                    "application/json": components["schemas"]["ProblemDetails"];
+                    "text/json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
