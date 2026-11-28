@@ -52,8 +52,6 @@ public static class SampleData
         ];
     }
 
-    public static OrderConfirmation OrderConfirmation() => new(9001, TrackingNumber, 285.50m, Currency, nameof(OrderStatus.Paid));
-
     public static TrackingResult Tracking()
     {
         var departure = Departure(Today);
