@@ -345,7 +345,7 @@ export function TripCreatePage() {
 
         <div className="xl:sticky xl:top-24 xl:self-start">
           <SectionCard title="Önizleme">
-            {planned && first && last ? (
+            {planned && first?.departureAt && last?.arrivalAt ? (
               <>
                 <div className="mb-4 rounded-xl bg-brand-50 p-4 ring-1 ring-brand-100">
                   <p className="text-xs font-semibold tracking-wide text-brand-800 uppercase">Toplam</p>
@@ -353,7 +353,7 @@ export function TripCreatePage() {
                     {formatTime(first.departureAt)} → {formatTime(last.arrivalAt)}
                   </p>
                   <p className="tabular text-sm text-slate-600">
-                    {formatDuration(first.departureAt!, last.arrivalAt!)} · {last.km} km
+                    {formatDuration(first.departureAt, last.arrivalAt)} · {last.km} km
                   </p>
                 </div>
                 <ol className="space-y-2 text-sm">
