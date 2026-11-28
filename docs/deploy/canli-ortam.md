@@ -11,7 +11,7 @@ ObiKargo tek bir sunucuda çalışır: `obikargo.co` (müşteri sitesi) ve `admi
 | Giriş yolu | Cloudflare Tunnel: tünel `obikargo-production` (`8bc9f014-0d50-4e13-89e4-4cd65cf357d3`). DNS'te `obikargo.co` ve `admin.obikargo.co`, proxied `CNAME` ile `<tünel-no>.cfargotunnel.com` adresini gösterir. Sunucuda gelen port açık değil; `api`, `web` ve `admin` yalnız `127.0.0.1` üzerinde dinler |
 | Dağıtım | `.github/workflows/deploy.yml`. Sunucudaki self-hosted runner `obikargo-makina2`, etiket `obikargo-prod` |
 | Uygulama | `~/ObiKargo`: Docker Compose projesi `obikargo`, profil `full` |
-| Veritabanı | SQL Server 2022 kapsayıcısı. ARM imajı olmadığı için amd64 emülasyonunda çalışır (`qemu-user-static`). Veri, `obikargo_mssql-data` adlı hacimde. Bağlantı yalnız `127.0.0.1:1433` |
+| Veritabanı | Azure SQL Edge kapsayıcısı: SQL Server motor ailesi, ARM'da yerel çalışır. SQL Server'ın ARM imajı yok ve emülasyonda açılmıyor. Veri, `obikargo_mssql-data` adlı hacimde. Bağlantı yalnız `127.0.0.1:1433`. Yerel geliştirme `docker-compose.yml` ile SQL Server 2022 kullanır |
 
 ## İstek nasıl geliyor
 
@@ -59,7 +59,7 @@ Hepsinin tek kopyası `~/ObiKargo/.env` (izin 600). Git'e girmez, sohbete yazıl
 
 ## Sınırlar
 
-- SQL Server emülasyonda çalışır: sorgular yavaştır ve yaklaşık 2 GB bellek ayrılmıştır (`MSSQL_MEMORY_LIMIT_MB`).
+- Canlıda veritabanı Azure SQL Edge'tir (Microsoft'un desteği sona ermiş; ARM'da yerel, boşta yaklaşık 0,5 GB, en fazla 2 GB). Yerelde SQL Server 2022 vardır. İkisi aynı motor ailesi ama aynı sürüm değil; migration'ları olan A kolusu bilsin.
 - Sunucu başka projelerla paylaşılıyor. Kapsayıcı logları sınırlandırılmıştır (`max-size 10m`, 3 dosya). Her dağıtımdan sonra etiketsiz imajlar temizlenir.
 - Runner `ubuntu` kullanıcısıyla ve parolasız `sudo` ile çalışır. Repoya yazma erişimi olan herkes sunucuda komut çalıştırabilir.
 - `main` dalı GitHub'da teknik olarak korunmuyor (özel repo, ücretsiz plan) ve PR açılmıyor: doğrudan push ediliyor. CI ile dağıtım aynı anda başlar, yani bozuk bir push dağıtılabilir. Deploy işi kırmızıya dönerse son iyi commit'i elle dağıt.
@@ -67,9 +67,9 @@ Hepsinin tek kopyası `~/ObiKargo/.env` (izin 600). Git'e girmez, sohbete yazıl
 
 ## Kurulumda yapılanlar
 
-Sunucu sıfırlanırsa ya da ikinci bir ortam kurulursa sıa:
+Sunucu sıfırlanırsa ya da ikinci bir ortam kurulursa sıra:
 
-1. `qemu-user-static` paketi: `sudo NEEDRESTART_MODE=l apt-get install -y qemu-user-static`.
+1. Sunucu ARM ise veritabanı Azure SQL Edge olur (sunucu dosyası bunu yapar). SQL Server 2022'yi QEMU ile çalıştırmak denendi: `qemu-user-static` kuruldu, sonuç `Invalid mapping of address` sonra segfault; paket kaldırıldı.
 2. Runner: `~/actions-runner` içine `actions-runner-linux-arm64` paketi açılır, `./config.sh --url <repo> --token <kayıt token'ı> --name <ad> --labels <etiket> --unattended --replace`, ardından `sudo ./svc.sh install ubuntu`. Kayıt token'ı: `gh api -X POST repos/<org>/<repo>/actions/runners/registration-token`. Organizasyon deploy key'leri kapattığı için sunucu repoyu kendi anahtarıyla çekemez.
 3. `~/ObiKargo/.env` yazılır (gizli bilgiler sunucuda üretilir) ve `COMPOSE_FILE` ile `COMPOSE_PROFILES=full` ayarlanır.
 4. Cloudflare: tünel açılır (`POST /accounts/{hesap}/cfd_tunnel`), yönlendirme yazılır (`PUT .../configurations`), DNS kayıtları `<tünel-no>.cfargotunnel.com` adresine `CNAME` olur. Tünel için Account → Cloudflare Tunnel → Edit izni (ya da `wrangler` oturumu), DNS için Zone → DNS → Edit izni gerekir. Tünel token'ı `.env`'e yazılır. Apex'te kurulumdan önce iki A kaydı vardı (`54.149.79.189`, `34.216.117.25`); kaldırıldı.

@@ -10,6 +10,7 @@
 #   - adds the cloudflared connector that carries the tunnel
 #   - secrets lose their development defaults: compose refuses to start without them
 #   - the API always runs in Production
+#   - swaps SQL Server 2022 for Azure SQL Edge, the ARM-native engine of the same family
 #   - ceilings so the stack cannot starve the other services on a shared host
 
 x-logging: &logging
@@ -20,10 +21,18 @@ x-logging: &logging
 
 services:
   db:
+    # SQL Server has no ARM image and does not start under qemu-user emulation (tried: "Invalid mapping"
+    # and a segfault), so servers run Azure SQL Edge instead: the same engine family, native on arm64.
+    # Development keeps SQL Server 2022 from the base file.
+    image: mcr.microsoft.com/azure-sql-edge:latest
+    platform: !reset
     environment:
       MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in the server .env}"
-      # SQL Server grows its buffer pool to most of the host RAM unless capped.
+      # The database grows its buffer pool to most of the host RAM unless capped.
       MSSQL_MEMORY_LIMIT_MB: "2048"
+    healthcheck:
+      # The Edge image ships no sqlcmd, so the probe is a TCP connection to the engine.
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/1433'"]
     logging: *logging
 
   api:

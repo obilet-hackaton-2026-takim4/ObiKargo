@@ -42,7 +42,8 @@ for missing in "${!secrets[@]}"; do
 done
 
 # 3. With every secret present the server stack has the shape the tunnel setup depends on:
-#    the connector is there, the API runs in Production with the given key, nothing listens off loopback.
+#    the connector is there, the API runs in Production with the given key, nothing listens off loopback,
+#    and the database is the ARM-native engine (SQL Server itself does not run under qemu emulation).
 config="$(env "${secrets[@]}" docker compose "${server_files[@]}" --profile full config --format json)"
 jq -e '
   (.services | has("cloudflared"))
@@ -50,7 +51,10 @@ jq -e '
   and (.services.api.environment.ASPNETCORE_ENVIRONMENT == "Production")
   and (.services.api.environment.Jwt__SigningKey == "secret-jwt")
   and ([.services[] | .ports[]? | select(.host_ip != "127.0.0.1")] | length == 0)
+  and (.services.db.image == "mcr.microsoft.com/azure-sql-edge:latest")
+  and (.services.db.platform == null)
+  and (.services.db.healthcheck.test | join(" ") | contains("/dev/tcp/127.0.0.1/1433"))
 ' <<<"$config" >/dev/null \
-  || fail "the server stack is not 'connector + Production API + loopback-only ports'. Inspect it with: docker compose -f docker-compose.yml -f docker-compose.server.yml --profile full config"
+  || fail "the server stack is not 'connector + Production API + loopback-only ports + ARM-native db'. Inspect it with: docker compose -f docker-compose.yml -f docker-compose.server.yml --profile full config"
 
 echo "OK: compose files are valid"

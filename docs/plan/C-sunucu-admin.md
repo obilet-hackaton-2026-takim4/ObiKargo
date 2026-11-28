@@ -24,6 +24,7 @@ Canlı ortamın kurulumu ve müdahalesi: `docs/deploy/canli-ortam.md`. Planın g
 C1 ve C12'deki iki varsayım değişti, geçerli olan kararlar şunlar:
 - Ters vekil (Caddy ya da nginx) yerine Cloudflare Tunnel: sunucuda gelen port açılmaz.
 - SSH ile deploy ve deploy key yerine sunucuda self-hosted GitHub Actions runner: organizasyon deploy key'leri kapatmış.
+- Sunucu ARM olduğu için canlıda veritabanı SQL Server değil Azure SQL Edge (aynı motor ailesi): SQL Server emülasyonda açılmıyor. Yerelde SQL Server 2022 kalır.
 
 ## İşler
 
