@@ -6,6 +6,7 @@ using ObiKargo.Api.Common;
 using ObiKargo.Api.Data;
 using ObiKargo.Api.Domain;
 using ObiKargo.Api.Domain.Capacity;
+using ObiKargo.Api.Features.Search;
 using ObiKargo.Api.Infrastructure.Auth;
 
 namespace ObiKargo.Api.Features.Admin.Trips;
@@ -92,7 +93,8 @@ public sealed class CreateTripRequest
 public sealed class TripsController(
     AppDbContext db,
     ICurrentUser currentUser,
-    IOptions<CapacityOptions> capacityOptions) : ControllerBase
+    IOptions<CapacityOptions> capacityOptions,
+    ISearchCache searchCache) : ControllerBase
 {
     [HttpGet]
     [HasPermission(Permissions.TripsView)]
@@ -313,6 +315,8 @@ public sealed class TripsController(
 
         trip.Status = TripStatus.Cancelled;
         await db.SaveChangesAsync(ct);
+        // The customer search caches trips for a few seconds; a cancelled trip must not stay on sale in that window.
+        searchCache.InvalidateTrip(id);
 
         var detail = await LoadDetailAsync(id, companyId, ct);
         return Ok(detail is null ? null : MapDetail(detail));
