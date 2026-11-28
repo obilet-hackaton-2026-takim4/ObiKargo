@@ -39,8 +39,6 @@ public static class SampleData
         new(1004, 3, "AŞTİ", "Ankara", "Yenimahalle", departure.AddMinutes(375), null),
     ];
 
-    public static OrderConfirmation OrderConfirmation() => new(9001, TrackingNumber, 285.50m, Currency, nameof(OrderStatus.Paid));
-
     public static TrackingResult Tracking()
     {
         var departure = Departure(Today);
