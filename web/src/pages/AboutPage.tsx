@@ -9,9 +9,9 @@ export default function AboutPage() {
   )
 
   return (
-    <>
-      <PageHeader title="Hakkımızda" />
-      <div className="card space-y-3 text-slate-700">
+    <div className="container-page max-w-3xl py-8 sm:py-12">
+      <PageHeader title="Hakkımızda" eyebrow="Kurumsal" />
+      <div className="card space-y-4 leading-relaxed text-slate-700">
         <p>
           ObiKargo, şehirler arası otobüs firmalarının seferlerindeki boş bagaj kapasitesini kargo
           göndermek isteyenlerle buluşturur.
@@ -22,6 +22,6 @@ export default function AboutPage() {
         </p>
         <p className="text-sm text-slate-500">Bu site bir hackathon projesidir.</p>
       </div>
-    </>
+    </div>
   )
 }

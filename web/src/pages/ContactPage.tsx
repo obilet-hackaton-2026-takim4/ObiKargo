@@ -12,9 +12,9 @@ export default function ContactPage() {
   )
 
   return (
-    <>
-      <PageHeader title="İletişim">Sorularınız için bize ulaşın.</PageHeader>
-      <div className="card space-y-3 text-slate-700">
+    <div className="container-page max-w-3xl py-8 sm:py-12">
+      <PageHeader title="İletişim" eyebrow="Kurumsal">Sorularınız için bize ulaşın.</PageHeader>
+      <div className="card space-y-4 leading-relaxed text-slate-700">
         <p>
           E-posta:{' '}
           <a href="mailto:destek@obikargo.example" className="link">
@@ -29,6 +29,6 @@ export default function ContactPage() {
           Bu sayfadaki iletişim bilgileri hackathon için hazırlanmış örnek bilgilerdir.
         </p>
       </div>
-    </>
+    </div>
   )
 }

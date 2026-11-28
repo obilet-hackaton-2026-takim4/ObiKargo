@@ -1,7 +1,10 @@
-import type { FormEvent } from 'react'
+import { CreditCard, FileCheck2, Lock, Package, Receipt, User, UserRoundCheck, type LucideIcon } from 'lucide-react'
+import type { ChangeEvent, FormEvent, ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useCreateOrder } from '../api/queries'
 import type { CreateOrderRequest } from '../api/types'
+import CheckoutSteps from '../components/CheckoutSteps'
+import CompanyAvatar from '../components/CompanyAvatar'
 import MeasurementNotice from '../components/MeasurementNotice'
 import Notice from '../components/Notice'
 import PageHeader from '../components/PageHeader'
@@ -10,13 +13,45 @@ import { useDocumentMeta } from '../hooks/useDocumentMeta'
 import { legalPath } from '../content/legal'
 import { isCheckoutState, type OrderConfirmationState } from '../lib/checkout'
 import { getErrorMessage } from '../lib/errors'
-import { formatDateTime, formatNumber, formatPrice } from '../lib/format'
+import { formatDateTime, formatDuration, formatNumber, formatPrice, formatTime } from '../lib/format'
 import { paths } from '../lib/paths'
 
 /** Reads a text field from submitted form data. */
 function text(data: FormData, name: string): string {
   const value = data.get(name)
   return typeof value === 'string' ? value.trim() : ''
+}
+
+/** "4111111111111111" -> "4111 1111 1111 1111" while typing. */
+function formatCardNumberInput(event: ChangeEvent<HTMLInputElement>) {
+  const digits = event.target.value.replace(/\D/g, '').slice(0, 19)
+  event.target.value = digits.replace(/(\d{4})(?=\d)/g, '$1 ')
+}
+
+/** "1228" -> "12/28" while typing (the API expects MM/YY). */
+function formatExpiryInput(event: ChangeEvent<HTMLInputElement>) {
+  const digits = event.target.value.replace(/\D/g, '').slice(0, 4)
+  event.target.value = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits
+}
+
+function digitsOnly(event: ChangeEvent<HTMLInputElement>) {
+  event.target.value = event.target.value.replace(/\D/g, '')
+}
+
+/** A titled card that groups one part of the form. */
+function FormSection({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: ReactNode }) {
+  return (
+    <fieldset className="card min-w-0">
+      <legend className="sr-only">{title}</legend>
+      <h2 className="section-title mb-5" aria-hidden="true">
+        <span className="flex size-9 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+          <Icon className="size-5" />
+        </span>
+        {title}
+      </h2>
+      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+    </fieldset>
+  )
 }
 
 /**
@@ -40,20 +75,20 @@ export default function PaymentPage() {
 
   if (!checkout) {
     return (
-      <>
+      <div className="container-page py-8 sm:py-12">
         <PageHeader title="Ödeme" />
         <StatusMessage
           variant="empty"
           title="Önce bir sefer seçmelisiniz"
           action={
-            <Link to={paths.home} className="btn btn-primary">
+            <Link to={paths.home} className="btn btn-accent">
               Sefer ara
             </Link>
           }
         >
           Ödeme adımına, sefer sonuçlarından bir otobüs seçerek ulaşabilirsiniz.
         </StatusMessage>
-      </>
+      </div>
     )
   }
 
@@ -99,64 +134,100 @@ export default function PaymentPage() {
     })
   }
 
-  return (
-    <>
-      <PageHeader title="Ödeme">Gönderi bilgilerinizi girin ve siparişinizi tamamlayın.</PageHeader>
+  const acceptances = [
+    { name: 'acceptKvkk', href: legalPath('kvkk'), linkText: 'KVKK Aydınlatma Metni', rest: '’ni okudum.' },
+    {
+      name: 'acceptDistanceSales',
+      href: legalPath('mesafeli-satis-sozlesmesi'),
+      linkText: 'Mesafeli Satış Sözleşmesi',
+      rest: '’ni kabul ediyorum.',
+    },
+    {
+      name: 'acceptCargoTerms',
+      href: legalPath('tasima-kosullari'),
+      linkText: 'Taşıma Koşulları',
+      rest: '’nı ve beyan ettiğim kg/desi ölçümden farklı çıkarsa ek ücret alınacağını ya da iade yapılacağını kabul ediyorum.',
+    },
+  ]
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <section aria-labelledby="order-summary" className="card h-fit lg:order-last">
-          <h2 id="order-summary" className="font-semibold text-slate-900">
+  return (
+    <div className="container-page py-6 sm:py-10">
+      <CheckoutSteps current={1} />
+      <PageHeader title="Gönderi bilgileri ve ödeme">
+        Bilgileri doldurun, sözleşmeleri onaylayın; takip numaranız hemen oluşsun.
+      </PageHeader>
+
+      <div className="grid items-start gap-6 lg:grid-cols-3 [&>*]:min-w-0">
+        <aside aria-labelledby="order-summary" className="card lg:sticky lg:top-24 lg:order-last">
+          <h2 id="order-summary" className="section-title">
+            <Receipt className="size-5 text-brand-700" aria-hidden="true" />
             Sipariş özeti
           </h2>
-          <dl className="mt-3 space-y-2 text-sm">
-            <div>
-              <dt className="text-slate-500">Firma</dt>
-              <dd className="font-medium">{trip.company.name}</dd>
+
+          <div className="mt-4 flex items-center gap-3">
+            <CompanyAvatar name={trip.company.name} size="sm" />
+            <div className="min-w-0">
+              <p className="truncate font-bold text-slate-900">{trip.company.name}</p>
+              <p className="truncate text-xs text-slate-500">
+                {trip.bus.brand} {trip.bus.model}
+              </p>
             </div>
-            <div>
-              <dt className="text-slate-500">Kalkış</dt>
-              <dd className="font-medium">
-                {trip.fromStop.stationName}, {trip.fromStop.cityName} ·{' '}
-                {formatDateTime(trip.fromStop.departureAt)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-slate-500">Tahmini varış</dt>
-              <dd className="font-medium">
-                {trip.toStop.stationName}, {trip.toStop.cityName} ·{' '}
-                {formatDateTime(trip.toStop.arrivalAt)}
-              </dd>
-            </div>
-            <div>
+          </div>
+
+          <ol className="mt-4 space-y-3 border-l-2 border-dashed border-slate-200 pl-4 text-sm">
+            <li className="relative">
+              <span aria-hidden="true" className="absolute top-1.5 -left-[23px] size-3 rounded-full bg-brand-600 ring-4 ring-white" />
+              <p className="text-xs font-semibold text-slate-500">Teslim noktası (kalkış)</p>
+              <p className="font-semibold text-slate-900">
+                {formatTime(trip.fromStop.departureAt)} · {trip.fromStop.stationName}
+              </p>
+              <p className="text-slate-500">
+                {trip.fromStop.districtName}, {trip.fromStop.cityName} · {formatDateTime(trip.fromStop.departureAt)}
+              </p>
+            </li>
+            <li className="text-xs text-slate-500">{formatDuration(trip.durationMinutes)} yolculuk</li>
+            <li className="relative">
+              <span aria-hidden="true" className="absolute top-1.5 -left-[23px] size-3 rounded-full border-2 border-brand-600 bg-white ring-4 ring-white" />
+              <p className="text-xs font-semibold text-slate-500">Varış noktası (tahmini)</p>
+              <p className="font-semibold text-slate-900">
+                {formatTime(trip.toStop.arrivalAt)} · {trip.toStop.stationName}
+              </p>
+              <p className="text-slate-500">
+                {trip.toStop.districtName}, {trip.toStop.cityName} · {formatDateTime(trip.toStop.arrivalAt)}
+              </p>
+            </li>
+          </ol>
+
+          <dl className="mt-5 space-y-2 border-t border-slate-100 pt-4 text-sm">
+            <div className="flex justify-between gap-4">
               <dt className="text-slate-500">Kargo (beyan)</dt>
-              <dd className="font-medium">
+              <dd className="font-semibold">
                 {formatNumber(kg)} kg · {formatNumber(desi)} desi
               </dd>
             </div>
-            <div className="border-t border-slate-100 pt-2">
-              <dt className="text-slate-500">Tutar</dt>
-              <dd className="text-xl font-bold">{formatPrice(trip.price, trip.currency)}</dd>
+            <div className="flex items-baseline justify-between gap-4 border-t border-slate-100 pt-3">
+              <dt className="font-semibold text-slate-900">Toplam</dt>
+              <dd className="text-2xl font-extrabold text-slate-900 tabular-nums">
+                {formatPrice(trip.price, trip.currency)}
+              </dd>
             </div>
           </dl>
-        </section>
+          <p className="mt-3 text-xs text-slate-500">
+            Seferi değiştirmek için{' '}
+            <button type="button" className="link" onClick={() => navigate(-1)}>
+              sonuçlara dönün
+            </button>
+            .
+          </p>
+        </aside>
 
-        <form onSubmit={handleSubmit} className="space-y-6 lg:col-span-2">
-          <fieldset className="card grid gap-4 sm:grid-cols-2">
-            <legend className="sr-only">Gönderici bilgileri</legend>
-            <h2 className="font-semibold text-slate-900 sm:col-span-2" aria-hidden="true">
-              Gönderici bilgileri
-            </h2>
+        <form onSubmit={handleSubmit} className="space-y-5 lg:col-span-2">
+          <FormSection icon={User} title="Gönderici bilgileri">
             <div className="sm:col-span-2">
               <label htmlFor="senderFullName" className="field-label">
                 Ad Soyad
               </label>
-              <input
-                id="senderFullName"
-                name="senderFullName"
-                className="field-input"
-                autoComplete="name"
-                required
-              />
+              <input id="senderFullName" name="senderFullName" className="field-input" autoComplete="name" maxLength={200} required />
             </div>
             <div>
               <label htmlFor="senderPhone" className="field-label">
@@ -168,6 +239,8 @@ export default function PaymentPage() {
                 type="tel"
                 className="field-input"
                 autoComplete="tel"
+                placeholder="05xx xxx xx xx"
+                maxLength={32}
                 required
               />
             </div>
@@ -181,27 +254,22 @@ export default function PaymentPage() {
                 type="email"
                 className="field-input"
                 autoComplete="email"
+                aria-describedby="senderEmail-hint"
+                maxLength={200}
                 required
               />
+              <p id="senderEmail-hint" className="field-hint">
+                Takip numaranızı bu adrese göndeririz.
+              </p>
             </div>
-          </fieldset>
+          </FormSection>
 
-          <fieldset className="card grid gap-4 sm:grid-cols-2">
-            <legend className="sr-only">Alıcı bilgileri</legend>
-            <h2 className="font-semibold text-slate-900 sm:col-span-2" aria-hidden="true">
-              Alıcı bilgileri
-            </h2>
+          <FormSection icon={UserRoundCheck} title="Alıcı bilgileri">
             <div>
               <label htmlFor="receiverFullName" className="field-label">
                 Ad Soyad
               </label>
-              <input
-                id="receiverFullName"
-                name="receiverFullName"
-                className="field-input"
-                autoComplete="off"
-                required
-              />
+              <input id="receiverFullName" name="receiverFullName" className="field-input" autoComplete="off" maxLength={200} required />
             </div>
             <div>
               <label htmlFor="receiverPhone" className="field-label">
@@ -213,28 +281,36 @@ export default function PaymentPage() {
                 type="tel"
                 className="field-input"
                 autoComplete="off"
+                placeholder="05xx xxx xx xx"
+                maxLength={32}
                 required
               />
             </div>
+            <p className="field-hint -mt-2 sm:col-span-2">
+              Alıcı, kargoyu varış durağından kimliği ve takip numarasıyla teslim alır.
+            </p>
+          </FormSection>
+
+          <FormSection icon={Package} title="Kargo içeriği">
             <div className="sm:col-span-2">
               <label htmlFor="cargoDescription" className="field-label">
-                Kargo içeriği
+                Ne gönderiyorsunuz?
               </label>
               <input
                 id="cargoDescription"
                 name="cargoDescription"
                 className="field-input"
                 placeholder="Örn. kitap, kıyafet"
+                aria-describedby="cargoDescription-hint"
                 required
               />
+              <p id="cargoDescription-hint" className="field-hint">
+                Yanıcı, patlayıcı ve bozulabilir içerikler taşınmaz.
+              </p>
             </div>
-          </fieldset>
+          </FormSection>
 
-          <fieldset className="card grid gap-4 sm:grid-cols-2">
-            <legend className="sr-only">Kart bilgileri</legend>
-            <h2 className="font-semibold text-slate-900 sm:col-span-2" aria-hidden="true">
-              Kart bilgileri
-            </h2>
+          <FormSection icon={CreditCard} title="Kart bilgileri">
             <div className="sm:col-span-2">
               <Notice title="Bu bir demo ödeme ekranıdır">
                 <p>
@@ -248,27 +324,27 @@ export default function PaymentPage() {
               <label htmlFor="cardHolder" className="field-label">
                 Kart üzerindeki isim
               </label>
-              <input
-                id="cardHolder"
-                name="cardHolder"
-                className="field-input"
-                autoComplete="off"
-                required
-              />
+              <input id="cardHolder" name="cardHolder" className="field-input" autoComplete="off" maxLength={200} required />
             </div>
             <div className="sm:col-span-2">
               <label htmlFor="cardNumber" className="field-label">
                 Kart numarası
               </label>
-              <input
-                id="cardNumber"
-                name="cardNumber"
-                className="field-input"
-                inputMode="numeric"
-                autoComplete="off"
-                placeholder="0000 0000 0000 0000"
-                required
-              />
+              <div className="relative">
+                <input
+                  id="cardNumber"
+                  name="cardNumber"
+                  className="field-input pr-11 font-semibold tracking-wider tabular-nums placeholder:font-normal"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder="0000 0000 0000 0000"
+                  minLength={14}
+                  maxLength={23}
+                  onChange={formatCardNumberInput}
+                  required
+                />
+                <CreditCard className="pointer-events-none absolute top-1/2 right-3.5 size-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              </div>
             </div>
             <div>
               <label htmlFor="cardExpiry" className="field-label">
@@ -277,10 +353,14 @@ export default function PaymentPage() {
               <input
                 id="cardExpiry"
                 name="cardExpiry"
-                className="field-input"
+                className="field-input tabular-nums"
                 inputMode="numeric"
                 autoComplete="off"
                 placeholder="AA/YY"
+                pattern="(0[1-9]|1[0-2])/[0-9]{2}"
+                title="Ay/Yıl biçiminde girin, örn. 12/28"
+                maxLength={5}
+                onChange={formatExpiryInput}
                 required
               />
             </div>
@@ -291,65 +371,46 @@ export default function PaymentPage() {
               <input
                 id="cardCvv"
                 name="cardCvv"
-                className="field-input"
+                className="field-input tabular-nums"
                 inputMode="numeric"
                 autoComplete="off"
                 placeholder="000"
+                pattern="[0-9]{3,4}"
+                title="Kartın arkasındaki 3 ya da 4 haneli kod"
+                maxLength={4}
+                onChange={digitsOnly}
                 required
               />
             </div>
-          </fieldset>
+          </FormSection>
 
           <MeasurementNotice />
 
-          <fieldset className="card space-y-1">
+          <fieldset className="card min-w-0">
             <legend className="sr-only">Onaylar</legend>
-            <h2 className="font-semibold text-slate-900" aria-hidden="true">
+            <h2 className="section-title mb-3" aria-hidden="true">
+              <span className="flex size-9 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+                <FileCheck2 className="size-5" />
+              </span>
               Onaylar
             </h2>
             {/* Legal links open in a new tab so the filled-in form is not lost. */}
-            <label className="flex min-h-11 items-center gap-3 text-sm">
-              <input type="checkbox" name="acceptKvkk" className="size-5 shrink-0" required />
-              <span>
-                <a href={legalPath('kvkk')} target="_blank" rel="noreferrer" className="link">
-                  KVKK Aydınlatma Metni
-                </a>
-                'ni okudum.
-              </span>
-            </label>
-            <label className="flex min-h-11 items-center gap-3 text-sm">
-              <input
-                type="checkbox"
-                name="acceptDistanceSales"
-                className="size-5 shrink-0"
-                required
-              />
-              <span>
-                <a
-                  href={legalPath('mesafeli-satis-sozlesmesi')}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="link"
+            <div className="space-y-2">
+              {acceptances.map((item) => (
+                <label
+                  key={item.name}
+                  className="flex min-h-11 items-start gap-3 rounded-xl border border-slate-200 p-3 text-sm text-slate-700 transition-colors hover:bg-slate-50 has-checked:border-brand-300 has-checked:bg-brand-50/50"
                 >
-                  Mesafeli Satış Sözleşmesi
-                </a>
-                'ni kabul ediyorum.
-              </span>
-            </label>
-            <label className="flex min-h-11 items-center gap-3 text-sm">
-              <input type="checkbox" name="acceptCargoTerms" className="size-5 shrink-0" required />
-              <span>
-                <a
-                  href={legalPath('tasima-kosullari')}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="link"
-                >
-                  Taşıma Koşulları
-                </a>
-                'nı kabul ediyorum.
-              </span>
-            </label>
+                  <input type="checkbox" name={item.name} className="mt-0.5 size-5 shrink-0" required />
+                  <span>
+                    <a href={item.href} target="_blank" rel="noreferrer" className="link">
+                      {item.linkText}
+                    </a>
+                    {item.rest}
+                  </span>
+                </label>
+              ))}
+            </div>
           </fieldset>
 
           {createOrder.isError ? (
@@ -358,17 +419,20 @@ export default function PaymentPage() {
             </StatusMessage>
           ) : null}
 
-          <button
-            type="submit"
-            className="btn btn-primary w-full text-base"
-            disabled={createOrder.isPending}
-          >
-            {createOrder.isPending
-              ? 'Sipariş oluşturuluyor…'
-              : `${formatPrice(trip.price, trip.currency)} öde ve siparişi tamamla`}
-          </button>
+          <div>
+            <button
+              type="submit"
+              className="btn btn-accent btn-lg w-full text-lg"
+              disabled={createOrder.isPending}
+            >
+              <Lock className="size-5" aria-hidden="true" />
+              {createOrder.isPending
+                ? 'Sipariş oluşturuluyor…'
+                : `${formatPrice(trip.price, trip.currency)} öde ve siparişi tamamla`}
+            </button>
+          </div>
         </form>
       </div>
-    </>
+    </div>
   )
 }

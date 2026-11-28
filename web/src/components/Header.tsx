@@ -1,37 +1,39 @@
+import { PackageSearch, Search } from 'lucide-react'
 import { Link, NavLink } from 'react-router'
 import { paths } from '../lib/paths'
+import Logo from './Logo'
 
 const navItems = [
-  { to: paths.home, label: 'Sefer Ara', end: true },
-  { to: paths.tracking(), label: 'Gönderi Sorgula', end: false },
+  { to: paths.home, label: 'Kargo Gönder', shortLabel: 'Gönder', icon: Search, end: true },
+  { to: paths.tracking(), label: 'Gönderi Sorgula', shortLabel: 'Sorgula', icon: PackageSearch, end: false },
 ]
 
 export default function Header() {
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-      {/* flex-wrap: on very narrow phones the nav drops below the logo instead of overflowing */}
-      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-4 px-4 py-2 sm:px-6">
-        <Link
-          to={paths.home}
-          className="py-2 text-xl font-bold tracking-tight text-brand-700"
-          aria-label="ObiKargo ana sayfa"
-        >
-          ObiKargo
+    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+      <div className="container-page flex h-16 items-center justify-between gap-3">
+        <Link to={paths.home} className="focus-ring -ml-1 rounded-lg p-1" aria-label="ObiKargo ana sayfa">
+          <Logo />
         </Link>
 
-        <nav aria-label="Ana menü" className="-mx-2 flex items-center">
-          {navItems.map((item) => (
+        <nav aria-label="Ana menü" className="flex items-center gap-1">
+          {navItems.map(({ to, label, shortLabel, icon: Icon, end }) => (
             <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
+              key={to}
+              to={to}
+              end={end}
               className={({ isActive }) =>
-                `inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium whitespace-nowrap sm:px-3 ${
-                  isActive ? 'text-brand-700' : 'text-slate-600 hover:text-slate-900'
+                `focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold whitespace-nowrap transition-colors sm:px-3.5 ${
+                  isActive
+                    ? 'bg-brand-50 text-brand-800'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                 }`
               }
             >
-              {item.label}
+              <Icon className="size-4.5" aria-hidden="true" />
+              {/* Short label on phones so logo and menu fit on one line at 360px. */}
+              <span className="sm:hidden">{shortLabel}</span>
+              <span className="hidden sm:inline">{label}</span>
             </NavLink>
           ))}
         </nav>

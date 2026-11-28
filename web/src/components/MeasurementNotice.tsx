@@ -10,8 +10,8 @@ export default function MeasurementNotice() {
     <Notice tone="warning" title="Ölçüm ve fiyat farkı hakkında">
       <p>
         Beyan ettiğiniz ağırlık (kg) ve hacim (desi), kargonuzu teslim ettiğiniz noktada yeniden
-        ölçülür. Ölçüm sonucu beyanınızdan farklı çıkarsa aradaki ücret farkı sizden tahsil
-        edilebilir veya size iade edilebilir.
+        ölçülür. Ölçüm beyanınızdan yüksek çıkarsa aradaki fark tahsil edilir, düşük çıkarsa fark
+        kartınıza iade edilir.
       </p>
     </Notice>
   )
