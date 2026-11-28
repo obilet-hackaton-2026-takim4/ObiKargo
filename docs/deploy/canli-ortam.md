@@ -60,6 +60,23 @@ Hepsinin tek kopyası `~/ObiKargo/.env` (izin 600). Git'e girmez, sohbete yazıl
 | SQL Server `sa` parolası | Hacim ilk oluşturulurken uygulanır. Sonradan `.env`'i değiştirmek veritabanı parolasını değiştirmez |
 | Tünel token (`TUNNEL_TOKEN`) | Yenisi `GET /accounts/<hesap>/cfd_tunnel/<tünel-no>/token` ile alınır; bunu `wrangler` oturumu ya da Account → Cloudflare Tunnel → Edit izinli bir token yapar. `.env`'e yazılır, `docker compose up -d cloudflared` |
 | z.ai anahtarı, SMTP, Sentry | `.env`'te ilgili satır doldurulur, `docker compose up -d api` |
+| E-posta gizli anahtarı (`CF_EMAIL_SECRET`) | Rotasyon: `SECRET=$(openssl rand -hex 24)` ile bir kez üret; `cd ops/email-worker && printf '%s' "$SECRET" | wrangler secret put SECRET` ile Worker'a yükle ve aynı değeri sunucudaki `.env`'te `CF_EMAIL_SECRET` olarak ayarla, ardından `docker compose up -d api`. Değeri sohbete veya Git'e yazma. Bkz. "E-posta" bölümü |
+
+## E-posta
+
+Sipariş onayı (`no-reply@obikargo.co`) üç halkalı bir zincirle gider; SMTP sağlayıcısı açmaya gerek kalmadan:
+
+```mermaid
+flowchart LR
+    API["API kapsayıcısı\nCloudflareEmailSender"] -->|"POST + x-api-key"| W["Cloudflare Worker\nobikargo-email"]
+    W -->|"send_email binding"| CF["Cloudflare Email Sending\nobikargo.co"]
+    CF --> M["Alıcının e-postası"]
+```
+
+- **Sunucuda yalnızca iki satır:** `.env`'te `CF_EMAIL_ENDPOINT=https://obikargo-email.taylanekin01.workers.dev/send` ve `CF_EMAIL_SECRET=<gizli anahtar>`, ardından `docker compose up -d api`. Anahtar hem sunucuda hem Worker'da durur; Cloudflare kimliği sunucuya girmez.
+- **Worker kodu** repoda: `ops/email-worker/`. Yeniden yayınlamak: `cd ops/email-worker && wrangler deploy` (Cloudflare hesabına bağlı bir `wrangler` oturumuyla; Taylan'ın makinesinde hazır). Worker `from` adresini kendisi sabitler (`no-reply@obikargo.co`), girdiyi doğrular ve yalnızca doğru `x-api-key` ile yanıt verir.
+- **Alan adı tarafı:** Cloudflare Email Sending `obikargo.co` için etkin (açık beta). `cf-bounce` MX/SPF ve DKIM ile `_dmarc` kayıtları Cloudflare tarafından eklenmiş; DNS sorgularında hepsi görünüyor. `wrangler email sending dns get obikargo.co` gereksinimleri gösterir. Gelen e-posta yönlendirmesi (Cloudflare Email Routing) ayrı bir özellik ve sipariş onayı göndermek için gerekmez.
+- **Öncelik:** `SMTP_HOST` doluysa SMTP gönderici kullanılır; değilse hem `CF_EMAIL_ENDPOINT` hem `CF_EMAIL_SECRET` doluysa Cloudflare Worker kullanılır; aksi durumda e-posta yalnızca log'a yazılır. Gönderim hatası siparişi geri almaz (A6 çağrı yerinde yakalanıp loglanır).
 
 ## Yedek
 

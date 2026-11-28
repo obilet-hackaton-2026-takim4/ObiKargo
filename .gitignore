@@ -20,6 +20,7 @@ npm-debug.log*
 .env.*
 !.env.example
 *.local
+.wrangler/
 
 # ---- IDE ----
 .idea/

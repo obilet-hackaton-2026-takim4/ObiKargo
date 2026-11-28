@@ -43,6 +43,7 @@ builder.Services.Configure<CapacityOptions>(config.GetSection(CapacityOptions.Se
 builder.Services.Configure<SeedOptions>(config.GetSection(SeedOptions.SectionName));
 builder.Services.Configure<SmtpOptions>(config.GetSection(SmtpOptions.SectionName));
 builder.Services.Configure<LlmOptions>(config.GetSection(LlmOptions.SectionName));
+builder.Services.Configure<CloudflareEmailOptions>(config.GetSection(CloudflareEmailOptions.SectionName));
 
 var jwt = config.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
 if (Encoding.UTF8.GetByteCount(jwt.SigningKey) < 32)
@@ -87,7 +88,24 @@ builder.Services.AddAuthorization(options => options.AddObiKargoPolicies());
 builder.Services.AddCoreFeatures();
 
 // ---- Infrastructure owned by workstream C (replace the placeholders there) --------------------------------------------
-builder.Services.AddSingleton<IEmailSender, LogEmailSender>();
+// Prefer explicitly configured SMTP; otherwise use the Cloudflare Worker relay when both settings are present.
+// The log-only sender remains the safe development default.
+var smtp = config.GetSection(SmtpOptions.SectionName).Get<SmtpOptions>() ?? new SmtpOptions();
+var cloudflareEmail = config.GetSection(CloudflareEmailOptions.SectionName).Get<CloudflareEmailOptions>()
+    ?? new CloudflareEmailOptions();
+if (!string.IsNullOrWhiteSpace(smtp.Host))
+{
+    builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
+}
+else if (!string.IsNullOrWhiteSpace(cloudflareEmail.Endpoint) && !string.IsNullOrWhiteSpace(cloudflareEmail.Secret))
+{
+    builder.Services.AddHttpClient<CloudflareEmailSender>(http => http.Timeout = TimeSpan.FromSeconds(10));
+    builder.Services.AddTransient<IEmailSender>(services => services.GetRequiredService<CloudflareEmailSender>());
+}
+else
+{
+    builder.Services.AddSingleton<IEmailSender, LogEmailSender>();
+}
 
 // ---- Live support (workstream C, C6) -----------------------------------------------------------------------------------
 builder.Services.AddHttpClient<ILlmClient, ZaiLlmClient>((sp, http) =>

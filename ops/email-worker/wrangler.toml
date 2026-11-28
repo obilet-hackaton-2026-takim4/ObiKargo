@@ -1,0 +1,14 @@
+# ObiKargo outbound e-mail Worker. Deploy: cd ops/email-worker && wrangler deploy
+# Secret: wrangler secret put SECRET   (same value as the server's CF_EMAIL_SECRET)
+#
+# The binding requires Cloudflare "Email Sending" to be enabled for obikargo.co
+# (wrangler email sending enable obikargo.co) and its DNS records to exist.
+
+name = "obikargo-email"
+main = "src/worker.js"
+compatibility_date = "2026-11-28"
+
+# Unconstrained binding: recipients are arbitrary, the From address is fixed by the Worker code,
+# and Cloudflare only accepts it because obikargo.co is a verified sending domain.
+[[send_email]]
+name = "EMAIL"

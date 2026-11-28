@@ -57,6 +57,8 @@ services:
       Smtp__User: "${SMTP_USER:-}"
       Smtp__Password: "${SMTP_PASSWORD:-}"
       Smtp__From: "${SMTP_FROM:-}"
+      CloudflareEmail__Endpoint: "${CF_EMAIL_ENDPOINT:-}"
+      CloudflareEmail__Secret: "${CF_EMAIL_SECRET:-}"
       Seed__SiteAdminPassword: "${SEED_SITE_ADMIN_PASSWORD:-Admin123!}"
       Seed__CompanyUserPassword: "${SEED_COMPANY_USER_PASSWORD:-Firma123!}"
       Simulation__Enabled: "${SIMULATION_ENABLED:-true}"
