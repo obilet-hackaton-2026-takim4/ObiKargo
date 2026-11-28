@@ -75,3 +75,39 @@ export function todayIsoDate(): string {
   // The en-CA locale formats dates as YYYY-MM-DD.
   return new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).format(new Date())
 }
+
+const weekdayFormatter = new Intl.DateTimeFormat(LOCALE, { timeZone: TIME_ZONE, weekday: 'long' })
+
+const shortDateFormatter = new Intl.DateTimeFormat(LOCALE, {
+  timeZone: TIME_ZONE,
+  day: 'numeric',
+  month: 'short',
+  weekday: 'short',
+})
+
+/** "Pazar". Accepts ISO date-times and plain YYYY-MM-DD dates. */
+export function formatWeekday(iso: string | null | undefined): string {
+  return format(weekdayFormatter, iso)
+}
+
+/** "29 Kas Paz" */
+export function formatShortDate(iso: string | null | undefined): string {
+  return format(shortDateFormatter, iso)
+}
+
+/** Calendar arithmetic on YYYY-MM-DD strings: addDaysIsoDate('2026-11-30', 1) -> '2026-12-01'. */
+export function addDaysIsoDate(isoDate: string, days: number): string {
+  const date = new Date(`${isoDate}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
+const isoDayFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE })
+
+/** Whole Turkey calendar days between two instants: an 23:30 departure arriving 06:20 gives 1. */
+export function dayDifference(fromIso: string | null | undefined, toIso: string | null | undefined): number {
+  if (!fromIso || !toIso) return 0
+  const day = (iso: string) => Date.parse(`${isoDayFormatter.format(new Date(iso))}T00:00:00Z`)
+  const diff = Math.round((day(toIso) - day(fromIso)) / 86_400_000)
+  return Number.isFinite(diff) && diff > 0 ? diff : 0
+}

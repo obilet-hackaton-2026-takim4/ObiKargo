@@ -1,3 +1,4 @@
+import { Headset, MessageCircle, PackageSearch, SendHorizontal, Ticket, X } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { useSupportChat } from '../api/queries'
@@ -83,42 +84,53 @@ export default function SupportWidget() {
         <section
           id="support-panel"
           aria-label="Destek sohbeti"
-          className="fixed inset-x-3 bottom-20 z-40 flex max-h-[min(32rem,calc(100dvh-7rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl sm:inset-x-auto sm:right-4 sm:w-96"
+          className="animate-pop-in fixed inset-0 z-50 flex flex-col overflow-hidden bg-white sm:inset-auto sm:right-5 sm:bottom-24 sm:h-[min(36rem,calc(100dvh-8rem))] sm:w-96 sm:rounded-3xl sm:border sm:border-slate-200 sm:shadow-float"
         >
-          <header className="flex items-center justify-between bg-brand-700 py-1 pr-1 pl-4 text-white">
-            <h2 className="font-semibold">ObiKargo Destek</h2>
+          <header className="flex items-center justify-between gap-3 bg-gradient-to-r from-brand-900 to-brand-700 py-3 pr-2 pl-4 text-white">
+            <div className="flex items-center gap-3">
+              <span className="relative flex size-10 items-center justify-center rounded-full bg-white/15">
+                <Headset className="size-5" aria-hidden="true" />
+                <span className="absolute right-0 bottom-0 size-2.5 rounded-full bg-emerald-400 ring-2 ring-brand-800" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="leading-tight font-bold">ObiKargo Destek</h2>
+                <p className="text-xs text-brand-100">Genellikle hemen yanıt verir</p>
+              </div>
+            </div>
             <button
               type="button"
               onClick={() => setIsOpen(false)}
               aria-label="Destek sohbetini kapat"
-              className="inline-flex size-11 items-center justify-center rounded-lg text-xl hover:bg-white/10"
+              className="icon-btn text-white hover:bg-white/10"
             >
-              ×
+              <X className="size-5" aria-hidden="true" />
             </button>
           </header>
 
-          <div className="flex-1 space-y-3 overflow-y-auto p-4 text-sm" aria-live="polite">
-            <p className="max-w-[85%] rounded-2xl rounded-tl-sm bg-slate-100 px-3 py-2 text-slate-800">
-              Merhaba! Gönderinizle ilgili sorunuzu yazın, yardımcı olalım.
+          <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50 p-4 text-sm" aria-live="polite">
+            <p className="max-w-[85%] rounded-2xl rounded-tl-sm bg-white px-3.5 py-2.5 text-slate-800 shadow-card">
+              Merhaba! Gönderinizle ilgili sorunuzu yazın, yardımcı olalım. Takip numaranızı
+              yazarsanız kargonuzun durumuna hemen bakarım.
             </p>
 
             {messages.map((message, index) => (
               <div
                 key={index}
-                className={`max-w-[85%] rounded-2xl px-3 py-2 whitespace-pre-wrap ${
+                className={`animate-fade-in max-w-[85%] rounded-2xl px-3.5 py-2.5 whitespace-pre-wrap ${
                   message.role === 'user'
                     ? 'ml-auto rounded-tr-sm bg-brand-700 text-white'
-                    : 'rounded-tl-sm bg-slate-100 text-slate-800'
+                    : 'rounded-tl-sm bg-white text-slate-800 shadow-card'
                 }`}
               >
                 {message.content}
                 {message.trackingNumber ? (
                   <Link
                     to={paths.tracking(message.trackingNumber)}
-                    className="link mt-1 block"
+                    className="focus-ring mt-2 flex items-center gap-2 rounded-xl border border-brand-100 bg-brand-50 px-3 py-2 font-semibold text-brand-800 hover:bg-brand-100"
                     onClick={() => setIsOpen(false)}
                   >
-                    Gönderi detayını aç
+                    <PackageSearch className="size-4 shrink-0" aria-hidden="true" />
+                    {message.trackingNumber} · Gönderi detayını aç
                   </Link>
                 ) : null}
                 {message.ticketNumber ? (
@@ -129,7 +141,19 @@ export default function SupportWidget() {
               </div>
             ))}
 
-            {chat.isPending ? <p className="text-slate-500">Yazıyor…</p> : null}
+            {chat.isPending ? (
+              <p className="inline-flex items-center gap-1 rounded-2xl rounded-tl-sm bg-white px-3.5 py-3 shadow-card">
+                <span className="sr-only">Yazıyor…</span>
+                {[0, 150, 300].map((delay) => (
+                  <span
+                    key={delay}
+                    aria-hidden="true"
+                    className="size-1.5 animate-bounce rounded-full bg-slate-400"
+                    style={{ animationDelay: `${delay}ms` }}
+                  />
+                ))}
+              </p>
+            ) : null}
 
             {chat.isError ? (
               <p role="alert" className="text-red-700">
@@ -149,7 +173,7 @@ export default function SupportWidget() {
             <div ref={listEndRef} />
           </div>
 
-          <form onSubmit={handleSubmit} className="flex gap-2 border-t border-slate-200 p-3">
+          <form onSubmit={handleSubmit} className="flex gap-2 border-t border-slate-200 bg-white p-3">
             <label htmlFor="support-message" className="sr-only">
               Mesajınız
             </label>
@@ -163,16 +187,18 @@ export default function SupportWidget() {
             />
             <button
               type="submit"
-              className="btn btn-primary"
+              className="btn btn-primary min-h-12 px-3.5"
               disabled={chat.isPending || draft.trim() === ''}
+              aria-label="Gönder"
             >
-              Gönder
+              <SendHorizontal className="size-5" aria-hidden="true" />
             </button>
           </form>
 
-          <div className="border-t border-slate-200 px-3 py-2 text-center">
-            <button type="button" className="btn btn-secondary w-full" onClick={handleOpenTicket}>
-              Talep aç
+          <div className="border-t border-slate-100 bg-white px-3 pb-3 text-center">
+            <button type="button" className="btn btn-ghost w-full" onClick={handleOpenTicket}>
+              <Ticket className="size-4" aria-hidden="true" />
+              Yanıt bulamadınız mı? Destek talebi açın
             </button>
           </div>
         </section>
@@ -183,9 +209,15 @@ export default function SupportWidget() {
         onClick={() => setIsOpen((open) => !open)}
         aria-expanded={isOpen}
         aria-controls="support-panel"
-        className="fixed right-4 bottom-4 z-40 inline-flex h-12 items-center gap-2 rounded-full bg-brand-700 px-5 text-sm font-semibold text-white shadow-lg hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
+        aria-label={isOpen ? 'Destek sohbetini kapat' : 'Destek sohbetini aç'}
+        className={`focus-ring fixed right-4 bottom-4 z-40 h-14 items-center gap-2 rounded-full bg-brand-700 px-5 text-sm font-bold text-white shadow-float transition-[background-color,transform] duration-150 hover:bg-brand-800 active:scale-95 sm:right-5 sm:bottom-5 ${isOpen ? 'hidden sm:inline-flex' : 'inline-flex'}`}
       >
-        {isOpen ? 'Kapat' : 'Destek'}
+        {isOpen ? (
+          <X className="size-5" aria-hidden="true" />
+        ) : (
+          <MessageCircle className="size-5" aria-hidden="true" />
+        )}
+        <span aria-hidden="true">{isOpen ? 'Kapat' : 'Destek'}</span>
       </button>
     </>
   )

@@ -73,6 +73,18 @@ npm run gen:api   # ../docs/api/openapi.json → src/api/schema.d.ts
 
 `src/api/types.ts` bu çıktıya kısa takma adlar verir; uygulama tipleri oradan alır. Yeni bir tipe ihtiyaç olursa elle yazmayın, `types.ts` içine takma ad ekleyin. `schema.d.ts` elle düzenlenmez; API değiştikçe komut yeniden çalıştırılır.
 
+## Tasarım dili
+
+Referans: obilet ve enuygun'un arama ve sonuç akışı, daha sade ve mobil öncelikli.
+
+- **Renkler** `src/index.css` içindeki `@theme` bloğunda. `brand-*` (lacivert/mavi) güven ve gezinme için, `accent-*` (turuncu) yalnızca ekrandaki ana eylem için (`Sefer Ara`, `Seç`, `Öde`). Nötrler Tailwind `slate`.
+- **Yazı tipi** Plus Jakarta Sans (`@fontsource-variable`, kendi sunucumuzdan; Google'a istek gitmez).
+- **İkonlar** `lucide-react`. Emoji ikon olarak kullanılmaz; süs ikonlarına `aria-hidden="true"`.
+- **Hazır sınıflar** (`@layer components`): `btn` + `btn-primary | btn-accent | btn-secondary | btn-ghost`, `btn-lg`, `icon-btn`, `field-label`, `field-input`, `field-hint`, `field-box` (arama formundaki etiketli kutu), `card`, `chip` (`aria-pressed` ile seçili), `badge`, `skeleton`, `section-title`, `eyebrow`, `link`, `container-page`.
+- **Bileşenler**: `PageHeader`, `StatusMessage` (yükleniyor/boş/hata), `Notice`, `CheckoutSteps`, `CompanyAvatar`, `DesiCalculator`, `Logo`.
+- **Sayfa iskeleti**: `Layout` içerik genişliğini sınırlamaz; her sayfa içeriğini `container-page` ile sarar, tam genişlik bantlar (ana sayfa hero'su, sefer özeti) bunun dışında kalır.
+- **Kurallar**: dokunma hedefi en az 44px, form girdileri 16px, görünür odak halkası, `prefers-reduced-motion` desteklenir. 360, 768 ve 1280 genişlikte yatay kaydırma yok.
+
 ## Notlar
 
 - **TypeScript 5.9'a sabitlendi.** Vite şablonu TypeScript 7 ile gelir; ancak `openapi-typescript` TypeScript 5 derleyici API'sine ihtiyaç duyduğu için `gen:api` TypeScript 7 ile çalışmaz.

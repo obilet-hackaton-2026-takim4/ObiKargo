@@ -11,14 +11,21 @@ export default function Layout() {
     <div className="flex min-h-dvh flex-col">
       <a
         href="#icerik"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:shadow"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:font-semibold focus:shadow-raised"
       >
         İçeriğe geç
       </a>
       <Header />
-      <main id="icerik" className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
+      {/* Full width: each page wraps its content in .container-page, full-bleed bands sit outside it. */}
+      <main id="icerik" className="flex-1">
         {/* Pages are lazy-loaded; the shell stays visible while a page chunk downloads. */}
-        <Suspense fallback={<StatusMessage variant="loading" title="Yükleniyor…" />}>
+        <Suspense
+          fallback={
+            <div className="container-page py-10">
+              <StatusMessage variant="loading" title="Yükleniyor…" />
+            </div>
+          }
+        >
           <Outlet />
         </Suspense>
       </main>
