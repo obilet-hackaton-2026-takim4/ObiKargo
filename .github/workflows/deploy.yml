@@ -90,5 +90,50 @@ jobs:
           echo "::error::https://obikargo.co/health did not answer."
           exit 1
 
+      - name: Smoke-test the live site
+        # /health proves the API answers, not that the site works: the two UIs are separate containers that
+        # were just recreated, and a public route can be broken while /health is fine. Each check retries a
+        # few times because a container may still be in its first seconds.
+        run: |
+          set -euo pipefail
+
+          # fetch <url>: one GET into STATUS (000 when nothing answered at all) and BODY.
+          fetch() {
+            local out
+            if out="$(curl -sS --max-time 15 -w '\n%{http_code}' "$1")"; then
+              STATUS="${out##*$'\n'}"
+              BODY="${out%$'\n'*}"
+            else
+              STATUS=000
+              BODY=""
+            fi
+          }
+
+          # check <what> <url> <predicate>: retries until STATUS is 200 and the predicate accepts BODY,
+          # then fails the deploy naming the URL.
+          check() {
+            local what="$1" url="$2" accept="$3" attempt
+            for attempt in $(seq 1 6); do
+              fetch "$url"
+              if [ "$STATUS" = 200 ] && "$accept"; then
+                echo "OK   $url"
+                return 0
+              fi
+              echo "attempt $attempt/6: $url answered HTTP $STATUS"
+              sleep 5
+            done
+            printf 'last answer: %.300s\n' "$BODY"
+            echo "::error::Smoke test failed: $url did not answer HTTP 200 with $what. See docs/deploy/canli-ortam.md."
+            return 1
+          }
+
+          is_json_array_of_objects() { grep -Eq '^[[:space:]]*\[[[:space:]]*\{' <<<"$BODY"; }
+          is_openapi_document() { grep -Eq '^[[:space:]]*\{' <<<"$BODY" && grep -Fq '"/api/admin/auth/login"' <<<"$BODY"; }
+
+          check "a JSON array of objects" https://obikargo.co/api/public/cities is_json_array_of_objects
+          check "the customer site" https://obikargo.co/ true
+          check "the admin panel" https://admin.obikargo.co/ true
+          check "the OpenAPI document naming /api/admin/auth/login" https://obikargo.co/openapi/v1.json is_openapi_document
+
       - name: Remove dangling images
         run: docker image prune -f

@@ -30,7 +30,7 @@ API, tünelin ve nginx'in ilettiği `X-Forwarded-Proto` ve `X-Forwarded-Host` ba
 
 ## Dağıtım
 
-**Otomatik.** `main`'e her push'ta önce CI çalışır; "Deploy" iş akışı CI'ı başarıyla bitince kendiliğinden başlar (CI kırmızı ya da iptal olmuşsa dağıtım olmaz). Deploy önce sunucu yapılandırmasını doğrular (`docker compose config`): eksik gizli bilgi ya da etkide olmayan sunucu dosyası dağıtımı kapsayıcılara dokunmadan durdurur. Sonra kaynağı `~/ObiKargo`'ya kopyalar (`rsync`, `.env` hariç), imajları sunucuda derler, yığını kaldırır ve iki sağlık kontrolü yapar (sunucu içinde `/health`, ardından `https://obikargo.co/health`).
+**Otomatik.** `main`'e her push'ta önce CI çalışır; "Deploy" iş akışı CI'ı başarıyla bitince kendiliğinden başlar (CI kırmızı ya da iptal olmuşsa dağıtım olmaz). Deploy önce sunucu yapılandırmasını doğrular (`docker compose config`): eksik gizli bilgi ya da etkide olmayan sunucu dosyası dağıtımı kapsayıcılara dokunmadan durdurur. Sonra kaynağı `~/ObiKargo`'ya kopyalar (`rsync`, `.env` hariç), imajları sunucuda derler, yığını kaldırır ve iki sağlık kontrolü yapar (sunucu içinde `/health`, ardından `https://obikargo.co/health`). En son duman testi canlı siteyi gerçekten kullanır: `https://obikargo.co/api/public/cities` (200 ve boş olmayan bir JSON dizisi), `https://obikargo.co/` ile `https://admin.obikargo.co/` (200) ve `https://obikargo.co/openapi/v1.json` (içinde `/api/admin/auth/login` yolu). Her biri altı kez dener; biri bile geçmezse Deploy kırmızı olur ve hata iletisi adresi yazar.
 
 **Elle ya da geri alma.** Actions → Deploy → Run workflow. `ref` alanına eski bir commit, dal ya da etiket yaz; o sürüm dağıtılır. Veritabanı geri alınmaz: migration'lar yalnız ileri gider.
 
