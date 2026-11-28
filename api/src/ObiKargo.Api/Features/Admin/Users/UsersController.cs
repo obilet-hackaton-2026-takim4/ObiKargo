@@ -31,6 +31,13 @@ public sealed class SetUserRolesRequest
     public List<string> Roles { get; set; } = [];
 }
 
+public sealed class SetUserPasswordRequest
+{
+    /// <summary>Replaces the user's password. From the next sign-in on, only this password works.</summary>
+    [Required, MinLength(8), MaxLength(200)]
+    public string NewPassword { get; set; } = string.Empty;
+}
+
 public sealed record RoleDto(int Id, string Name, bool IsSiteLevel, IReadOnlyList<string> Permissions);
 
 public sealed class CreateAdminUserRequest
@@ -199,6 +206,29 @@ public sealed class UsersController(
         user.Roles.AddRange(roles.Select(r => new AdminUserRole { RoleId = r.Id }));
         await db.SaveChangesAsync(ct);
         return Ok(await Project(db.AdminUsers.Where(u => u.Id == user.Id)).SingleAsync(ct));
+    }
+
+    /// <summary>
+    /// Sets a new password for a user without asking for the old one: the reset an administrator does when someone
+    /// forgets it. Company users can only reset users of their own company, another company's user is a 404 like a
+    /// missing one. Tokens issued before the change stay valid: the password is not part of them.
+    /// </summary>
+    [HttpPut("users/{id:int}/password")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SetPassword(int id, [FromBody] SetUserPasswordRequest request, CancellationToken ct)
+    {
+        var companyId = currentUser.ScopeCompanyId(null);
+        var user = await db.AdminUsers.FirstOrDefaultAsync(u => u.Id == id && (companyId == null || u.CompanyId == companyId), ct);
+        if (user is null)
+        {
+            return this.NotFoundProblem("Kullanıcı bulunamadı", "Bu kullanıcıya ait bir kayıt yok.");
+        }
+
+        user.PasswordHash = hasher.HashPassword(user, request.NewPassword);
+        await db.SaveChangesAsync(ct);
+        return NoContent();
     }
 
     /// <summary>Roles the current user may assign: company users never see site-level roles.</summary>

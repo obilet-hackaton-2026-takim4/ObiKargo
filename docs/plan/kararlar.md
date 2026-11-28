@@ -4,6 +4,7 @@ Sözleşmeyi, şemayı ya da iş bölümünü etkileyen her karar buraya tek sat
 
 | Tarih | Karar | Kim |
 | --- | --- | --- |
+| 2026-11-28 | Panel kullanıcısının parolası sonradan değiştirilir: `PUT /api/admin/users/{id}/password`, gövde `newPassword` (zorunlu, en az 8, en fazla 200 karakter), başarılı yanıt 204. Eski parola istenmez; bu bir yönetici sıfırlamasıdır. Firma kullanıcısı yalnız kendi firmasının kullanıcısının parolasını değiştirir; başka firmanın kullanıcısına ya da site yöneticisine yaptığı istek 404. Parola token'ın parçası olmadığı için kullanıcının elindeki token'lar geçerli kalır. | Taylan |
 | 2026-11-28 | Kullanıcının rolleri sonradan değiştirilebilir: `PUT /api/admin/users/{id}/roles` (oluşturmadaki sınırlar geçerli; başka firmanın kullanıcısı 404). Rol ya da aktiflik değişince kullanıcının eski token'ı bir sonraki istekte reddedilir (401, yeniden giriş gerekir). | Taylan |
 | 2026-11-28 | Sefer aramasında `date` zorunlu: eksikse 400 (`Date`). Sipariş, pasif firmanın ya da pasif otobüsün seferini reddeder (409 "Bu sefer artık satışta değil"); arama gibi. Simülasyonun koltuk satışı o seferin arama önbelleğini düşürür. | Taylan (A'nın kodunda küçük düzeltme) |
 | 2026-11-28 | Ölçüm öncesi fiyat farkı: `POST /api/admin/shipments/{orderId}/measure/preview` ölçümle aynı yanıtı (`MeasureResponse`) döner, hiçbir şey yazmaz. Aynı kurallar: firma dışı 404, yalnız `Paid` ( değilse 409), kg/desi 400. Panel formu farkı kaydetmeden buradan gösterebilir. | Taylan |
