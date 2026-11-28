@@ -4,7 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using ObiKargo.Api.Common;
 using ObiKargo.Api.Data;
 using ObiKargo.Api.Domain;
-using ObiKargo.Api.Features.Shared;
+using ObiKargo.Api.Domain.Pricing;
+using ObiKargo.Api.Features.Orders;
 using ObiKargo.Api.Features.Tracking;
 using ObiKargo.Api.Infrastructure.Auth;
 
@@ -82,7 +83,8 @@ public sealed class UpdateShipmentStatusRequest
 [ApiController]
 [Route("api/admin/shipments")]
 [Tags("Admin - Shipments")]
-public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUser) : ControllerBase
+public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUser, IReservationService reservations)
+    : ControllerBase
 {
     [HttpGet]
     [HasPermission(Permissions.ShipmentsView)]
@@ -195,7 +197,10 @@ public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUse
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
-    public ActionResult<MeasureResponse> Measure(int orderId, [FromBody] MeasureRequest request)
+    public async Task<ActionResult<MeasureResponse>> Measure(
+        int orderId,
+        [FromBody] MeasureRequest request,
+        CancellationToken ct)
     {
         if (request.ActualKg <= 0 && request.ActualDesi <= 0)
         {
@@ -203,10 +208,80 @@ public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUse
             return ValidationProblem(ModelState);
         }
 
-        // TODO(C): PriceCalculator.Settle with the order's tariff copy; set Cargo.Actual*, PriceDifference, Order.TotalPrice,
-        // status Paid -> Accepted, add a Payment (ExtraCharge/Refund) and a ShipmentEvent, and correct the booked kg/desi on
-        // the trip segments. 409 when already measured. See docs/plan/C-sunucu-admin.md.
-        return Ok(SampleData.Measure(orderId));
+        // The company scope comes first: another company's order is indistinguishable from a missing one.
+        var companyId = currentUser.ScopeCompanyId(null);
+        var order = await db.Orders
+            .Where(o => o.Id == orderId && (companyId == null || o.CompanyId == companyId))
+            .Include(o => o.Cargo)
+            .Include(o => o.Events)
+            .Include(o => o.Payments)
+            .Include(o => o.FromStop).ThenInclude(s => s.Station)
+            .FirstOrDefaultAsync(ct);
+        if (order is null)
+        {
+            return ShipmentNotFound();
+        }
+
+        // Only a paid, not-yet-measured order can be measured; a second attempt therefore also lands here (409).
+        if (order.Status != OrderStatus.Paid)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "Ölçüm yapılamaz",
+                detail: $"Bu gönderi {TrackingTexts.Status(order.Status)} durumunda; ölçüm yalnızca " +
+                    $"'{TrackingTexts.Status(OrderStatus.Paid)}' durumundaki gönderilere yapılabilir.");
+        }
+
+        var rates = new TariffRates(order.TariffBaseFee, order.TariffPricePerUnit, order.TariffPricePerUnitKm);
+        var now = DateTime.UtcNow;
+
+        // The SQL Server provider retries transient failures, which only works with user transactions inside the
+        // execution strategy (see IReservationService remarks).
+        var strategy = db.Database.CreateExecutionStrategy();
+        var response = await strategy.ExecuteAsync(async token =>
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(token);
+
+            // A5: moves the reserved load to the real values on the journey's segments and sets Cargo.ActualKg/ActualDesi.
+            await reservations.ApplyMeasurementAsync(order.Id, request.ActualKg, request.ActualDesi, token);
+
+            var settlement = PriceCalculator.Settle(
+                rates, order.Cargo.DeclaredKg, order.Cargo.DeclaredDesi, request.ActualKg, request.ActualDesi, order.DistanceKm);
+
+            order.Status = OrderStatus.Accepted;
+            order.TotalPrice = settlement.ActualPrice;
+            order.Cargo.PriceDifference = settlement.Difference;
+            order.Cargo.MeasuredAt = now;
+            order.Cargo.MeasuredByAdminUserId = currentUser.UserId;
+            order.Events.Add(new ShipmentEvent
+            {
+                Type = ShipmentEventType.AcceptedAtStation,
+                Station = order.FromStop.Station,
+                OccurredAt = now,
+                Note = $"Ölçüm yapıldı: {request.ActualKg:0.##} kg, {request.ActualDesi:0.##} desi.",
+            });
+
+            if (settlement.Kind != SettlementKind.None)
+            {
+                // Dummy card charge/refund for the difference, on the card used at checkout.
+                order.Payments.Add(new Payment
+                {
+                    Type = settlement.Kind == SettlementKind.ExtraCharge ? PaymentType.ExtraCharge : PaymentType.Refund,
+                    Status = PaymentStatus.Succeeded,
+                    Amount = Math.Abs(settlement.Difference),
+                    CardLast4 = order.Payments.FirstOrDefault(p => p.Type == PaymentType.Charge)?.CardLast4,
+                    CreatedAt = now,
+                });
+            }
+
+            await db.SaveChangesAsync(token);
+            await tx.CommitAsync(token);
+
+            return new MeasureResponse(
+                order.Id, order.DeclaredPrice, settlement.ActualPrice, settlement.Difference, settlement.Kind.ToString());
+        }, ct);
+
+        return Ok(response);
     }
 
     /// <summary>
@@ -248,16 +323,34 @@ public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUse
                     $"{TrackingTexts.Status(target)} durumuna elle geçilemez.");
         }
 
-        order.Status = target;
-        // A cancellation does NOT release the booked kg/desi on the trip segments: only the booking (A2) and the
-        // measurement correction (A5) services write segment load (docs/plan/A-cekirdek.md).
-        order.Events.Add(new ShipmentEvent
+        ShipmentEvent StatusEvent() => new()
         {
             Type = target == OrderStatus.Delivered ? ShipmentEventType.Delivered : ShipmentEventType.Cancelled,
             Station = target == OrderStatus.Delivered ? order.ToStop.Station : order.FromStop.Station,
             OccurredAt = DateTime.UtcNow,
-        });
-        await db.SaveChangesAsync(ct);
+        };
+
+        if (target == OrderStatus.Cancelled)
+        {
+            // A cancellation frees the order's booked kg/desi on the trip segments via A5. It runs BEFORE the status
+            // change (ReleaseAsync is a no-op for an already-cancelled order) and in the same transaction.
+            var strategy = db.Database.CreateExecutionStrategy();
+            await strategy.ExecuteAsync(async token =>
+            {
+                await using var tx = await db.Database.BeginTransactionAsync(token);
+                await reservations.ReleaseAsync(order.Id, token);
+                order.Status = target;
+                order.Events.Add(StatusEvent());
+                await db.SaveChangesAsync(token);
+                await tx.CommitAsync(token);
+            }, ct);
+        }
+        else
+        {
+            order.Status = target;
+            order.Events.Add(StatusEvent());
+            await db.SaveChangesAsync(ct);
+        }
 
         return Ok(MapDetail(order));
     }

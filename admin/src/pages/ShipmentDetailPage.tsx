@@ -8,8 +8,8 @@ import { useAuth } from '../auth/useAuth'
 import { Badge } from '../components/Badge'
 import { ErrorNotice } from '../components/ErrorNotice'
 import { PageHeader } from '../components/PageHeader'
-import { PlaceholderCard } from '../components/PlaceholderPage'
 import { SectionCard } from '../components/SectionCard'
+import { ShipmentMeasureForm } from '../components/ShipmentMeasureForm'
 import { ShipmentStatusActions } from '../components/ShipmentStatusActions'
 import { StatusBadge } from '../components/StatusBadge'
 import { formatDateTime, formatDateTimeLong, formatMoney, formatSignedMoney } from '../lib/format'
@@ -286,11 +286,11 @@ export function ShipmentDetailPage() {
 
         {/* Rendered only for users who may enter measurements; others never see this section. */}
         {hasPermission(Permissions.ShipmentsMeasure) && (
-          <PlaceholderCard
-            heading="Ölçüm gir"
-            description="Kargonun ölçülen gerçek ağırlığı (kg) ve desisi girilecek; dönen fiyat farkına göre ek ücret veya iade bilgisi gösterilecek."
-            endpoints={['POST /api/admin/shipments/{orderId}/measure']}
-            notes={['İstek ve yanıt tipleri hazır: MeasureRequest, MeasureResponse (src/api/types.ts).']}
+          <ShipmentMeasureForm
+            orderId={orderId}
+            declaredKg={shipment.declaredKg}
+            declaredDesi={shipment.declaredDesi}
+            status={shipment.status}
           />
         )}
       </div>

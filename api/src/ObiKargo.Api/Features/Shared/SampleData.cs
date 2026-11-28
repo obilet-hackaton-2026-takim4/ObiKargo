@@ -112,8 +112,6 @@ public static class SampleData
         new(1, 1, "Anadolu Yıldızı Turizm", "Standart Tarife", 60m, 4.5m, 0.012m, new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc), true),
     ];
 
-    public static MeasureResponse Measure(int orderId) => new(orderId, 148.00m, 171.40m, 23.40m, "ExtraCharge");
-
     public static IReadOnlyList<DailyReportRow> DailyReport()
     {
         var today = Today;
