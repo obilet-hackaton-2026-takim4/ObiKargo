@@ -2097,6 +2097,14 @@
                         }
                     },
                     {
+                        "name": "notDroppedOff",
+                        "in": "query",
+                        "description": "True: only orders still waiting for drop-off (Paid) although the bus has already left their boarding stop.\nNothing is cancelled automatically; the staff find them here and cancel by hand.",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    },
+                    {
                         "name": "page",
                         "in": "query",
                         "schema": {

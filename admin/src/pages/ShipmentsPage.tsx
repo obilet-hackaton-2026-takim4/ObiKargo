@@ -9,6 +9,7 @@ import { ErrorNotice } from '../components/ErrorNotice'
 import { PageHeader } from '../components/PageHeader'
 import { Pagination } from '../components/Pagination'
 import { StatusBadge } from '../components/StatusBadge'
+import { Switch } from '../components/ui/Switch'
 import { formatDateTime, formatMoney, formatSignedMoney } from '../lib/format'
 import { formatMeasurement, ORDER_STATUS_OPTIONS, priceDifferenceClass } from '../lib/shipments'
 import { useDebouncedValue } from '../lib/useDebouncedValue'
@@ -48,6 +49,8 @@ export function ShipmentsPage() {
     setPage(1)
   }
   const debouncedTracking = useDebouncedValue(trackingInput)
+  // On: only orders paid online that the sender never brought to the station, although the bus has left.
+  const [notDroppedOff, setNotDroppedOff] = useState(false)
 
   const companiesQuery = useQuery({
     queryKey: ['admin', 'companies'],
@@ -57,7 +60,7 @@ export function ShipmentsPage() {
   })
 
   const shipmentsQuery = useQuery({
-    queryKey: ['admin', 'shipments', filters.status, filters.date, debouncedTracking, filters.companyId, page],
+    queryKey: ['admin', 'shipments', filters.status, filters.date, debouncedTracking, filters.companyId, notDroppedOff, page],
     queryFn: ({ signal }) =>
       api.get<Paged<ShipmentListItem>>('/api/admin/shipments', {
         query: {
@@ -65,6 +68,7 @@ export function ShipmentsPage() {
           date: filters.date,
           trackingNumber: debouncedTracking,
           companyId: filters.companyId,
+          notDroppedOff,
           page,
           pageSize: PAGE_SIZE,
         },
@@ -83,13 +87,20 @@ export function ShipmentsPage() {
     setPage(1)
   }
 
-  function clearFilters() {
-    setFilters(EMPTY_FILTERS)
-    setTrackingInput('')
+  function updateNotDroppedOff(checked: boolean) {
+    setNotDroppedOff(checked)
     setPage(1)
   }
 
-  const hasFilters = Object.values(filters).some((value) => value !== '') || trackingInput !== ''
+  function clearFilters() {
+    setFilters(EMPTY_FILTERS)
+    setTrackingInput('')
+    setNotDroppedOff(false)
+    setPage(1)
+  }
+
+  const hasFilters =
+    Object.values(filters).some((value) => value !== '') || trackingInput !== '' || notDroppedOff
   const data = shipmentsQuery.data
 
   return (
@@ -187,6 +198,14 @@ export function ShipmentsPage() {
                 </select>
               </div>
             )}
+          </div>
+
+          <div className="mt-4">
+            <Switch
+              label="Gişeye getirilmeyenler"
+              checked={notDroppedOff}
+              onChange={updateNotDroppedOff}
+            />
           </div>
         </div>
 

@@ -21,6 +21,11 @@ public sealed class ShipmentListQuery : PageQuery
     public DateOnly? Date { get; set; }
     /// <summary>Ignored for company users.</summary>
     public int? CompanyId { get; set; }
+    /// <summary>
+    /// True: only orders still waiting for drop-off (Paid) although the bus has already left their boarding stop.
+    /// Nothing is cancelled automatically; the staff find them here and cancel by hand.
+    /// </summary>
+    public bool NotDroppedOff { get; set; }
 }
 
 /// <param name="TotalPrice">Cargo price plus the insurance fee, if any.</param>
@@ -126,6 +131,14 @@ public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUse
         {
             var (startUtc, endUtc) = IstanbulTime.DayRangeUtc(day);
             orders = orders.Where(o => o.Trip.DepartureAt >= startUtc && o.Trip.DepartureAt < endUtc);
+        }
+
+        if (query.NotDroppedOff)
+        {
+            // Judged by the boarding stop's departure time (UTC), not by the trip status, which the simulation job
+            // moves separately.
+            var now = DateTime.UtcNow;
+            orders = orders.Where(o => o.Status == OrderStatus.Paid && o.FromStop.DepartureAt < now);
         }
 
         var totalCount = await orders.CountAsync(ct);

@@ -2406,6 +2406,11 @@ export interface operations {
                 date?: string;
                 /** @description Ignored for company users. */
                 companyId?: number;
+                /**
+                 * @description True: only orders still waiting for drop-off (Paid) although the bus has already left their boarding stop.
+                 *     Nothing is cancelled automatically; the staff find them here and cancel by hand.
+                 */
+                notDroppedOff?: boolean;
                 page?: number;
                 pageSize?: number;
             };
