@@ -139,19 +139,55 @@ export const legalDocuments = {
   },
   'tasima-kosullari': {
     title: 'Taşıma Koşulları',
-    description: 'ObiKargo kargo taşıma koşulları (örnek metin).',
+    description: 'ObiKargo ile gönderi oluştururken geçerli kurallar: kapasite, fiyat, istasyonda teslim ve ölçüm, fiyat farkı, takip, yasaklı içerikler ve sorumluluk sınırları.',
     sections: [
       {
-        heading: 'Teslim ve ölçüm',
-        body: 'Kargonuzu seçtiğiniz seferin kalkış durağına, kalkış saatinden önce teslim etmeniz gerekir. Kargonuz teslim sırasında tartılır ve ölçülür; beyanınızdan farklı çıkarsa fiyat farkı uygulanır.',
+        heading: 'Bu koşulların kapsamı',
+        body: 'Taşıma Koşulları, obikargo.co üzerinden verilen her gönderi siparişi için geçerlidir. ObiKargo, otobüs firmalarının seferlerindeki boş bagaj kapasitesini kargo göndermek isteyenlerle buluşturan bir pazaryeridir. Kargonuzu fiziksel olarak alan, tartan, taşıyan ve teslim eden, siparişte seçtiğiniz seferi işleten otobüs firmasıdır. Siparişi tamamlarken bu koşulları ve fiyat farkı kuralını onayladığınız kabul edilir.',
       },
       {
-        heading: 'Taşınamayacak içerikler',
-        body: 'Yanıcı, patlayıcı, bozulabilir veya mevzuat gereği taşınması yasak olan içerikler kabul edilmez.',
+        heading: 'Kapasiteye göre rezervasyon',
+        body: 'Her gönderi, belirli bir seferin bagajında yer ayrılarak taşınır. Boş yer iki ölçüyle ayrı ayrı hesaplanır: ağırlık (kilogram) ve hacim (desi). Gönderiniz, bindiği duraktan indiği durağa kadar yolculuğun her bölümünde her iki ölçüde de boş yere sığmak zorundadır. Boş yer sabit değildir; yolcu biletleri satıldıkça azalır. Arama sonuçlarında gördüğünüz kapasite bir tahmindir ve sipariş tamamlanana kadar değişebilir. Sipariş tamamlanınca yer ayrılır; o ana kadar yer kalmadıysa sipariş oluşturulmaz ve başka bir sefer seçmeniz istenir.',
       },
       {
-        heading: 'Teslim alma',
-        body: 'Alıcı, kargoyu varış durağından kimlik ve takip numarası ile teslim alır.',
+        heading: 'Fiyat nasıl hesaplanır?',
+        body: 'Fiyat, seferi işleten firmanın tarifesi üzerinden hesaplanır. Esas alınan birim, beyan ettiğiniz kilogram ve desi değerlerinden büyük olanıdır. Buna sabit bir ücret, birim başına ücret ve mesafe başına ücret eklenir. Hesap sonucu, sefer listesinde ve ödeme adımında Türk lirası olarak gösterilir. Sipariş verdiğiniz andaki tarife siparişinize kaydedilir; sonraki ölçümde fiyat farkı hesaplanırken bu kayıt kullanılır, tarife sonradan değişse bile.',
+      },
+      {
+        heading: 'Paketleme ve hazırlık',
+        body: 'Gönderiyi sağlam bir kutu ya da paketle koruyun; içerik darbelere ve üst üste binen bagaja dayanacak biçimde sarılmalıdır. Bir sipariş tek bir paketi kapsar; birden fazla paket gönderiyorsanız her biri için ayrı sipariş oluşturun. Takip numaranızı paketin üzerine yazın.',
+      },
+      {
+        heading: 'Kalkış istasyonuna teslim',
+        body: 'Kargonuzu, seçtiğiniz seferin kalkış istasyonuna otobüs hareket etmeden önce götürün. İstasyonun adı ve sefer saati sipariş onayında, onay e-postasında ve takip sayfasında yazar. Kargonun tartılıp ölçülebilmesi için kalkıştan yeterince önce gitmenizi öneririz. Kargonuz otobüs kalkmadan istasyona ulaşmazsa o seferle taşınamaz; bu durumda destek ekibimize yazın.',
+      },
+      {
+        heading: 'İstasyonda tartı ve ölçüm',
+        body: 'Kargonuz istasyonda teslim alınırken firma personeli tarafından tartılır ve ölçülür. Desi, paketin en, boy ve yüksekliğinin santimetre cinsinden çarpılıp 3000’e bölünmesiyle bulunur. Ölçüm sonucu sisteme girilir ve gönderinizin durumu “Teslim alındı” olur. Beyan edilen ve gerçek ölçümü, fark varsa tutarını takip sayfasından görebilirsiniz.',
+      },
+      {
+        heading: 'Fiyat farkı kuralı',
+        body: 'Gerçek kilogram ya da desi, beyan ettiğiniz değerden büyük çıkarsa aradaki fark ek ücret olarak tahsil edilir; küçük çıkarsa fark iade edilir. Tahsilat ve iade, ödeme adımında kullandığınız karta yapılır. ObiKargo bir hackathon projesi olduğu için ödeme ekranı gerçek tahsilat yapmaz; burada anlatılan tahsilat ve iadeler temsilîdir. Ölçümün hatalı olduğunu düşünüyorsanız destek ekibimize yazarak yeniden kontrol isteyebilirsiniz.',
+      },
+      {
+        heading: 'Takip numarası ve gönderinin izlenmesi',
+        body: 'Her siparişin OBK harfleriyle başlayan benzersiz bir takip numarası vardır. Numara sipariş onay sayfasında gösterilir ve e-posta adresinize gönderilir. obikargo.co/gonderi-sorgula adresinden ya da canlı destek penceresinden numarayı yazarak gönderinizin durumunu ve hareket geçmişini görebilirsiniz. Gönderi sırayla “Teslim bekleniyor”, “Teslim alındı”, “Yolda”, “Teslime hazır” ve “Teslim edildi” durumlarından geçer.',
+      },
+      {
+        heading: 'Varış istasyonunda teslim',
+        body: 'Gönderi, seferin varış istasyonuna ulaştığında “Teslime hazır” durumuna geçer. Alıcı, kimliğini ve takip numarasını göstererek kargoyu varış istasyonundan alır; adrese teslim yapılmaz. Varış saati tahminîdir; trafik, hava ve yol koşulları gecikmelere yol açabilir. Takip numarasını alıcıyla paylaşmanız, teslimatın gecikmeden yapılmasını sağlar.',
+      },
+      {
+        heading: 'Taşınmayan içerikler',
+        body: 'Yanıcı, patlayıcı, yakıcı ve radyoaktif maddeler; bozulabilir gıdalar; canlı hayvanlar; nakit para ve kıymetli eşyalar; çek, senet ve kimlik belgeleri gibi değere haiz evrak; yasa gereği gönderilmesi yasak her türlü eşya kabul edilmez. Yasaklı içerik taşıdığı anlaşılan gönderi taşınmaz ya da taşıması durdurulur; bundan doğan giderler ve sonuçlar göndericiye aittir.',
+      },
+      {
+        heading: 'Sorumluluk sınırları',
+        body: 'ObiKargo siparişin kurulmasını ve takip edilmesini sağlayan platformu işletir; eşyanın fiziksel taşınmasından taşıyıcı firma sorumludur. Kaybolan ya da hasar gören eşya için tazminat, eşyanın o andaki gerçek değeriyle sınırlıdır; vazgeçilen kazanç gibi dolaylı kayıpları kapsamaz. Yasanın koyduğu sınırlar saklıdır. Yetersiz paketleme, yanlış beyan, yasaklı içerik ve ObiKargo’nun ya da taşıyıcının etkileyemediği hâller (ağır hava koşulları, yol kapanması, arıza) nedeniyle doğan gecikme ve zararlardan sorumluluk kabul edilmez. Değeri yüksek eşyaları göndermenizi öneririz.',
+      },
+      {
+        heading: 'Sorularınız için',
+        body: 'Takip numaranızla birlikte sağ alt köşedeki destek düğmesinden ya da destek@obikargo.co adresinden bize yazabilirsiniz. Bu koşullar değiştiğinde güncel sürüm obikargo.co/tasima-kosullari adresinde yayımlanır.',
       },
     ],
   },
