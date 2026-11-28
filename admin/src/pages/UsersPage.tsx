@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, ShieldCheck, Users } from 'lucide-react'
+import { KeyRound, Plus, ShieldCheck, UserCog, Users } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { api, getErrorMessage } from '../api/client'
 import type { AdminUser, CreateAdminUserRequest, Role, SetUserActiveRequest } from '../api/types'
@@ -9,6 +9,7 @@ import { CompanySelect } from '../components/CompanySelect'
 import { ErrorNotice } from '../components/ErrorNotice'
 import { PageHeader } from '../components/PageHeader'
 import { SectionCard } from '../components/SectionCard'
+import { ChangeRoleModal, ResetPasswordModal } from '../components/UserActionModals'
 import { EmptyState } from '../components/ui/EmptyState'
 import { Field } from '../components/ui/Field'
 import { Modal } from '../components/ui/Modal'
@@ -33,12 +34,22 @@ const PERMISSION_LABELS: Record<string, string> = {
   'tickets.manage': 'Talepleri yanıtlar',
 }
 
+/** Roles that may be given to a user: site-level roles only to a user without a company. The API enforces the same rule. */
+function assignableRoles(roles: Role[], isSiteLevelUser: boolean): Role[] {
+  return roles.filter((role) => role.isSiteLevel === isSiteLevelUser)
+}
+
 export function UsersPage() {
   const { user } = useAuth()
   const isSiteAdmin = user?.isSiteAdmin === true
   const queryClient = useQueryClient()
   const [companyId, setCompanyId] = useState('')
   const [creating, setCreating] = useState(false)
+  // The user whose password or role modal is open, if any.
+  const [passwordUser, setPasswordUser] = useState<AdminUser | null>(null)
+  const [roleUser, setRoleUser] = useState<AdminUser | null>(null)
+  // Success message of the last password or role change, shown above the table until the next action starts.
+  const [notice, setNotice] = useState<string | null>(null)
 
   const usersQuery = useQuery({
     queryKey: ['admin', 'users', isSiteAdmin ? companyId : 'own'],
@@ -53,11 +64,18 @@ export function UsersPage() {
   const toggleMutation = useMutation({
     mutationFn: ({ id, isActive }: { id: number; isActive: boolean }) =>
       api.put<AdminUser>(`/api/admin/users/${id}/active`, { isActive } satisfies SetUserActiveRequest),
+    onMutate: () => setNotice(null),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'users'] }),
   })
 
+  // Every action starts by dropping the success message of the previous one.
+  function begin(action: () => void) {
+    setNotice(null)
+    action()
+  }
+
   const users = usersQuery.data ?? []
-  const columns = isSiteAdmin ? 5 : 4
+  const columns = isSiteAdmin ? 6 : 5
 
   return (
     <>
@@ -65,7 +83,7 @@ export function UsersPage() {
         title="Kullanıcılar"
         description={isSiteAdmin ? 'Panel kullanıcıları ve rolleri.' : `${user?.companyName ?? 'Firmanızın'} panel kullanıcıları.`}
         actions={
-          <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
+          <button type="button" className="btn btn-primary" onClick={() => begin(() => setCreating(true))}>
             <Plus className="size-4" aria-hidden="true" /> Kullanıcı ekle
           </button>
         }
@@ -77,6 +95,11 @@ export function UsersPage() {
             <div className="w-full sm:w-64">
               <CompanySelect id="user-company" value={companyId} onChange={setCompanyId} emptyLabel="Tüm kullanıcılar" />
             </div>
+          )}
+          {notice && (
+            <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+              {notice}
+            </p>
           )}
           {toggleMutation.isError && (
             <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -97,6 +120,9 @@ export function UsersPage() {
                       <th scope="col">Durum</th>
                       <th scope="col">
                         <span className="sr-only">Aktiflik</span>
+                      </th>
+                      <th scope="col">
+                        <span className="sr-only">İşlem</span>
                       </th>
                     </tr>
                   </thead>
@@ -152,6 +178,17 @@ export function UsersPage() {
                               onChange={(isActive) => toggleMutation.mutate({ id: row.id, isActive })}
                             />
                           </td>
+                          {/* Reaching this page needs users.manage, the permission creating a user needs too; the API checks it again. */}
+                          <td className="text-right">
+                            <div className="flex justify-end gap-1">
+                              <button type="button" className="btn btn-ghost btn-sm" onClick={() => begin(() => setPasswordUser(row))}>
+                                <KeyRound className="size-3.5" aria-hidden="true" /> Parolayı sıfırla
+                              </button>
+                              <button type="button" className="btn btn-ghost btn-sm" onClick={() => begin(() => setRoleUser(row))}>
+                                <UserCog className="size-3.5" aria-hidden="true" /> Rolü değiştir
+                              </button>
+                            </div>
+                          </td>
                         </tr>
                       ))
                     )}
@@ -185,6 +222,27 @@ export function UsersPage() {
       </div>
 
       {creating && <CreateUserModal roles={rolesQuery.data ?? []} onClose={() => setCreating(false)} />}
+      {passwordUser && (
+        <ResetPasswordModal
+          user={passwordUser}
+          onClose={() => setPasswordUser(null)}
+          onSuccess={(message) => {
+            setPasswordUser(null)
+            setNotice(message)
+          }}
+        />
+      )}
+      {roleUser && (
+        <ChangeRoleModal
+          user={roleUser}
+          roles={assignableRoles(rolesQuery.data ?? [], roleUser.companyId === null)}
+          onClose={() => setRoleUser(null)}
+          onSuccess={(message) => {
+            setRoleUser(null)
+            setNotice(message)
+          }}
+        />
+      )}
     </>
   )
 }
@@ -200,7 +258,7 @@ function CreateUserModal({ roles, onClose }: { roles: Role[]; onClose: () => voi
   // Site admins pick a company ('' = site-level user); company admins always add to their own company.
   const [companyId, setCompanyId] = useState('')
   const isSiteLevelUser = isSiteAdmin && companyId === ''
-  const allowedRoles = roles.filter((role) => role.isSiteLevel === isSiteLevelUser)
+  const allowedRoles = assignableRoles(roles, isSiteLevelUser)
   const [roleName, setRoleName] = useState('')
   const effectiveRole = allowedRoles.some((r) => r.name === roleName) ? roleName : (allowedRoles[allowedRoles.length - 1]?.name ?? '')
 

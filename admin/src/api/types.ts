@@ -57,6 +57,8 @@ export type AdminUser = Schemas['AdminUserDto']
 export type Role = Schemas['RoleDto']
 export type CreateAdminUserRequest = Schemas['CreateAdminUserRequest']
 export type SetUserActiveRequest = Schemas['SetUserActiveRequest']
+export type SetUserRolesRequest = Schemas['SetUserRolesRequest']
+export type SetUserPasswordRequest = Schemas['SetUserPasswordRequest']
 
 export type Ticket = Schemas['TicketDto']
 export type UpdateTicketRequest = Schemas['UpdateTicketRequest']
