@@ -19,8 +19,14 @@ public static class TrackingTexts
         _ => status.ToString(),
     };
 
-    public static string EventTitle(ShipmentEventType type) => type switch
+    /// <param name="isDropOffStation">
+    /// For <see cref="ShipmentEventType.ArrivedAtStop"/>: whether the stop is the order's drop-off station
+    /// ("Varış durağına ulaştı") or an intermediate one ("Ara durağa ulaştı"). Null gives the neutral label.
+    /// </param>
+    public static string EventTitle(ShipmentEventType type, bool? isDropOffStation = null) => type switch
     {
+        ShipmentEventType.ArrivedAtStop when isDropOffStation == true => "Varış durağına ulaştı",
+        ShipmentEventType.ArrivedAtStop when isDropOffStation == false => "Ara durağa ulaştı",
         ShipmentEventType.OrderCreated => "Sipariş oluşturuldu",
         ShipmentEventType.AcceptedAtStation => "Kargo teslim alındı",
         ShipmentEventType.LoadedOnBus => "Otobüse yüklendi",

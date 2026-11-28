@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Mvc;
-using ObiKargo.Api.Features.Shared;
 
 namespace ObiKargo.Api.Features.Tracking;
 
@@ -7,25 +6,23 @@ namespace ObiKargo.Api.Features.Tracking;
 [ApiController]
 [Route("api/public/tracking")]
 [Tags("Public - Tracking")]
-public sealed class TrackingController : ControllerBase
+public sealed class TrackingController(ITrackingService tracking) : ControllerBase
 {
     /// <summary>Tracking numbers look like OBK followed by 10 digits. Lookup is case-insensitive.</summary>
     [HttpGet("{trackingNumber}")]
     [ProducesResponseType<TrackingResult>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public ActionResult<TrackingResult> Get(string trackingNumber)
+    public async Task<ActionResult<TrackingResult>> Get(string trackingNumber, CancellationToken ct)
     {
-        // TODO(A): read Order + ShipmentEvents. The support chat (workstream C) calls the same service,
-        // so put the query in a class (e.g. ITrackingService), not in this controller. See docs/plan/A-cekirdek.md.
-        var normalized = trackingNumber.Trim().ToUpperInvariant();
-        if (normalized != SampleData.TrackingNumber)
+        var result = await tracking.FindAsync(trackingNumber, ct);
+        if (result is null)
         {
             return Problem(
                 statusCode: StatusCodes.Status404NotFound,
                 title: "Gönderi bulunamadı",
-                detail: $"'{trackingNumber}' takip numarasına ait bir gönderi yok. (Örnek veri: {SampleData.TrackingNumber})");
+                detail: $"'{trackingNumber}' takip numarasına ait bir gönderi bulunamadı.");
         }
 
-        return Ok(SampleData.Tracking());
+        return Ok(result);
     }
 }
