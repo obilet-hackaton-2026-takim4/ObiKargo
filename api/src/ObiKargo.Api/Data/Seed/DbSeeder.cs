@@ -297,7 +297,7 @@ public sealed class DbSeeder(
         return trips;
     }
 
-    private async Task<Dictionary<string, int>> LoadStationIdsAsync(CancellationToken ct)
+    public async Task<Dictionary<string, int>> LoadStationIdsAsync(CancellationToken ct)
     {
         var stations = await db.Stations
             .Select(s => new { s.Id, s.Name, District = s.District.Name, City = s.District.City.Name })

@@ -62,6 +62,7 @@ services:
       Seed__SiteAdminPassword: "${SEED_SITE_ADMIN_PASSWORD:-Admin123!}"
       Seed__CompanyUserPassword: "${SEED_COMPANY_USER_PASSWORD:-Firma123!}"
       Simulation__Enabled: "${SIMULATION_ENABLED:-true}"
+      Simulation__RandomTripSeconds: "${SIMULATION_RANDOM_TRIP_SECONDS:-300}"
 
   web:
     profiles: ["full"]

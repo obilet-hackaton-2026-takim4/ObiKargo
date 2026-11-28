@@ -157,7 +157,7 @@ Sözleşmeyi değiştirmen gerekirse: DTO'yu değiştir, `./scripts/export-opena
 | Tam yığın | `docker compose --profile full up -d --build`: web 8081, admin 8082 |
 | Canlı ortam | `https://obikargo.co` (müşteri sitesi), `https://admin.obikargo.co` (panel), `https://obikargo.co/health`, API dokümantasyonu `https://obikargo.co/swagger`. `main`'e her push'ta otomatik dağıtılır. Bkz. `docs/deploy/canli-ortam.md` |
 
-Ayar anahtarları (ortam değişkeninde `:` yerine `__`): `ConnectionStrings:Default`, `Database:AutoMigrate`, `Database:Seed`, `Jwt:SigningKey`, `Capacity:*`, `Search:CacheSeconds` (30, 0 kapatır), `Simulation:Enabled`, `Simulation:IntervalSeconds`, `Simulation:OrdersPerTick`, `Seed:SiteAdminPassword`, `Seed:CompanyUserPassword`, `Llm:BaseUrl`, `Llm:ApiKey`, `Llm:Model`, `Smtp:*`, `Sentry:Dsn`, `Cors:AllowedOrigins`, `RateLimit:Enabled`, `RateLimit:GeneralPerMinute`, `RateLimit:LoginPerMinute`, `RateLimit:SupportPerMinute`.
+Ayar anahtarları (ortam değişkeninde `:` yerine `__`): `ConnectionStrings:Default`, `Database:AutoMigrate`, `Database:Seed`, `Jwt:SigningKey`, `Capacity:*`, `Search:CacheSeconds` (30, 0 kapatır), `Simulation:Enabled`, `Simulation:IntervalSeconds`, `Simulation:OrdersPerTick`, `Simulation:RandomTripSeconds` (300, 0 kapatır), `Seed:SiteAdminPassword`, `Seed:CompanyUserPassword`, `Llm:BaseUrl`, `Llm:ApiKey`, `Llm:Model`, `Smtp:*`, `Sentry:Dsn`, `Cors:AllowedOrigins`, `RateLimit:Enabled`, `RateLimit:GeneralPerMinute`, `RateLimit:LoginPerMinute`, `RateLimit:SupportPerMinute`.
 
 `Llm:ApiKey`, `Smtp:Host` ve `Sentry:Dsn` boşken ilgili özellik kapalı sayılır. Uygulama bu yüzden açılışta çökmemelidir.
 

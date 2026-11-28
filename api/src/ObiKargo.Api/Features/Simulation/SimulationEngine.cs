@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using ObiKargo.Api.Common;
 using ObiKargo.Api.Data;
 using ObiKargo.Api.Data.Seed;
 using ObiKargo.Api.Domain;
@@ -87,6 +88,81 @@ public sealed class SimulationEngine(
     }
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
+
+    // ---- Random trip heartbeat (own interval, called by the service on top of the tick) ------------------------------
+
+    /// <summary>Creates one trip on a randomly chosen route, company and day (the 5-minute demo heartbeat).</summary>
+    public async Task CreateRandomTripAsync(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        db.ChangeTracker.Clear();
+
+        var now = Now;
+        var companies = await db.Companies
+            .AsNoTracking()
+            .Include(c => c.Buses).ThenInclude(b => b.BusModel)
+            .Where(c => c.IsActive)
+            .ToListAsync(ct);
+        var candidates = companies.Where(c => c.Buses.Any(b => b.IsActive)).ToList();
+
+        if (candidates.Count == 0)
+        {
+            logger.LogDebug("Random trip skipped: no active company with an active bus");
+            return;
+        }
+
+        var company = candidates[_random.Next(candidates.Count)];
+        var buses = company.Buses.Where(b => b.IsActive).ToList();
+        var bus = buses[_random.Next(buses.Count)];
+        var route = SeedCatalog.Routes[_random.Next(SeedCatalog.Routes.Count)];
+        var reversed = _random.Next(2) == 1;
+
+        var stationIds = await seeder.LoadStationIdsAsync(ct);
+        var trip = TripFactory.Create(
+            company.Id,
+            bus,
+            route,
+            reversed,
+            RandomDeparture(now),
+            stationIds,
+            capacityOptions.Value,
+            _random,
+            now);
+        db.Trips.Add(trip);
+        await db.SaveChangesAsync(ct);
+
+        logger.LogInformation(
+            "Random trip created on route {RouteKey} for company {CompanyId}, departing {Departure:O}",
+            route.Key,
+            company.Id,
+            trip.DepartureAt);
+    }
+
+    /// <summary>
+    /// A departure at least two hours from now on a random day within the trip horizon; today uses the time
+    /// left in the Turkish day, and if that no longer fits, a random slot tomorrow.
+    /// </summary>
+    private DateTime RandomDeparture(DateTime now)
+    {
+        var today = IstanbulTime.LocalDate(now);
+        var dayOffset = _random.Next(SeedCatalog.TripHorizonDays);
+        if (dayOffset > 0)
+        {
+            return IstanbulTime.ToUtc(today.AddDays(dayOffset), RandomSlot());
+        }
+
+        var earliest = now.AddHours(2);
+        var (_, dayEnd) = IstanbulTime.DayRangeUtc(today);
+        if (earliest >= dayEnd)
+        {
+            return IstanbulTime.ToUtc(today.AddDays(1), RandomSlot());
+        }
+
+        var secondsLeft = (int)(dayEnd - earliest).TotalSeconds;
+        return earliest.AddSeconds(_random.Next(secondsLeft + 1));
+    }
+
+    private TimeOnly RandomSlot() => SeedCatalog.DepartureSlots[_random.Next(SeedCatalog.DepartureSlots.Count)];
 
     // ---- 1. Trip horizon --------------------------------------------------------------------------------------------
 
