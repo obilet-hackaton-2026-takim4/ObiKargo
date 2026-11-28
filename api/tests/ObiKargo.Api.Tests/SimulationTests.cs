@@ -310,6 +310,23 @@ public class SimulationTests(SimulationTests.Fixture fixture) : IClassFixture<Si
     }
 
     [Fact]
+    public async Task A_late_simulated_order_is_never_accepted_before_it_was_created()
+    {
+        fixture.Booking.Throw = false;
+        var trip = await NextTripAsync(Clock.UtcNow.AddHours(3));
+        Clock.AdvanceTo(trip.DepartureAt.AddMinutes(-30));
+        var orderId = await CreateOrderAsync(trip, 0, 1, OrderStatus.Paid, simulated: true);
+        var createdAt = Clock.UtcNow;
+
+        await TickAsync();
+
+        var order = await LoadOrderAsync(orderId);
+        Assert.Equal(OrderStatus.Accepted, order.Status);
+        var accepted = Assert.Single(order.Events, e => e.Type == ShipmentEventType.AcceptedAtStation);
+        Assert.True(accepted.OccurredAt >= createdAt, $"Accepted at {accepted.OccurredAt:O}, created at {createdAt:O}");
+    }
+
+    [Fact]
     public async Task Simulated_paid_order_is_accepted_before_departure_and_delivered_but_a_real_one_is_not()
     {
         fixture.Booking.Throw = false;
