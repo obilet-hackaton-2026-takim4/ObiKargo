@@ -16,6 +16,7 @@ using ObiKargo.Api.Data.Seed;
 using ObiKargo.Api.Domain;
 using ObiKargo.Api.Domain.Capacity;
 using ObiKargo.Api.Features;
+using ObiKargo.Api.Features.Mcp;
 using ObiKargo.Api.Features.Simulation;
 using ObiKargo.Api.Features.Support;
 using ObiKargo.Api.Infrastructure.Auth;
@@ -86,6 +87,10 @@ builder.Services.AddAuthorization(options => options.AddObiKargoPolicies());
 
 // ---- Customer funnel (workstream A) -----------------------------------------------------------------------------------
 builder.Services.AddCoreFeatures();
+
+// ---- MCP for external AI assistants (workstream C, C14) -----------------------------------------------------------------
+// Read-only tools over Streamable HTTP at /api/public/mcp, anonymous and under the general rate limit.
+builder.Services.AddObiKargoMcp();
 
 // ---- Infrastructure owned by workstream C (replace the placeholders there) --------------------------------------------
 // Prefer explicitly configured SMTP; otherwise use the Cloudflare Worker relay when both settings are present.
@@ -231,6 +236,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapObiKargoMcp();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).ExcludeFromDescription();
 
 await app.InitializeDatabaseAsync();
