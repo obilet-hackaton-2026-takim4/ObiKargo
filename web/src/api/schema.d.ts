@@ -620,12 +620,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description Legal acceptances. All three must be true; the API rejects the order otherwise. */
+        /** @description Legal acceptances. All four must be true; the API rejects the order otherwise. */
         AcceptancesInput: {
             kvkk?: boolean;
             distanceSales?: boolean;
-            /** @description Includes the rule that a difference between declared and measured kg/desi is charged or refunded. */
             cargoTerms?: boolean;
+            /** @description An extra charge or a refund applies when the measured kg/desi differ from the declared ones. */
+            measurementDifference?: boolean;
         };
         AdminUserDto: {
             /** Format: int32 */
@@ -889,6 +890,8 @@ export interface components {
         ReceiverInput: {
             fullName: string;
             phone: string;
+            /** @description Optional. When given, the confirmation e-mail goes to the receiver as well as to the sender (A6). */
+            email?: null | string;
         };
         RoleDto: {
             /** Format: int32 */

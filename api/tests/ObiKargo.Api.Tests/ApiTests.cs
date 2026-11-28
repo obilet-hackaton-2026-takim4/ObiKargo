@@ -91,7 +91,7 @@ public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
             sender = new { fullName = "Deniz Aksoy", phone = "5550000001", email = "deniz@example.com" },
             receiver = new { fullName = "Mert Kaplan", phone = "5550000002" },
             payment = new { cardHolder = "Deniz Aksoy", cardNumber = "4242424242424242", expiry = "12/29", cvv = "123" },
-            acceptances = new { kvkk = true, distanceSales = true, cargoTerms = false },
+            acceptances = new { kvkk = true, distanceSales = true, cargoTerms = false, measurementDifference = true },
         };
 
         var response = await client.PostAsJsonAsync("/api/public/orders", body);

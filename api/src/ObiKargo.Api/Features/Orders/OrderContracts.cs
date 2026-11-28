@@ -2,6 +2,26 @@ using System.ComponentModel.DataAnnotations;
 
 namespace ObiKargo.Api.Features.Orders;
 
+/// <summary>
+/// <see cref="EmailAddressAttribute"/> for an optional address: an empty or blank value counts as "not given".
+/// <see cref="EmailAddressAttribute"/> is sealed and rejects an empty string, which is what a client sends for an
+/// optional field it left unfilled.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Parameter)]
+public sealed class OptionalEmailAddressAttribute : ValidationAttribute
+{
+    private static readonly EmailAddressAttribute Validator = new();
+
+    public OptionalEmailAddressAttribute()
+    {
+        // The text TurkishValidationMessages gives EmailAddressAttribute; an own message is left alone there.
+        ErrorMessage = "{0} geçerli bir e-posta adresi değil.";
+    }
+
+    public override bool IsValid(object? value) =>
+        value is not string text || string.IsNullOrWhiteSpace(text) || Validator.IsValid(text);
+}
+
 public sealed class CargoInput
 {
     [Range(0, 1000)]
@@ -33,6 +53,10 @@ public sealed class ReceiverInput
 
     [Required, MaxLength(32)]
     public string Phone { get; set; } = string.Empty;
+
+    /// <summary>Optional. When given, the confirmation e-mail goes to the receiver as well as to the sender (A6).</summary>
+    [OptionalEmailAddress, MaxLength(200)]
+    public string? Email { get; set; }
 }
 
 /// <summary>Dummy card form. Nothing is sent to a payment provider and only the last four digits are stored.</summary>
@@ -52,13 +76,14 @@ public sealed class PaymentInput
     public string Cvv { get; set; } = string.Empty;
 }
 
-/// <summary>Legal acceptances. All three must be true; the API rejects the order otherwise.</summary>
+/// <summary>Legal acceptances. All four must be true; the API rejects the order otherwise.</summary>
 public sealed class AcceptancesInput
 {
     public bool Kvkk { get; set; }
     public bool DistanceSales { get; set; }
-    /// <summary>Includes the rule that a difference between declared and measured kg/desi is charged or refunded.</summary>
     public bool CargoTerms { get; set; }
+    /// <summary>An extra charge or a refund applies when the measured kg/desi differ from the declared ones.</summary>
+    public bool MeasurementDifference { get; set; }
 }
 
 public sealed class CreateOrderRequest

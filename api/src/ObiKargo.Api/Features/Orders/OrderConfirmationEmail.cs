@@ -7,13 +7,16 @@ using ObiKargo.Api.Infrastructure.Email;
 namespace ObiKargo.Api.Features.Orders;
 
 /// <summary>
-/// The purchase confirmation sent to the sender (A6). Plain, inline-styled HTML so it renders in every mail client;
-/// workstream C may restyle it together with the SMTP sender. The receiver has no e-mail address in the order form.
+/// The purchase confirmation sent to the sender and, when the order carries the receiver's address, to the receiver (A6).
+/// Plain, inline-styled HTML so it renders in every mail client; workstream C may restyle it together with the SMTP sender.
 /// </summary>
 public static class OrderConfirmationEmail
 {
-    /// <summary>Requires Customer, Company, Cargo and both stops with <c>Station.District.City</c> loaded.</summary>
-    public static EmailMessage Build(Order order)
+    /// <summary>
+    /// Requires Customer, Company, Cargo and both stops with <c>Station.District.City</c> loaded.
+    /// <paramref name="recipient"/> is the sender's address unless the same copy goes to someone else.
+    /// </summary>
+    public static EmailMessage Build(Order order, string? recipient = null)
     {
         var from = order.FromStop;
         var to = order.ToStop;
@@ -49,7 +52,7 @@ public static class OrderConfirmationEmail
             "<p>İyi günler dileriz,<br>ObiKargo</p>" +
             "</div>";
 
-        return new EmailMessage(order.Customer.Email, $"ObiKargo siparişiniz alındı: {order.TrackingNumber}", body);
+        return new EmailMessage(recipient ?? order.Customer.Email, $"ObiKargo siparişiniz alındı: {order.TrackingNumber}", body);
     }
 
     private static string Html(string value) => WebUtility.HtmlEncode(value);

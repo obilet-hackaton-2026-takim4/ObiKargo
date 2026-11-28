@@ -95,7 +95,7 @@ public class CustomerFlowTests(CustomerFlowTests.Fixture fixture) : IClassFixtur
         sender = new { fullName = "Elif Yaman", phone = "5550000011", email = "elif@example.com" },
         receiver = new { fullName = "Can Öztürk", phone = "5550000012" },
         payment = new { cardHolder = "Elif Yaman", cardNumber = "4242424242424242", expiry = "12/29", cvv = "123" },
-        acceptances = new { kvkk = true, distanceSales = true, cargoTerms = true },
+        acceptances = new { kvkk = true, distanceSales = true, cargoTerms = true, measurementDifference = true },
     };
 
     private async Task<OrderConfirmation> OrderAsync(TripSearchResult trip, decimal kg, decimal desi)

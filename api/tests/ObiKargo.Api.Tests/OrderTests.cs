@@ -57,8 +57,12 @@ public class OrderTests(OrderTests.Fixture fixture) : IClassFixture<OrderTests.F
         return new Journey(journey.Trip.Id, journey.Trip.CompanyId, journey.From.Id, journey.To.Id, journey.DistanceKm);
     }
 
+    /// <param name="measurementDifference">
+    /// Null leaves <c>measurementDifference</c> out of the request, as a client that predates the consent does.
+    /// </param>
     private static object Body(
-        int tripId, int fromStopId, int toStopId, decimal kg, decimal desi, string cardNumber = Card, bool cargoTerms = true) => new
+        int tripId, int fromStopId, int toStopId, decimal kg, decimal desi, string cardNumber = Card, bool cargoTerms = true,
+        bool? measurementDifference = true) => new
     {
         tripId,
         fromStopId,
@@ -67,7 +71,9 @@ public class OrderTests(OrderTests.Fixture fixture) : IClassFixture<OrderTests.F
         sender = new { fullName = "Deniz Aksoy", phone = "5550000001", email = "deniz@example.com" },
         receiver = new { fullName = "Mert Kaplan", phone = "5550000002" },
         payment = new { cardHolder = "Deniz Aksoy", cardNumber, expiry = "12/29", cvv = "123" },
-        acceptances = new { kvkk = true, distanceSales = true, cargoTerms },
+        acceptances = measurementDifference is { } accepted
+            ? new { kvkk = true, distanceSales = true, cargoTerms, measurementDifference = accepted }
+            : (object)new { kvkk = true, distanceSales = true, cargoTerms },
     };
 
     private Task<HttpResponseMessage> PostAsync(object body) =>
@@ -259,6 +265,21 @@ public class OrderTests(OrderTests.Fixture fixture) : IClassFixture<OrderTests.F
         var rows = await RowCountsAsync();
 
         var response = await PostAsync(Body(journey.TripId, journey.FromStopId, journey.ToStopId, 1m, 1m, cargoTerms: false));
+
+        await AssertValidationErrorAsync(response, "acceptances");
+        Assert.Equal(rows, await RowCountsAsync());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(null)]
+    public async Task Missing_measurement_difference_acceptance_is_400(bool? measurementDifference)
+    {
+        var journey = await TomorrowJourneyAsync(0);
+        var rows = await RowCountsAsync();
+
+        var response = await PostAsync(Body(journey.TripId, journey.FromStopId, journey.ToStopId, 1m, 1m,
+            measurementDifference: measurementDifference));
 
         await AssertValidationErrorAsync(response, "acceptances");
         Assert.Equal(rows, await RowCountsAsync());

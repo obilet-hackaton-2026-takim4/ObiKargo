@@ -3242,11 +3242,14 @@
                         "type": "boolean"
                     },
                     "cargoTerms": {
+                        "type": "boolean"
+                    },
+                    "measurementDifference": {
                         "type": "boolean",
-                        "description": "Includes the rule that a difference between declared and measured kg/desi is charged or refunded."
+                        "description": "An extra charge or a refund applies when the measured kg/desi differ from the declared ones."
                     }
                 },
-                "description": "Legal acceptances. All three must be true; the API rejects the order otherwise."
+                "description": "Legal acceptances. All four must be true; the API rejects the order otherwise."
             },
             "AdminUserDto": {
                 "required": [
@@ -4126,6 +4129,14 @@
                     "phone": {
                         "maxLength": 32,
                         "type": "string"
+                    },
+                    "email": {
+                        "maxLength": 200,
+                        "type": [
+                            "null",
+                            "string"
+                        ],
+                        "description": "Optional. When given, the confirmation e-mail goes to the receiver as well as to the sender (A6)."
                     }
                 }
             },

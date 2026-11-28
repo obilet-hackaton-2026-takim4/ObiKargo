@@ -45,7 +45,7 @@ public sealed class OrderBookingService(
                     searchCache.InvalidateTrip(request.TripId);
                     if (!request.IsSimulated)
                     {
-                        await SendConfirmationAsync(result.Confirmation!.OrderId, ct);
+                        await SendConfirmationAsync(result.Confirmation!.OrderId, request.ReceiverEmail, ct);
                     }
                 }
 
@@ -60,12 +60,17 @@ public sealed class OrderBookingService(
         return BookingResult.Failure(BookingError.NoCapacity);
     }
 
-    /// <summary>The order is already committed: a failing e-mail is logged and never undoes it.</summary>
-    private async Task SendConfirmationAsync(int orderId, CancellationToken ct)
+    /// <summary>
+    /// The order is already committed: a failing e-mail is logged and never undoes it. The receiver gets the same copy
+    /// when <paramref name="receiverEmail"/> is set; the address is not stored on the order. Each copy is tried on its
+    /// own, so one rejected address does not swallow the other.
+    /// </summary>
+    private async Task SendConfirmationAsync(int orderId, string? receiverEmail, CancellationToken ct)
     {
+        Order order;
         try
         {
-            var order = await db.Orders
+            order = await db.Orders
                 .AsNoTracking()
                 .AsSplitQuery()
                 .Include(o => o.Customer)
@@ -74,12 +79,30 @@ public sealed class OrderBookingService(
                 .Include(o => o.FromStop).ThenInclude(s => s.Station).ThenInclude(s => s.District).ThenInclude(d => d.City)
                 .Include(o => o.ToStop).ThenInclude(s => s.Station).ThenInclude(s => s.District).ThenInclude(d => d.City)
                 .SingleAsync(o => o.Id == orderId, ct);
-
-            await emailSender.SendAsync(OrderConfirmationEmail.Build(order), ct);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             logger.LogWarning(ex, "Confirmation e-mail for order {OrderId} could not be sent.", orderId);
+            return;
+        }
+
+        await TryDeliverAsync(order, null, ct);
+        if (receiverEmail is not null)
+        {
+            await TryDeliverAsync(order, receiverEmail, ct);
+        }
+    }
+
+    /// <summary>Sends one copy, to the sender when <paramref name="recipient"/> is null. A failure is only logged.</summary>
+    private async Task TryDeliverAsync(Order order, string? recipient, CancellationToken ct)
+    {
+        try
+        {
+            await emailSender.SendAsync(OrderConfirmationEmail.Build(order, recipient), ct);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Confirmation e-mail for order {OrderId} could not be sent.", order.Id);
         }
     }
 

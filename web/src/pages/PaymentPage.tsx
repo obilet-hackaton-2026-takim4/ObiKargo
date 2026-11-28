@@ -114,6 +114,8 @@ export default function PaymentPage() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
+    // The receiver's e-mail is optional: the API is told about it only when it is filled in.
+    const receiverEmail = text(data, 'receiverEmail')
 
     const order: CreateOrderRequest = {
       tripId: trip.tripId,
@@ -128,6 +130,7 @@ export default function PaymentPage() {
       receiver: {
         fullName: text(data, 'receiverFullName'),
         phone: text(data, 'receiverPhone'),
+        ...(receiverEmail ? { email: receiverEmail } : {}),
       },
       payment: {
         cardHolder: text(data, 'cardHolder'),
@@ -139,6 +142,7 @@ export default function PaymentPage() {
         kvkk: data.get('acceptKvkk') === 'on',
         distanceSales: data.get('acceptDistanceSales') === 'on',
         cargoTerms: data.get('acceptCargoTerms') === 'on',
+        measurementDifference: data.get('acceptMeasurementDifference') === 'on',
       },
     }
 
@@ -163,7 +167,12 @@ export default function PaymentPage() {
       name: 'acceptCargoTerms',
       href: legalPath('tasima-kosullari'),
       linkText: 'Taşıma Koşulları',
-      rest: '’nı ve beyan ettiğim kg/desi ölçümden farklı çıkarsa ek ücret alınacağını ya da iade yapılacağını kabul ediyorum.',
+      rest: '’nı kabul ediyorum.',
+    },
+    // The measurement rule is not a document of its own: MeasurementNotice above is where it is explained.
+    {
+      name: 'acceptMeasurementDifference',
+      rest: 'Beyan ettiğim kg/desi gerçek ölçümden farklı çıkarsa ek ücret alınacağını ya da iade yapılacağını kabul ediyorum.',
     },
   ]
 
@@ -303,6 +312,23 @@ export default function PaymentPage() {
                 required
               />
             </div>
+            <div>
+              <label htmlFor="receiverEmail" className="field-label">
+                Alıcı e-posta (isteğe bağlı)
+              </label>
+              <input
+                id="receiverEmail"
+                name="receiverEmail"
+                type="email"
+                className="field-input"
+                autoComplete="off"
+                aria-describedby="receiverEmail-hint"
+                maxLength={200}
+              />
+              <p id="receiverEmail-hint" className="field-hint">
+                Doldurursanız takip numarasını alıcıya da göndeririz.
+              </p>
+            </div>
             <p className="field-hint -mt-2 sm:col-span-2">
               Alıcı, kargoyu varış durağından kimliği ve takip numarasıyla teslim alır.
             </p>
@@ -421,9 +447,11 @@ export default function PaymentPage() {
                 >
                   <input type="checkbox" name={item.name} className="mt-0.5 size-5 shrink-0" required />
                   <span>
-                    <a href={item.href} target="_blank" rel="noreferrer" className="link">
-                      {item.linkText}
-                    </a>
+                    {item.href ? (
+                      <a href={item.href} target="_blank" rel="noreferrer" className="link">
+                        {item.linkText}
+                      </a>
+                    ) : null}
                     {item.rest}
                   </span>
                 </label>

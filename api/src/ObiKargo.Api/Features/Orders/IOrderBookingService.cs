@@ -3,6 +3,9 @@ namespace ObiKargo.Api.Features.Orders;
 /// <summary>Everything needed to book a parcel. Already validated by the caller (controller or simulation).</summary>
 /// <param name="CardLast4">Only the last four digits are ever stored. Null for simulated orders.</param>
 /// <param name="IsSimulated">True for orders the simulation job creates on behalf of "other customers".</param>
+/// <param name="ReceiverEmail">
+/// Optional address of the receiver, not stored on the order: when set, the confirmation e-mail goes there as well.
+/// </param>
 public sealed record BookingRequest(
     int TripId,
     int FromStopId,
@@ -16,7 +19,8 @@ public sealed record BookingRequest(
     string ReceiverFullName,
     string ReceiverPhone,
     string? CardLast4,
-    bool IsSimulated = false);
+    bool IsSimulated = false,
+    string? ReceiverEmail = null);
 
 public enum BookingError
 {

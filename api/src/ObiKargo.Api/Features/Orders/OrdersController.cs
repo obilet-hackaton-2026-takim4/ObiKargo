@@ -22,7 +22,8 @@ public sealed class OrdersController(IOrderBookingService booking) : ControllerB
         {
             ModelState.AddModelError("cargo.kg", "Kg veya desi değerlerinden en az biri sıfırdan büyük olmalıdır.");
         }
-        if (!request.Acceptances.Kvkk || !request.Acceptances.DistanceSales || !request.Acceptances.CargoTerms)
+        if (!request.Acceptances.Kvkk || !request.Acceptances.DistanceSales || !request.Acceptances.CargoTerms
+            || !request.Acceptances.MeasurementDifference)
         {
             ModelState.AddModelError("acceptances", "Devam etmek için tüm sözleşme ve bilgilendirmeleri onaylamalısınız.");
         }
@@ -51,7 +52,8 @@ public sealed class OrdersController(IOrderBookingService booking) : ControllerB
                 request.Sender.Email.Trim(),
                 request.Receiver.FullName.Trim(),
                 request.Receiver.Phone.Trim(),
-                cardDigits![^4..]),
+                cardDigits![^4..],
+                ReceiverEmail: string.IsNullOrWhiteSpace(request.Receiver.Email) ? null : request.Receiver.Email.Trim()),
             ct);
 
         switch (result.Error)
