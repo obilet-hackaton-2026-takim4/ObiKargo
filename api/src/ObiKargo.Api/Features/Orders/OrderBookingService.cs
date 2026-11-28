@@ -96,6 +96,8 @@ public sealed class OrderBookingService(
             .Include(t => t.Stops)
             .Include(t => t.Segments)
             .Include(t => t.Bus).ThenInclude(b => b.BusModel)
+            // Two collections (stops, segments): one joined query would multiply their rows.
+            .AsSplitQuery()
             .SingleOrDefaultAsync(t => t.Id == request.TripId, ct);
         if (trip is null)
         {
@@ -109,6 +111,12 @@ public sealed class OrderBookingService(
         }
 
         if (trip.Status != TripStatus.Scheduled || journey.From.DepartureAt is not { } boardingAt || boardingAt <= now)
+        {
+            return BookingResult.Failure(BookingError.TripNotBookable);
+        }
+
+        // The search hides trips of an inactive company or bus; a booking by id has to refuse them as well.
+        if (!trip.Bus.IsActive || !await db.Companies.AsNoTracking().AnyAsync(c => c.Id == trip.CompanyId && c.IsActive, ct))
         {
             return BookingResult.Failure(BookingError.TripNotBookable);
         }

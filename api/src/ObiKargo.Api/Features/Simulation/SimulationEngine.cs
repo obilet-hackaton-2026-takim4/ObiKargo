@@ -5,6 +5,7 @@ using ObiKargo.Api.Data.Seed;
 using ObiKargo.Api.Domain;
 using ObiKargo.Api.Domain.Capacity;
 using ObiKargo.Api.Features.Orders;
+using ObiKargo.Api.Features.Search;
 
 namespace ObiKargo.Api.Features.Simulation;
 
@@ -25,6 +26,7 @@ public sealed class SimulationEngine(
     TimeProvider clock,
     IOptions<SimulationOptions> simulationOptions,
     IOptions<CapacityOptions> capacityOptions,
+    ISearchCache searchCache,
     ILogger<SimulationEngine> logger)
 {
     /// <summary>Seats are sold on trips departing within this window.</summary>
@@ -142,6 +144,8 @@ public sealed class SimulationEngine(
             {
                 await db.SaveChangesAsync(ct);
                 sold += tripSold;
+                // Search results are cached for a few seconds with the segment loads they were built with.
+                searchCache.InvalidateTrip(trip.Id);
             }
             catch (DbUpdateConcurrencyException)
             {

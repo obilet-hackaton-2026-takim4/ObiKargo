@@ -24,6 +24,12 @@ public sealed class SearchController(ITripSearchService search) : ControllerBase
             ModelState.AddModelError(nameof(query.Kg), "Kg veya desi değerlerinden en az biri sıfırdan büyük olmalıdır.");
         }
 
+        // Date is a value type, so a missing parameter binds to DateOnly.MinValue and [Required] cannot catch it.
+        if (query.Date == default)
+        {
+            ModelState.AddModelError(nameof(query.Date), "Gün gereklidir.");
+        }
+
         if (query.FromCityId == query.ToCityId)
         {
             ModelState.AddModelError(nameof(query.ToCityId), "Kalkış ve varış ili aynı olamaz.");
