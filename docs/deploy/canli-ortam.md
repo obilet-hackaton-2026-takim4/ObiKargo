@@ -7,7 +7,7 @@ ObiKargo tek bir sunucuda çalışır: `obikargo.co` (müşteri sitesi) ve `admi
 | Ne | Nerede |
 | --- | --- |
 | Sunucu | makina2: Oracle Cloud, ARM (aarch64), Ubuntu 22.04, kullanıcı `ubuntu`. Taylan'ın `~/.ssh/config` dosyasında `taylanmakine` olarak kayıtlı. Başkası erişmek istiyorsa Taylan'dan anahtar ekletir |
-| Adresler | `https://obikargo.co`, `https://admin.obikargo.co`. Sağlık: `https://obikargo.co/health` |
+| Adresler | `https://obikargo.co`, `https://admin.obikargo.co`. Sağlık: `https://obikargo.co/health`. API dokümantasyonu: `https://obikargo.co/swagger` |
 | Giriş yolu | Cloudflare Tunnel: tünel `obikargo-production` (`8bc9f014-0d50-4e13-89e4-4cd65cf357d3`). DNS'te `obikargo.co` ve `admin.obikargo.co`, proxied `CNAME` ile `<tünel-no>.cfargotunnel.com` adresini gösterir. Sunucuda gelen port açık değil; `api`, `web` ve `admin` yalnız `127.0.0.1` üzerinde dinler |
 | Dağıtım | `.github/workflows/deploy.yml`. Sunucudaki self-hosted runner `obikargo-makina2`, etiket `obikargo-prod` |
 | Uygulama | `~/ObiKargo`: Docker Compose projesi `obikargo`, profil `full` |
@@ -17,11 +17,14 @@ ObiKargo tek bir sunucuda çalışır: `obikargo.co` (müşteri sitesi) ve `admi
 
 ```
 Tarayıcı → Cloudflare → tünel → cloudflared (kapsayıcı) ┬─ /health            → api:8080
+                                                          ├─ /swagger, /openapi → api:8080  (dokümantasyon)
                                                           ├─ obikargo.co       → web:80    (nginx, /api/ → api:8080)
                                                           └─ admin.obikargo.co → admin:80  (nginx, /api/ → api:8080)
 ```
 
-Yönlendirme kuralları Cloudflare'da durur (tünel yapılandırması). `/api` dışındaki her şey arayüzün nginx'ine gider; bu yüzden `/swagger` ve `/openapi/v1.json` canlı adresten erişilemez.
+Yönlendirme kuralları Cloudflare'da durur (tünel yapılandırması). `/api` dışındaki her şey arayüzün nginx'ine gider; iki istisna doğrudan API'ye gider: `/health` ve `/swagger` ile `/openapi/`. API dokümantasyonu `https://obikargo.co/swagger`, belge `https://obikargo.co/openapi/v1.json`. İkisi de herkese açık.
+
+API, tünelin ve nginx'in ilettiği `X-Forwarded-Proto` ve `X-Forwarded-Host` başlıklarını okur (`UseForwardedHeaders`); bu yüzden belge kendini `https://obikargo.co/` olarak tanıtır ve Swagger'daki "Try it out" aynı origin'e çağrı yapar.
 
 `docker-compose.yml` yerel geliştirme içindir. Sunucuda ayrıca `docker-compose.server.yml` yüklenir; sunucudaki `.env` bunu `COMPOSE_FILE` ile söyler. Bu dosya portları `127.0.0.1`'e bağlar, `cloudflared` servisini ekler, gizli bilgileri zorunlu kılar ve API'yi `Production` olarak çalıştırır. İki dosyanın birlikte geçerli olduğunu `scripts/check-compose.sh` CI'da her push'ta denetler.
 

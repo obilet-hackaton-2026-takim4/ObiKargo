@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -73,6 +74,14 @@ builder.Services.AddSingleton<IEmailSender, LogEmailSender>();
 builder.Services.AddHostedService<SimulationService>();
 
 // ---- HTTP ------------------------------------------------------------------------------------------------------------
+// Behind the live proxy (Cloudflare Tunnel, the UIs' nginx) the public scheme and host arrive in X-Forwarded-* headers.
+// The container is not reachable directly, so every caller is treated as a trusted proxy.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 builder.Services
     .AddControllers()
     .AddJsonOptions(o =>
@@ -147,6 +156,8 @@ builder.Services.AddOpenApi(options =>
 
 var app = builder.Build();
 
+// First, so everything after it sees the public scheme and host.
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 

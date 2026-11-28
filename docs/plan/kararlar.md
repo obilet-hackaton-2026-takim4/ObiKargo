@@ -4,6 +4,7 @@ Sözleşmeyi, şemayı ya da iş bölümünü etkileyen her karar buraya tek sat
 
 | Tarih | Karar | Kim |
 | --- | --- | --- |
+| 2026-11-28 | Canlıda API dokümantasyonu herkese açık: `https://obikargo.co/swagger` ve `https://obikargo.co/openapi/v1.json`. API, ters vekilin ilettiği `X-Forwarded-Proto` ve `X-Forwarded-Host` başlıklarını okur; belge kendini çağrılan origin olarak tanıtır. Sözleşme dosyası değişmedi. | Taylan |
 | 2026-11-28 | Canlı ortam: `obikargo.co` (müşteri sitesi), `admin.obikargo.co` (panel), `https://obikargo.co/health`. Sunucuya giriş yalnız Cloudflare Tunnel ile, gelen port açılmaz. `main`'e her push otomatik dağıtılır (sunucudaki self-hosted runner; PR açılmaz). Canlıda veritabanı Azure SQL Edge (ARM'da yerel); SQL Server'ın ARM imajı yok. Bkz. `docs/deploy/canli-ortam.md`. | Taylan |
 | 2026-11-28 | C4 manuel durum geçişleri sözleşmedeki setle sınırlı: `ReadyForPickup → Delivered`, `Paid`/`Accepted → Cancelled`. `InTransit` ve `ReadyForPickup` simülasyondan gelir; `LoadedOnBus` elle işaretlenmez. | Taylan |
 | 2026-11-28 | MCP ucu "zaman kalırsa" katmanında. Destek botu MCP olmadan, backend içindeki doğrudan araç çağrısıyla çalışır. | Tufan |
