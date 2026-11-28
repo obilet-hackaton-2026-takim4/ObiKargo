@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Cold backup of the live database volume. Runs from cron on the server; see docs/deploy/canli-ortam.md.
+#
+# The database image ships no sqlcmd, and a file copy of running database files is not consistent, so the
+# stack is stopped for the few seconds the archive takes and started again afterwards, whatever happens
+# in between.
+#
+#   backup-db.sh               take a backup now
+#   KEEP_DAYS=7 backup-db.sh   keep one week of backups (default: 14)
+set -euo pipefail
+
+app_dir="${APP_DIR:-$HOME/ObiKargo}"
+backup_dir="${BACKUP_DIR:-$HOME/obikargo-backups}"
+keep_days="${KEEP_DAYS:-14}"
+image="${ARCHIVE_IMAGE:-alpine:3.20}"
+
+cd "$app_dir"
+test -f docker-compose.yml || { echo "ERROR: $app_dir/docker-compose.yml is missing; is this the deploy directory?" >&2; exit 1; }
+mkdir -p "$backup_dir"
+chmod 700 "$backup_dir"
+
+db_container="$(docker compose ps -q db)"
+[ -n "$db_container" ] || { echo "ERROR: the db container was not found." >&2; exit 1; }
+volume="$(docker inspect "$db_container" --format '{{range .Mounts}}{{if eq .Destination "/var/opt/mssql"}}{{.Name}}{{end}}{{end}}')"
+[ -n "$volume" ] || { echo "ERROR: the data volume of the db container was not found." >&2; exit 1; }
+
+start_stack() { docker compose --progress quiet --profile full up -d >/dev/null 2>&1 || echo "ERROR: the stack could not be started again; do it by hand: cd $app_dir && docker compose --profile full up -d" >&2; }
+trap start_stack EXIT
+
+started=$(date +%s)
+file="$backup_dir/obikargo-db-$(date -u +%Y%m%dT%H%M%SZ).tar.gz"
+
+# SQL Server needs time to shut down cleanly; give it a minute before Docker would kill it.
+docker compose --progress quiet stop -t 60 api db >/dev/null 2>&1
+docker run --rm -q -v "$volume":/data:ro -v "$backup_dir":/backup "$image" tar -C /data -czf "/backup/$(basename "$file")" .
+
+# An archive that is empty or unreadable is worse than no archive: check it before keeping it.
+size="$(wc -c < "$file" | tr -d ' ')"
+entries="$(docker run --rm -q -v "$backup_dir":/backup:ro "$image" sh -c "tar -tzf '/backup/$(basename "$file")' | wc -l")"
+if [ "$size" -lt 1000000 ] || [ "$entries" -lt 5 ]; then
+  rm -f "$file"
+  echo "ERROR: the archive is not usable (size=$size bytes, entries=$entries); it was removed." >&2
+  exit 1
+fi
+
+start_stack
+trap - EXIT
+
+find "$backup_dir" -name 'obikargo-db-*.tar.gz' -mtime +"$keep_days" -delete
+echo "$(date -u '+%Y-%m-%dT%H:%M:%SZ') backup ok: $(basename "$file"), $((size / 1048576)) MB, $entries entries, $(( $(date +%s) - started )) s of downtime, kept $keep_days days"

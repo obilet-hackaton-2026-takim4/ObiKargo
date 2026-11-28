@@ -30,7 +30,7 @@ API, tünelin ve nginx'in ilettiği `X-Forwarded-Proto` ve `X-Forwarded-Host` ba
 
 ## Dağıtım
 
-**Otomatik.** `main`'e her push'ta "Deploy" iş akışı çalışır. Önce sunucu yapılandırmasını doğrular (`docker compose config`): eksik gizli bilgi ya da etkide olmayan sunucu dosyası dağıtımı kapsayıcılara dokunmadan durdurur. Sonra kaynağı `~/ObiKargo`'ya kopyalar (`rsync`, `.env` hariç), imajları sunucuda derler, yığını kaldırır ve iki sağlık kontrolü yapar (sunucu içinde `/health`, ardından `https://obikargo.co/health`).
+**Otomatik.** `main`'e her push'ta önce CI çalışır; "Deploy" iş akışı CI'ı başarıyla bitince kendiliğinden başlar (CI kırmızı ya da iptal olmuşsa dağıtım olmaz). Deploy önce sunucu yapılandırmasını doğrular (`docker compose config`): eksik gizli bilgi ya da etkide olmayan sunucu dosyası dağıtımı kapsayıcılara dokunmadan durdurur. Sonra kaynağı `~/ObiKargo`'ya kopyalar (`rsync`, `.env` hariç), imajları sunucuda derler, yığını kaldırır ve iki sağlık kontrolü yapar (sunucu içinde `/health`, ardından `https://obikargo.co/health`).
 
 **Elle ya da geri alma.** Actions → Deploy → Run workflow. `ref` alanına eski bir commit, dal ya da etiket yaz; o sürüm dağıtılır. Veritabanı geri alınmaz: migration'lar yalnız ileri gider.
 
@@ -60,13 +60,35 @@ Hepsinin tek kopyası `~/ObiKargo/.env` (izin 600). Git'e girmez, sohbete yazıl
 | Tünel token (`TUNNEL_TOKEN`) | Yenisi `GET /accounts/<hesap>/cfd_tunnel/<tünel-no>/token` ile alınır; bunu `wrangler` oturumu ya da Account → Cloudflare Tunnel → Edit izinli bir token yapar. `.env`'e yazılır, `docker compose up -d cloudflared` |
 | z.ai anahtarı, SMTP, Sentry | `.env`'te ilgili satır doldurulur, `docker compose up -d api` |
 
+## Yedek
+
+Veritabanının tek kopyası sunucudaki `obikargo_mssql-data` hacminde. `scripts/backup-db.sh` bu hacmi arşivler:
+
+- **Ne zaman:** her gün 04:30'da (Türkiye saati), `ubuntu` kullanıcısının crontab'ından (`crontab -l` ile görünür).
+- **Nereye:** `~/obikargo-backups/obikargo-db-<UTC-tarih-saat>.tar.gz`, 14 gün saklanır. Günlük: `~/obikargo-backups/backup.log`.
+- **Nasıl:** soğuk yedek. Veritabanı imajında `sqlcmd` yoktu ve çalışan veritabanı dosyalarını kopyalamak tutarlı olmaz; bu yüzden `api` ve `db` durdurulur, hacim arşivlenir, yığın geri başlatılır. Arşiv boyutu ve içeriği denetlenir; kullanılamıyorsa silinir. Arada bir hata olsa bile yığın geri başlatılır.
+- **Elle:** `~/ObiKargo/scripts/backup-db.sh`. Saklama süresi: `KEEP_DAYS=7 ~/ObiKargo/scripts/backup-db.sh`.
+
+Yedekler sunucunun kendi diskinde: sunucu kaybolursa yedekler de gider. Dışarıya kopyalamak için `scp -r taylanmakine:~/obikargo-backups .`.
+
+**Geri yükleme** (mevcut veritabanının yerine geçer, önce durdurur):
+
+```bash
+ssh taylanmakine
+cd ~/ObiKargo
+docker compose stop api db
+docker run --rm -v obikargo_mssql-data:/data -v ~/obikargo-backups:/backup:ro alpine:3.20 \
+  sh -c 'find /data -mindepth 1 -delete && tar -C /data -xzf /backup/obikargo-db-<UTC-tarih-saat>.tar.gz'
+docker compose --profile full up -d
+```
+
 ## Sınırlar
 
 - Canlıda veritabanı Azure SQL Edge'tir (Microsoft'un desteği sona ermiş; ARM'da yerel, boşta yaklaşık 0,5 GB, en fazla 2 GB). Yerelde SQL Server 2022 vardır. İkisi aynı motor ailesi ama aynı sürüm değil; migration'ları olan A kolusu bilsin.
 - Sunucu başka projelerla paylaşılıyor. Kapsayıcı logları sınırlandırılmıştır (`max-size 10m`, 3 dosya). Her dağıtımdan sonra etiketsiz imajlar temizlenir.
 - Runner `ubuntu` kullanıcısıyla ve parolasız `sudo` ile çalışır. Repoya yazma erişimi olan herkes sunucuda komut çalıştırabilir.
-- `main` dalı GitHub'da teknik olarak korunmuyor (özel repo, ücretsiz plan) ve PR açılmıyor: doğrudan push ediliyor. CI ile dağıtım aynı anda başlar, yani bozuk bir push dağıtılabilir. Deploy işi kırmızıya dönerse son iyi commit'i elle dağıt.
-- Veritabanının düzenli yedeği yok.
+- `main` dalı GitHub'da teknik olarak korunmuyor (özel repo, ücretsiz plan) ve PR açılmıyor: doğrudan push ediliyor. Dağıtım CI'ın başarısını bekler, ama CI'ı geçen bir commit yine canlıda bozuk olabilir. Deploy işi kırmızıya dönerse son iyi commit'i elle dağıt.
+- API'de ve iki arayüzde hız sınırı yok (C13'ten açık). Güvenlik başlıkları var: API'de `nosniff`, `X-Frame-Options: DENY` ve `Referrer-Policy`; nginx'te ek olarak `Permissions-Policy`.
 
 ## Kurulumda yapılanlar
 
