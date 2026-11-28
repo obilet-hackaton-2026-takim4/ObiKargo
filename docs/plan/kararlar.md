@@ -4,6 +4,8 @@ Sözleşmeyi, şemayı ya da iş bölümünü etkileyen her karar buraya tek sat
 
 | Tarih | Karar | Kim |
 | --- | --- | --- |
+| 2026-11-28 | Kullanıcının rolleri sonradan değiştirilebilir: `PUT /api/admin/users/{id}/roles` (oluşturmadaki sınırlar geçerli; başka firmanın kullanıcısı 404). Rol ya da aktiflik değişince kullanıcının eski token'ı bir sonraki istekte reddedilir (401, yeniden giriş gerekir). | Taylan |
+| 2026-11-28 | Sefer aramasında `date` zorunlu: eksikse 400 (`Date`). Sipariş, pasif firmanın ya da pasif otobüsün seferini reddeder (409 "Bu sefer artık satışta değil"); arama gibi. Simülasyonun koltuk satışı o seferin arama önbelleğini düşürür. | Taylan (A'nın kodunda küçük düzeltme) |
 | 2026-11-28 | Ölçüm öncesi fiyat farkı: `POST /api/admin/shipments/{orderId}/measure/preview` ölçümle aynı yanıtı (`MeasureResponse`) döner, hiçbir şey yazmaz. Aynı kurallar: firma dışı 404, yalnız `Paid` ( değilse 409), kg/desi 400. Panel formu farkı kaydetmeden buradan gösterebilir. | Taylan |
 | 2026-11-28 | Admin paneli arayüzü (tüm ekranlar ve yeni tasarım) Tufan'ın thread'inde yapılıyor. C7 (admin tarafı), C10 ve C11 uçları gerçek: `GET /api/admin/dashboard` (izne göre bölümlenen özet), `GET /api/admin/trips/route-templates`, `PUT /api/admin/companies/{id}`, `PUT /api/admin/users/{id}/active`; talep listesine `search` ve `companyId` filtreleri eklendi. Var olan alan kaldırılmadı. | Tufan |
 | 2026-11-28 | Canlıda API dokümantasyonu herkese açık: `https://obikargo.co/swagger` ve `https://obikargo.co/openapi/v1.json`. API, ters vekilin ilettiği `X-Forwarded-Proto` ve `X-Forwarded-Host` başlıklarını okur; belge kendini çağrılan origin olarak tanıtır. Sözleşme dosyası değişmedi. | Taylan |

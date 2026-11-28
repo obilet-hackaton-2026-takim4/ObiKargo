@@ -1,5 +1,7 @@
 # A kolu: çekirdek (Tufan)
 
+> Durum (2026-11-28 akşamı, denetim): A1–A8 tamam ve canlıda (örnek veri kaldırıldı). Açık: alıcıya e-posta (sözleşmede alan yok), eşzamanlılık yolunun gerçek motor üzerinde sınamamış olması. Aşağıdaki metin başlangıçtaki plandır.
+
 Önce `00-ortak.md` dosyasını oku. Bu kol müşteri akışının iş mantığının, şemanın ve simülasyonun sahibidir.
 
 ## Senin alanın

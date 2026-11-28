@@ -24,6 +24,13 @@ public sealed class SetUserActiveRequest
     public bool? IsActive { get; set; }
 }
 
+public sealed class SetUserRolesRequest
+{
+    /// <summary>Replaces every role of the user with these. The limits that apply when creating a user apply here too.</summary>
+    [Required, MinLength(1)]
+    public List<string> Roles { get; set; } = [];
+}
+
 public sealed record RoleDto(int Id, string Name, bool IsSiteLevel, IReadOnlyList<string> Permissions);
 
 public sealed class CreateAdminUserRequest
@@ -145,6 +152,51 @@ public sealed class UsersController(
         }
 
         user.IsActive = request.IsActive!.Value;
+        await db.SaveChangesAsync(ct);
+        return Ok(await Project(db.AdminUsers.Where(u => u.Id == user.Id)).SingleAsync(ct));
+    }
+
+    /// <summary>
+    /// Replaces a user's roles. Company users can only change users of their own company, another company's user is
+    /// a 404 like a missing one, and a site-level role can never be given to a company user.
+    /// </summary>
+    [HttpPut("users/{id:int}/roles")]
+    [ProducesResponseType<AdminUserDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<AdminUserDto>> SetRoles(int id, [FromBody] SetUserRolesRequest request, CancellationToken ct)
+    {
+        var companyId = currentUser.ScopeCompanyId(null);
+        var user = await db.AdminUsers
+            .Include(u => u.Roles)
+            .FirstOrDefaultAsync(u => u.Id == id && (companyId == null || u.CompanyId == companyId), ct);
+        if (user is null)
+        {
+            return this.NotFoundProblem("Kullanıcı bulunamadı", "Bu kullanıcıya ait bir kayıt yok.");
+        }
+
+        var roleNames = request.Roles.Select(r => r.Trim()).Where(r => r.Length > 0).Distinct().ToList();
+        var roles = await db.Roles.Where(r => roleNames.Contains(r.Name)).ToListAsync(ct);
+        if (roles.Count != roleNames.Count || roles.Count == 0)
+        {
+            ModelState.AddModelError(nameof(request.Roles), "Geçerli bir rol seçin.");
+        }
+        else if (user.CompanyId is null && roles.Any(r => !r.IsSiteLevel))
+        {
+            ModelState.AddModelError(nameof(request.Roles), "Firmaya bağlı olmayan kullanıcıya yalnızca site rolleri verilebilir.");
+        }
+        else if (user.CompanyId is not null && roles.Any(r => r.IsSiteLevel))
+        {
+            ModelState.AddModelError(nameof(request.Roles), "Firma kullanıcısına site yöneticisi rolü verilemez.");
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return ValidationProblem(ModelState);
+        }
+
+        user.Roles.Clear();
+        user.Roles.AddRange(roles.Select(r => new AdminUserRole { RoleId = r.Id }));
         await db.SaveChangesAsync(ct);
         return Ok(await Project(db.AdminUsers.Where(u => u.Id == user.Id)).SingleAsync(ct));
     }

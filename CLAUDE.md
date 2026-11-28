@@ -53,7 +53,7 @@ Demo admin kullanıcıları `docs/plan/00-ortak.md` içinde.
 6. **Firma kullanıcısı yalnızca kendi firmasını görür.** Firmaya ait veri okuyan her admin sorgusu `ICurrentUser.ScopeCompanyId(...)` üzerinden geçer. Başka firmanın kaydı için yanıt 404'tür.
 7. **Zaman UTC saklanır ve UTC taşınır.** "Gün" kavramı (arama tarihi, günlük rapor) Türkiye günüdür: `Common/IstanbulTime`. Arayüz saatleri Türkiye saatiyle gösterir.
 8. **Gizli bilgi commit edilmez.** Anahtarlar `.env` ve GitHub secret'larından gelir. `.env.example` yalnızca yer tutucu içerir.
-9. **`SampleData` geçicidir.** Bir uç gerçek veriye bağlanınca ilgili metodu ve `TODO(...)` yorumunu sil.
+9. **Örnek veri yok.** Hiçbir uç sabit örnek yanıt dönmez (eski `SampleData` silindi). Yeni bir uç gerçek veriyle ya da açık bir hatayla gelir.
 10. **Küçük commit, yeşil CI.** PR açılmaz, doğrudan `main`'e push edilir. Push'tan önce yerelde `dotnet test api/ObiKargo.slnx` ve `npm run lint && npm run build` (web, admin) çalıştır. `main`'e her push canlıya dağıtılır; kırık bir `main` üç kişiyi ve canlı ortamı birden durdurur. Canlı ortam: `docs/deploy/canli-ortam.md`.
 11. **Kesme sırasına uy.** Omurga bitmeden tamamlayıcıya, tamamlayıcı bitmeden cilaya geçme. "Zaman kalırsa" işlerine (mobil, ek satış, MCP) ancak 2. kontrol noktasından sonra başlanır.
 

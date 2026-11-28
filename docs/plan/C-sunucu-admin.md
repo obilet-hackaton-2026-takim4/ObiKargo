@@ -10,20 +10,17 @@
 
 Entity ve migration'a dokunmazsın. Alan gerekiyorsa Tufan'dan iste.
 
-## Hazır olanlar
+## Durum (2026-11-28 akşamı)
 
-- Giriş ve yetki gerçek: JWT, izin anahtarları, `[HasPermission]`, `[SiteAdminOnly]`, `ICurrentUser.ScopeCompanyId`.
-- Tüm admin uçları doğru şekil ve doğru yetkiyle duruyor ama `SampleData` döndürüyor (`TODO(C)`).
-- Admin paneli iskeleti: giriş, oturum, izne göre menü ve rota koruması (`src/navigation/menu.ts` tek kaynak), her ekran için yer tutucu sayfa.
-- `docker-compose.yml`: SQL Server + API. `--profile full` ile web (8081) ve admin (8082) nginx imajları.
-- CI: `api`, `web`, `admin` işleri her PR'da çalışır. Elle tetiklenen `deploy.yml` taslağı.
-- `IEmailSender` arayüzü ve yalnızca log yazan uygulaması. `LlmOptions`, `SmtpOptions`.
+Canlı ortam ayakta ve her push'ta dağıtılıyor; ayrıntı ve müdahale: `docs/deploy/canli-ortam.md`.
 
-Canlı ortamın kurulumu ve müdahalesi: `docs/deploy/canli-ortam.md`. Planın gerisi (C2'den itibaren) geçerli.
+- C1–C13 tamam: canlı ortam, kargo hareketleri, ölçüm (kaydetmeden fark önizleme ucu dahil), durum güncelleme, sefer/otobüs/tarife, canlı destek (z.ai, araçlar, yedek yol), destek talepleri, Sentry, e-posta, rapor, firma/kullanıcı (rol değiştirme ucu dahil), otomatik dağıtım, hız sınırı, güvenlik başlıkları, günlük yedek.
+- C14 (MCP) başlanmadı, "zaman kalırsa".
 
-C1 ve C12'deki iki varsayım değişti, geçerli olan kararlar şunlar:
+Planla değişen üç varsayım (geçerli olan kararlar):
+
 - Ters vekil (Caddy ya da nginx) yerine Cloudflare Tunnel: sunucuda gelen port açılmaz.
-- SSH ile deploy ve deploy key yerine sunucuda self-hosted GitHub Actions runner: organizasyon deploy key'leri kapatmış.
+- SSH ile deploy ve deploy key yerine sunucuda self-hosted GitHub Actions runner: organizasyon deploy key'leri kapatmış. Deploy yalnız CI başarılıysa çalışır.
 - Sunucu ARM olduğu için canlıda veritabanı SQL Server değil Azure SQL Edge (aynı motor ailesi): SQL Server emülasyonda açılmıyor. Yerelde SQL Server 2022 kalır.
 
 ## İşler
@@ -78,7 +75,7 @@ C1 ve C12'deki iki varsayım değişti, geçerli olan kararlar şunlar:
 
 ### Cila
 
-**C12. Otomatik dağıtım.** `deploy.yml`: `main`'e birleşince sunucuya SSH ile bağlan, çek, `docker compose --profile full up -d --build`. Secret'lar: `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`. iOS için Actions işi eklenmez.
+**C12. Otomatik dağıtım.** `deploy.yml`: `main`'e birleşince sunucuya SSH ile bağlan, çek, `docker compose --profile full up -d --build`. Sunucudaki self-hosted runner üzerinde; CI başarılıysa çalışır. iOS için Actions işi eklenmez.
 
 **C13. Sağlamlaştırma.** Genel hız sınırı, güvenlik başlıkları, `/swagger` canlıda kapalı ya da korumalı, veritabanı için günlük yedek betiği.
 

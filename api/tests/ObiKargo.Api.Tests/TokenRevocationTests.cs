@@ -37,6 +37,27 @@ public class TokenRevocationTests(ApiFactory factory) : IClassFixture<ApiFactory
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/admin/trips")).StatusCode);
     }
 
+    [Fact]
+    public async Task Changing_the_users_roles_invalidates_the_old_token()
+    {
+        var client = await SignInAsync();
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/admin/trips")).StatusCode);
+
+        // The company admin is made a mere staff member behind the API's back.
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var staffRoleId = await db.Roles.Where(r => r.Name == RoleNames.CompanyStaff).Select(r => r.Id).SingleAsync();
+            var user = await db.AdminUsers.Include(u => u.Roles).SingleAsync(u => u.Email == DbSeeder.CompanyAdminEmail);
+            user.Roles.Clear();
+            user.Roles.Add(new AdminUserRole { RoleId = staffRoleId });
+            await db.SaveChangesAsync();
+        }
+
+        // A staff member may not list trips on the admin endpoint, and the old token still claims that permission.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/admin/trips")).StatusCode);
+    }
+
     private async Task<HttpClient> SignInAsync()
     {
         var client = factory.CreateClient();

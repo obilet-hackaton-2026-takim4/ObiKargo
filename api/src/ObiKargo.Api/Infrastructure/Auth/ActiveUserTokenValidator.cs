@@ -34,6 +34,23 @@ public static class ActiveUserTokenValidator
         if (isActive != true)
         {
             context.Fail("The user no longer exists or is not active.");
+            return;
+        }
+
+        // Permissions travel inside the token. A user whose roles changed since it was issued signs in again,
+        // instead of keeping the old permissions until the token expires.
+        var granted = principal!.FindAll(AuthClaims.Permission).Select(claim => claim.Value).ToHashSet(StringComparer.Ordinal);
+        var current = (await db.AdminUserRoles
+            .AsNoTracking()
+            .Where(link => link.AdminUserId == userId)
+            .SelectMany(link => link.Role.Permissions)
+            .Select(link => link.Permission.Key)
+            .Distinct()
+            .ToListAsync(context.HttpContext.RequestAborted)).ToHashSet(StringComparer.Ordinal);
+
+        if (!granted.SetEquals(current))
+        {
+            context.Fail("The user's permissions have changed since the token was issued.");
         }
     }
 }

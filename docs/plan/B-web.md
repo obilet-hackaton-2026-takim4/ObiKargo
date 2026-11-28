@@ -1,5 +1,7 @@
 # B kolu: web ve mobil (Hakan)
 
+> Durum (2026-11-28 akşamı, denetim): B1–B10 büyük ölçüde tamam ve canlıda. Açık: SEO dosyalarındaki yer tutucu alan adı (`obikargo.example`) ve örnek yasal metinler. Aşağıdaki metin başlangıçtaki plandır.
+
 Önce `00-ortak.md` dosyasını oku. Bu kol müşterinin gördüğü her şeyin sahibidir: tasarım, akış, metinler, responsive davranış.
 
 ## Senin alanın
