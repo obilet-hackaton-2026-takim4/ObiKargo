@@ -297,7 +297,8 @@ public sealed class SimulationEngine(
                 return;
             }
 
-            var acceptedAt = Min(now, order.FromStop.DepartureAt!.Value - AcceptedBeforeDeparture);
+            // Never before the order itself: a parcel booked less than 45 min before departure is accepted on booking.
+            var acceptedAt = Max(order.CreatedAt, Min(now, order.FromStop.DepartureAt!.Value - AcceptedBeforeDeparture));
             await reservations.ApplyMeasurementAsync(order.Id, order.Cargo.DeclaredKg, order.Cargo.DeclaredDesi, ct);
 
             order.Cargo.MeasuredAt = acceptedAt;
@@ -495,4 +496,6 @@ public sealed class SimulationEngine(
     }
 
     private static DateTime Min(DateTime a, DateTime b) => a <= b ? a : b;
+
+    private static DateTime Max(DateTime a, DateTime b) => a >= b ? a : b;
 }
