@@ -73,6 +73,9 @@ function ShipmentHeader({ detail }: { detail: ShipmentDetail }) {
           {shipment.trackingNumber}
         </h1>
         <StatusBadge status={shipment.status} label={shipment.statusText} />
+        {shipment.isInsured && (
+          <Badge className="bg-emerald-50 text-emerald-700 ring-emerald-200">Sigortalı</Badge>
+        )}
       </div>
       <p className="mt-1 text-sm text-slate-500">
         {shipment.companyName} · {shipment.fromCity} → {shipment.toCity}
@@ -181,6 +184,20 @@ export function ShipmentDetailPage() {
                   <span className="font-normal text-slate-500">Henüz ölçülmedi</span>
                 ) : (
                   formatMeasurement(shipment.actualKg, shipment.actualDesi)
+                )}
+              </InfoRow>
+              <InfoRow label="Sigorta">
+                {detail.insurance.length === 0 ? (
+                  <span className="font-normal text-slate-500">Yok</span>
+                ) : (
+                  <ul className="space-y-0.5">
+                    {detail.insurance.map((line) => (
+                      <li key={line.code}>
+                        {line.name}
+                        <span className="ml-2 text-xs font-normal text-slate-500">{formatMoney(line.fee)}</span>
+                      </li>
+                    ))}
+                  </ul>
                 )}
               </InfoRow>
               <InfoRow label="Toplam tutar">{formatMoney(shipment.totalPrice)}</InfoRow>

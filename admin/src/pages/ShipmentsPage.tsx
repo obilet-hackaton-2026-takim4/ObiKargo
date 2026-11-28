@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api, getErrorMessage } from '../api/client'
 import type { Company, Paged, ShipmentListItem } from '../api/types'
 import { useAuth } from '../auth/useAuth'
+import { Badge } from '../components/Badge'
 import { ErrorNotice } from '../components/ErrorNotice'
 import { PageHeader } from '../components/PageHeader'
 import { Pagination } from '../components/Pagination'
@@ -259,7 +260,12 @@ export function ShipmentsPage() {
                           </Link>
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
-                          <StatusBadge status={shipment.status} label={shipment.statusText} />
+                          <span className="flex items-center gap-1.5">
+                            <StatusBadge status={shipment.status} label={shipment.statusText} />
+                            {shipment.isInsured && (
+                              <Badge className="bg-emerald-50 text-emerald-700 ring-emerald-200">Sigortalı</Badge>
+                            )}
+                          </span>
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap text-slate-700">{shipment.companyName}</td>
                         <td className="px-4 py-3 whitespace-nowrap">
