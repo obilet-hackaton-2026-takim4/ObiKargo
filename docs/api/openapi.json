@@ -219,7 +219,7 @@
                 "tags": [
                     "Public - Search"
                 ],
-                "summary": "Trips on the given day that pass through both cities in the right order and still have room for the parcel\non every segment in between, cheapest first.",
+                "summary": "Trips on the given day that pass through both cities in the right order and still have room for the parcel\non every segment in between, ordered by departure from the boarding stop.",
                 "operationId": "Search_Search",
                 "parameters": [
                     {

@@ -1,0 +1,192 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using ObiKargo.Api.Data;
+using ObiKargo.Api.Domain;
+using ObiKargo.Api.Domain.Capacity;
+using ObiKargo.Api.Domain.Pricing;
+using ObiKargo.Api.Features.Search;
+
+namespace ObiKargo.Api.Features.Orders;
+
+/// <inheritdoc />
+public sealed class OrderBookingService(
+    AppDbContext db,
+    IOptions<CapacityOptions> capacityOptions,
+    TimeProvider clock,
+    ILogger<OrderBookingService> logger) : IOrderBookingService
+{
+    /// <summary>The first try plus one retry after a <c>TripSegment.RowVersion</c> conflict.</summary>
+    private const int MaxAttempts = 2;
+
+    private const string Currency = "TRY";
+
+    public async Task<BookingResult> BookAsync(BookingRequest request, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.Kg < 0m || request.Desi < 0m || (request.Kg == 0m && request.Desi == 0m))
+        {
+            throw new ArgumentException("Kg and desi must not be negative and at least one must be greater than zero.", nameof(request));
+        }
+
+        // The SQL Server provider retries on transient failures, which only works with user transactions when the
+        // whole unit of work runs inside the execution strategy.
+        var strategy = db.Database.CreateExecutionStrategy();
+        for (var attempt = 1; attempt <= MaxAttempts; attempt++)
+        {
+            var result = await strategy.ExecuteAsync(token => TryBookAsync(request, token), ct);
+            if (result is not null)
+            {
+                if (result.Succeeded)
+                {
+                    // Outside the execution strategy and after the commit, so a retried attempt never sends twice.
+                    // TODO(A6): send confirmation e-mail via IEmailSender (a failure must not undo the order; log it).
+                    // TODO(A7): evict search cache for this trip/day.
+                }
+
+                return result;
+            }
+
+            logger.LogInformation(
+                "Segment load of trip {TripId} changed while booking (attempt {Attempt} of {MaxAttempts}).",
+                request.TripId, attempt, MaxAttempts);
+        }
+
+        return BookingResult.Failure(BookingError.NoCapacity);
+    }
+
+    /// <summary>One attempt in its own transaction. Returns null on a concurrency conflict (nothing was written).</summary>
+    private async Task<BookingResult?> TryBookAsync(BookingRequest request, CancellationToken ct)
+    {
+        // A previous attempt (or a transient-failure retry of the strategy) may have left tracked entities behind.
+        db.ChangeTracker.Clear();
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        var now = clock.GetUtcNow().UtcDateTime;
+
+        var trip = await db.Trips
+            .Include(t => t.Stops)
+            .Include(t => t.Segments)
+            .Include(t => t.Bus).ThenInclude(b => b.BusModel)
+            .SingleOrDefaultAsync(t => t.Id == request.TripId, ct);
+        if (trip is null)
+        {
+            return BookingResult.Failure(BookingError.TripNotFound);
+        }
+
+        var journey = TripJourney.Create(trip, request.FromStopId, request.ToStopId);
+        if (journey is null)
+        {
+            return BookingResult.Failure(BookingError.InvalidStops);
+        }
+
+        if (trip.Status != TripStatus.Scheduled || journey.From.DepartureAt is not { } boardingAt || boardingAt <= now)
+        {
+            return BookingResult.Failure(BookingError.TripNotBookable);
+        }
+
+        var tariff = await db.Tariffs
+            .AsNoTracking()
+            .Where(t => t.CompanyId == trip.CompanyId && t.IsActive && t.ValidFrom <= now)
+            .OrderByDescending(t => t.ValidFrom)
+            .ThenByDescending(t => t.Id)
+            .FirstOrDefaultAsync(ct);
+        if (tariff is null)
+        {
+            logger.LogWarning("Company {CompanyId} has no active tariff; trip {TripId} cannot be booked.", trip.CompanyId, trip.Id);
+            return BookingResult.Failure(BookingError.TripNotBookable);
+        }
+
+        if (!journey.FreeCapacity(capacityOptions.Value).CanFit(request.Kg, request.Desi))
+        {
+            return BookingResult.Failure(BookingError.NoCapacity);
+        }
+
+        // The segments are tracked, so SaveChanges checks their RowVersion: a concurrent booking or the simulation job
+        // changing the same rows makes this attempt fail with DbUpdateConcurrencyException instead of overbooking.
+        foreach (var segment in journey.Segments)
+        {
+            segment.CargoKg += request.Kg;
+            segment.CargoDesi += request.Desi;
+        }
+
+        var rates = new TariffRates(tariff.BaseFee, tariff.PricePerUnit, tariff.PricePerUnitKm);
+        var distanceKm = journey.DistanceKm;
+        var price = PriceCalculator.Calculate(rates, request.Kg, request.Desi, distanceKm);
+        var trackingNumber = await TrackingNumberGenerator.GenerateAsync(db, now, ct);
+
+        var order = new Order
+        {
+            TrackingNumber = trackingNumber,
+            Customer = new Customer
+            {
+                FullName = request.SenderFullName,
+                Phone = request.SenderPhone,
+                Email = request.SenderEmail,
+                CreatedAt = now,
+            },
+            CompanyId = trip.CompanyId,
+            TripId = trip.Id,
+            FromStopId = journey.From.Id,
+            ToStopId = journey.To.Id,
+            Status = OrderStatus.Paid,
+            ReceiverFullName = request.ReceiverFullName,
+            ReceiverPhone = request.ReceiverPhone,
+            DeclaredPrice = price,
+            TotalPrice = price,
+            TariffBaseFee = rates.BaseFee,
+            TariffPricePerUnit = rates.PricePerUnit,
+            TariffPricePerUnitKm = rates.PricePerUnitKm,
+            DistanceKm = distanceKm,
+            KvkkAcceptedAt = now,
+            TermsAcceptedAt = now,
+            IsSimulated = request.IsSimulated,
+            CreatedAt = now,
+            Cargo = new Cargo
+            {
+                DeclaredKg = request.Kg,
+                DeclaredDesi = request.Desi,
+                Description = request.Description,
+            },
+            Payments =
+            [
+                new Payment
+                {
+                    Type = PaymentType.Charge,
+                    Status = PaymentStatus.Succeeded,
+                    Amount = price,
+                    CardLast4 = request.CardLast4,
+                    CreatedAt = now,
+                },
+            ],
+            Events =
+            [
+                new ShipmentEvent
+                {
+                    Type = ShipmentEventType.OrderCreated,
+                    StationId = null,
+                    OccurredAt = now,
+                    Note = "Ödeme alındı.",
+                },
+            ],
+        };
+        db.Orders.Add(order);
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await tx.RollbackAsync(ct);
+            db.ChangeTracker.Clear();
+            return null;
+        }
+
+        logger.LogInformation(
+            "Order {OrderId} ({TrackingNumber}) booked on trip {TripId}: {Kg} kg, {Desi} desi, {Price} {Currency}, simulated={IsSimulated}.",
+            order.Id, trackingNumber, trip.Id, request.Kg, request.Desi, price, Currency, request.IsSimulated);
+
+        return BookingResult.Success(new OrderConfirmation(order.Id, trackingNumber, price, Currency, nameof(OrderStatus.Paid)));
+    }
+}

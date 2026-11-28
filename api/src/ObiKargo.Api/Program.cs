@@ -10,6 +10,7 @@ using ObiKargo.Api.Data;
 using ObiKargo.Api.Data.Seed;
 using ObiKargo.Api.Domain;
 using ObiKargo.Api.Domain.Capacity;
+using ObiKargo.Api.Features;
 using ObiKargo.Api.Features.Simulation;
 using ObiKargo.Api.Infrastructure.Auth;
 using ObiKargo.Api.Infrastructure.Email;
@@ -61,6 +62,9 @@ builder.Services
         };
     });
 builder.Services.AddAuthorization(options => options.AddObiKargoPolicies());
+
+// ---- Customer funnel (workstream A) -----------------------------------------------------------------------------------
+builder.Services.AddCoreFeatures();
 
 // ---- Infrastructure owned by workstream C (replace the placeholders there) --------------------------------------------
 builder.Services.AddSingleton<IEmailSender, LogEmailSender>();

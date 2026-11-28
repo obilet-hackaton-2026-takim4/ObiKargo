@@ -66,9 +66,13 @@ public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     public async Task Search_returns_the_contract_shape()
     {
         var client = factory.CreateClient();
+        var cities = await client.GetFromJsonAsync<List<CityDto>>("/api/public/cities");
+        var istanbul = cities!.Single(c => c.Name == "İstanbul").Id;
+        var ankara = cities!.Single(c => c.Name == "Ankara").Id;
+        var tomorrow = IstanbulTime.LocalDate(DateTime.UtcNow).AddDays(1);
 
         var results = await client.GetFromJsonAsync<List<TripSearchResult>>(
-            "/api/public/trips/search?fromCityId=1&toCityId=2&date=2026-12-01&kg=12&desi=18");
+            $"/api/public/trips/search?fromCityId={istanbul}&toCityId={ankara}&date={tomorrow:yyyy-MM-dd}&kg=12&desi=18");
 
         Assert.NotEmpty(results!);
         Assert.All(results!, r => Assert.True(r.Stops.Count >= 2));
