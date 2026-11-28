@@ -1,8 +1,8 @@
-# ObiKargo - hackathon project. Replace the host placeholder before going live.
+# ObiKargo - hackathon project. Live host: https://obikargo.co. Keep the disallowed paths in sync with src/router.tsx.
 User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /odeme
 Disallow: /siparis/
 
-Sitemap: https://obikargo.example/sitemap.xml
+Sitemap: https://obikargo.co/sitemap.xml
