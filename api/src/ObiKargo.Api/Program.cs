@@ -9,6 +9,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using Sentry;
+using Sentry.AspNetCore;
 using ObiKargo.Api.Data;
 using ObiKargo.Api.Data.Seed;
 using ObiKargo.Api.Domain;
@@ -24,6 +26,15 @@ using ObiKargo.Api.Infrastructure.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
+
+// ---- Observability (workstream C, C8) ----------------------------------------------------------------------------------
+// Sentry is fully off while Sentry:Dsn is empty; filling it (server .env: SENTRY_DSN) turns on errors, traces and
+// metrics. No personal data (e-mail, phone, card) is ever attached.
+builder.WebHost.UseSentry(options =>
+{
+    // No personal data (e-mail, phone, card) is ever attached; request bodies are not read by default.
+    options.SendDefaultPii = false;
+});
 
 // ---- Options -------------------------------------------------------------------------------------------------------
 builder.Services.Configure<JwtOptions>(config.GetSection(JwtOptions.SectionName));
