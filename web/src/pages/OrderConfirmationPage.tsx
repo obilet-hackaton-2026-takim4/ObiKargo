@@ -1,4 +1,4 @@
-import { Check, Copy, MapPinned, PackageOpen, PackageSearch, Plus } from 'lucide-react'
+import { Check, Copy, MapPinned, PackageOpen, PackageSearch, Plus, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import CheckoutSteps from '../components/CheckoutSteps'
@@ -63,6 +63,8 @@ export default function OrderConfirmationPage() {
   const { trackingNumber = '' } = useParams()
   const location = useLocation()
   const order = isOrderConfirmationState(location.state) ? location.state.order : null
+  // A history entry from before insurance existed has no `insurance` field.
+  const insurance = Array.isArray(order?.insurance) ? order.insurance : []
 
   return (
     <div className="container-page max-w-3xl py-6 sm:py-10">
@@ -96,6 +98,15 @@ export default function OrderConfirmationPage() {
             <p className="mt-4 text-sm text-slate-600">
               Ödenen tutar:{' '}
               <strong className="text-slate-900">{formatPrice(order.totalPrice, order.currency)}</strong>
+            </p>
+          ) : null}
+          {insurance.length > 0 ? (
+            <p className="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm text-slate-600">
+              <span className="badge bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200">
+                <ShieldCheck className="size-3.5" aria-hidden="true" />
+                Sigortalı
+              </span>
+              {insurance.map((line) => line.name).join(', ')}
             </p>
           ) : null}
 

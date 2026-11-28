@@ -1,4 +1,4 @@
-import { Ban, Bus, Check, Clock, PackageSearch, Ruler, Search } from 'lucide-react'
+import { Ban, Bus, Check, Clock, PackageSearch, Ruler, Search, ShieldCheck } from 'lucide-react'
 import type { FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useTracking } from '../api/queries'
@@ -78,6 +78,7 @@ function TrackingSummary({ tracking }: { tracking: TrackingResult }) {
   const { cargo } = tracking
   const isMeasured = cargo.actualKg !== null && cargo.actualDesi !== null
   const isCancelled = tracking.status === 'Cancelled'
+  const isInsured = tracking.insurance.length > 0
 
   return (
     <section className="card animate-fade-in overflow-hidden p-0 sm:p-0" aria-labelledby="tracking-status">
@@ -95,10 +96,18 @@ function TrackingSummary({ tracking }: { tracking: TrackingResult }) {
               {tracking.statusText}
             </h2>
           </div>
-          <span className="badge bg-white text-slate-700 ring-1 ring-slate-200">
-            <Bus className="size-3.5 text-brand-600" aria-hidden="true" />
-            {tracking.companyName}
-          </span>
+          <div className="flex flex-wrap gap-2">
+            {isInsured ? (
+              <span className="badge bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200">
+                <ShieldCheck className="size-3.5" aria-hidden="true" />
+                Sigortalı
+              </span>
+            ) : null}
+            <span className="badge bg-white text-slate-700 ring-1 ring-slate-200">
+              <Bus className="size-3.5 text-brand-600" aria-hidden="true" />
+              {tracking.companyName}
+            </span>
+          </div>
         </div>
         {isCancelled ? null : <StageProgress status={tracking.status} />}
       </div>
@@ -142,6 +151,17 @@ function TrackingSummary({ tracking }: { tracking: TrackingResult }) {
               : 'Teslimde ölçülecek'}
           </dd>
         </div>
+        {isInsured ? (
+          <div className="bg-white p-4 sm:col-span-2 sm:px-6">
+            <dt className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+              <ShieldCheck className="size-3.5" aria-hidden="true" />
+              Sigorta
+            </dt>
+            <dd className="mt-1 font-bold text-slate-900">
+              {tracking.insurance.map((line) => line.name).join(', ')}
+            </dd>
+          </div>
+        ) : null}
         {cargo.priceDifference !== null && cargo.priceDifference !== 0 ? (
           <div className={`p-4 sm:col-span-2 sm:px-6 ${cargo.priceDifference > 0 ? 'bg-amber-50' : 'bg-emerald-50'}`}>
             <dt className="text-xs font-semibold text-slate-600">

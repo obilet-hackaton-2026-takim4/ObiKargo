@@ -23,6 +23,11 @@ export type TripSearchResult = Schemas['TripSearchResult']
 export type CreateOrderRequest = Schemas['CreateOrderRequest']
 export type CreateOrderResponse = Schemas['OrderConfirmation']
 
+/** Insurance a customer can add at checkout (GET /api/public/insurance-options). */
+export type InsuranceOption = Schemas['InsuranceOptionDto']
+/** Insurance bought with an order, as the confirmation and tracking responses carry it. */
+export type OrderInsurance = Schemas['OrderInsuranceLine']
+
 export type TrackingEvent = Schemas['TrackingEvent']
 export type TrackingResult = Schemas['TrackingResult']
 

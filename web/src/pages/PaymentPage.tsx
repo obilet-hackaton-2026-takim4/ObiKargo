@@ -1,11 +1,22 @@
-import { CreditCard, FileCheck2, Lock, Package, Receipt, User, UserRoundCheck, type LucideIcon } from 'lucide-react'
-import type { ChangeEvent, FormEvent, ReactNode } from 'react'
+import {
+  CreditCard,
+  FileCheck2,
+  Lock,
+  Package,
+  Receipt,
+  ShieldCheck,
+  User,
+  UserRoundCheck,
+  type LucideIcon,
+} from 'lucide-react'
+import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { useCreateOrder } from '../api/queries'
+import { useCreateOrder, useInsuranceOptions } from '../api/queries'
 import { ApiError } from '../api/client'
 import type { CreateOrderRequest } from '../api/types'
 import CheckoutSteps from '../components/CheckoutSteps'
 import CompanyAvatar from '../components/CompanyAvatar'
+import InsurancePicker from '../components/InsurancePicker'
 import MeasurementNotice from '../components/MeasurementNotice'
 import Notice from '../components/Notice'
 import PageHeader from '../components/PageHeader'
@@ -71,6 +82,8 @@ export default function PaymentPage() {
   const location = useLocation()
   const navigate = useNavigate()
   const createOrder = useCreateOrder()
+  const insuranceOptions = useInsuranceOptions()
+  const [selectedInsurance, setSelectedInsurance] = useState<string[]>([])
 
   // The selected trip arrives via router state from /seferler; it is missing on a direct visit.
   const checkout = isCheckoutState(location.state) ? location.state : null
@@ -109,6 +122,17 @@ export default function PaymentPage() {
   }
   const cardNumberError = fieldError(['payment.cardnumber', 'cardnumber'])
   const acceptancesError = fieldError(['acceptances'])
+  const insuranceError = fieldError(['insurance'])
+
+  // Display only: the API adds the same fixed fees and returns the charged total.
+  const chosenInsurance = (insuranceOptions.data ?? []).filter((option) => selectedInsurance.includes(option.code))
+  const totalPrice = trip.price + chosenInsurance.reduce((sum, option) => sum + option.fee, 0)
+
+  function toggleInsurance(code: string) {
+    setSelectedInsurance((current) =>
+      current.includes(code) ? current.filter((item) => item !== code) : [...current, code],
+    )
+  }
   const isNoCapacity = orderError?.status === 409
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -144,6 +168,7 @@ export default function PaymentPage() {
         cargoTerms: data.get('acceptCargoTerms') === 'on',
         measurementDifference: data.get('acceptMeasurementDifference') === 'on',
       },
+      insurance: chosenInsurance.map((option) => option.code),
     }
 
     createOrder.mutate(order, {
@@ -231,10 +256,25 @@ export default function PaymentPage() {
                 {formatNumber(kg)} kg · {formatNumber(desi)} desi
               </dd>
             </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-slate-500">Kargo ücreti</dt>
+              <dd className="font-semibold tabular-nums">{formatPrice(trip.price, trip.currency)}</dd>
+            </div>
+            {chosenInsurance.map((option) => (
+              <div key={option.code} className="flex justify-between gap-4">
+                <dt className="flex min-w-0 items-center gap-1.5 text-slate-500">
+                  <ShieldCheck className="size-4 shrink-0 text-emerald-600" aria-hidden="true" />
+                  {option.name}
+                </dt>
+                <dd className="font-semibold whitespace-nowrap tabular-nums">
+                  +{formatPrice(option.fee, option.currency)}
+                </dd>
+              </div>
+            ))}
             <div className="flex items-baseline justify-between gap-4 border-t border-slate-100 pt-3">
               <dt className="font-semibold text-slate-900">Toplam</dt>
               <dd className="text-2xl font-extrabold text-slate-900 tabular-nums">
-                {formatPrice(trip.price, trip.currency)}
+                {formatPrice(totalPrice, trip.currency)}
               </dd>
             </div>
           </dl>
@@ -352,6 +392,14 @@ export default function PaymentPage() {
               </p>
             </div>
           </FormSection>
+
+          <InsurancePicker
+            options={insuranceOptions.data}
+            isLoading={insuranceOptions.isPending}
+            selected={selectedInsurance}
+            onToggle={toggleInsurance}
+            error={insuranceError}
+          />
 
           <FormSection icon={CreditCard} title="Kart bilgileri">
             <div className="sm:col-span-2">
@@ -487,7 +535,7 @@ export default function PaymentPage() {
               <Lock className="size-5" aria-hidden="true" />
               {createOrder.isPending
                 ? 'Sipariş oluşturuluyor…'
-                : `${formatPrice(trip.price, trip.currency)} öde ve siparişi tamamla`}
+                : `${formatPrice(totalPrice, trip.currency)} öde ve siparişi tamamla`}
             </button>
           </div>
         </form>

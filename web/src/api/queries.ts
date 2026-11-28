@@ -6,6 +6,7 @@ import type {
   CreateOrderResponse,
   CreateTicketRequest,
   CreateTicketResponse,
+  InsuranceOption,
   SupportChatRequest,
   SupportChatResponse,
   TrackingResult,
@@ -16,6 +17,7 @@ import type {
 /** Central query key factory, so invalidation and caching stay consistent. */
 export const queryKeys = {
   cities: ['cities'] as const,
+  insuranceOptions: ['insurance-options'] as const,
   tripSearch: (params: TripSearchParams) => ['trips', 'search', params] as const,
   tracking: (trackingNumber: string) => ['tracking', trackingNumber] as const,
 }
@@ -25,6 +27,15 @@ export function useCities() {
     queryKey: queryKeys.cities,
     queryFn: ({ signal }) => apiGet<City[]>('/api/public/cities', { signal }),
     // The city list practically never changes during a session.
+    staleTime: Infinity,
+  })
+}
+
+/** Insurance offered at checkout; a fixed list, so it is fetched once per session. */
+export function useInsuranceOptions() {
+  return useQuery({
+    queryKey: queryKeys.insuranceOptions,
+    queryFn: ({ signal }) => apiGet<InsuranceOption[]>('/api/public/insurance-options', { signal }),
     staleTime: Infinity,
   })
 }
