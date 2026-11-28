@@ -1,11 +1,17 @@
 # Checks the live site every 15 minutes. There is no external monitor and no webhook: a failed run is the alert.
 #
-# ALERT PATH. When a SCHEDULED run fails, GitHub mails the "workflow failed" notification. It goes to one
+# ALERT PATH. A failed SCHEDULED run makes GitHub mail its "workflow failed" notification. That goes to one
 # account, not to every repository admin: the user who created this workflow (the author of the commit that
-# adds this file) or, once someone else edits the cron line below, to that editor. That account gets the mail
-# only while its own notification settings (github.com/settings/notifications, "Actions") are not set to
-# "Don't notify". A run started by hand mails whoever started it. The job name and the step names carry the
-# site and the URL, so the mail says which address is down.
+# adds this file) or, once someone else edits the cron line, to that editor, and only while that account's
+# own notification settings (github.com/settings/notifications, "Actions") are not "Don't notify". A run
+# started by hand mails whoever started it. The job and step names carry the site and the URL, so the mail
+# says which address is down.
+#
+# COST. The repository is private and the organization is on GitHub Free: 2,000 hosted-runner minutes a
+# month, shared with CI, and every job bills at least one whole minute (GitHub rounds up). One run of this
+# workflow is therefore one minute, so "*/15" alone is 96 minutes a day, 2,880 a month. Once the included
+# minutes are used up and no payment method is on file, GitHub blocks hosted jobs: CI stops, Deploy waits
+# for CI, and this check stops with them. Lower the cadence before that gets close.
 #
 # A deploy restarts the stack for some seconds. A run that overlaps a deploy can fail without an incident;
 # look at the "Deploy" workflow history before treating a failure as one.
