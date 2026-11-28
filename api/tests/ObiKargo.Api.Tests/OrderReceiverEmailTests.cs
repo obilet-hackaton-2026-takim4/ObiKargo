@@ -112,8 +112,13 @@ public class OrderReceiverEmailTests(OrderReceiverEmailTests.Fixture fixture) : 
     private static async Task<JsonElement> JsonAsync(HttpResponseMessage response) =>
         await response.Content.ReadFromJsonAsync<JsonElement>();
 
-    /// <summary>Everything from the details table on: what both copies must share.</summary>
-    private static string Details(string body) => body[body.IndexOf("<table", StringComparison.Ordinal)..];
+    /// <summary>The details table only, as plain text: what both copies must share.</summary>
+    private static string Table(string body)
+    {
+        var text = WebUtility.HtmlDecode(body);
+        var start = text.IndexOf("<table", StringComparison.Ordinal);
+        return text[start..(text.IndexOf("</table>", StringComparison.Ordinal) + "</table>".Length)];
+    }
 
     [Fact]
     public async Task Order_with_a_receiver_email_sends_each_of_them_a_copy_written_for_them()
@@ -145,9 +150,22 @@ public class OrderReceiverEmailTests(OrderReceiverEmailTests.Fixture fixture) : 
             senderCopy.HtmlBody[senderCopy.HtmlBody.IndexOf("<p>", StringComparison.Ordinal)..]);
         Assert.DoesNotContain("size ObiKargo ile bir kargo gönderdi", senderCopy.HtmlBody);
 
-        // ... and everything else is the same in both: subject, tracking number, route, price and the notes.
-        Assert.Equal(senderCopy.Subject, receiverCopy.Subject);
-        Assert.Equal(Details(senderCopy.HtmlBody), Details(receiverCopy.HtmlBody));
+        // ... and the table carries the same details for both, except that the drop-off station is named from the
+        // reader's side: the sender brings the parcel there, the receiver gets it from there.
+        Assert.Equal(
+            Table(senderCopy.HtmlBody),
+            Table(receiverCopy.HtmlBody).Replace("Gönderildiği istasyon", "Teslim edeceğiniz istasyon"));
+
+        // The closing lines speak to the reader too. The sender is told to bring the parcel and how a price
+        // difference is settled; the receiver, who brings nothing and pays nothing, is told where to collect it.
+        Assert.Contains("teslim istasyonuna getirin", senderCopy.HtmlBody);
+        Assert.Contains("tartılıp ölçülür", senderCopy.HtmlBody);
+        Assert.DoesNotContain("teslim istasyonuna getirin", receiverCopy.HtmlBody);
+        Assert.DoesNotContain("tartılıp ölçülür", receiverCopy.HtmlBody);
+        Assert.Contains("varış istasyonuna ulaştığında oradan teslim alabilirsiniz", receiverText);
+
+        Assert.Equal($"ObiKargo siparişiniz alındı: {confirmation.TrackingNumber}", senderCopy.Subject);
+        Assert.Equal($"Size ObiKargo ile bir kargo gönderildi: {confirmation.TrackingNumber}", receiverCopy.Subject);
     }
 
     [Theory]
