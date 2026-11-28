@@ -14,7 +14,10 @@
       content="ObiKargo ile kargonuzu şehirler arası otobüs seferlerinin boş bagaj kapasitesinde gönderin. Sefer arayın, otobüsünüzü seçin, takip numaranızla gönderinizi izleyin."
     />
 
-    <!-- Open Graph. Absolute URLs use the live host. TODO: add og:image once a share image exists. -->
+    <!-- Open Graph. Absolute URLs use the live host. TODO: add og:image once a share image exists.
+         useDocumentMeta.ts rewrites og:url per page, next to the <link rel="canonical"> it adds.
+         There is deliberately no static canonical here: index.html is served for every route, so
+         a fixed one would name the home page on every deep link. -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="ObiKargo" />
     <meta property="og:locale" content="tr_TR" />
