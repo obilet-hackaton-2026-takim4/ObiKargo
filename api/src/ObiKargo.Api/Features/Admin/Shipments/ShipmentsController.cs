@@ -202,34 +202,15 @@ public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUse
         [FromBody] MeasureRequest request,
         CancellationToken ct)
     {
-        if (request.ActualKg <= 0 && request.ActualDesi <= 0)
+        if (ValidateMeasureRequest(request) is { } invalid)
         {
-            ModelState.AddModelError(nameof(request.ActualKg), "Kg veya desi değerlerinden en az biri sıfırdan büyük olmalıdır.");
-            return ValidationProblem(ModelState);
+            return invalid;
         }
 
-        // The company scope comes first: another company's order is indistinguishable from a missing one.
-        var companyId = currentUser.ScopeCompanyId(null);
-        var order = await db.Orders
-            .Where(o => o.Id == orderId && (companyId == null || o.CompanyId == companyId))
-            .Include(o => o.Cargo)
-            .Include(o => o.Events)
-            .Include(o => o.Payments)
-            .Include(o => o.FromStop).ThenInclude(s => s.Station)
-            .FirstOrDefaultAsync(ct);
-        if (order is null)
+        var (error, order) = await FindMeasurableOrderAsync(orderId, ct);
+        if (error is not null)
         {
-            return ShipmentNotFound();
-        }
-
-        // Only a paid, not-yet-measured order can be measured; a second attempt therefore also lands here (409).
-        if (order.Status != OrderStatus.Paid)
-        {
-            return Problem(
-                statusCode: StatusCodes.Status409Conflict,
-                title: "Ölçüm yapılamaz",
-                detail: $"Bu gönderi {TrackingTexts.Status(order.Status)} durumunda; ölçüm yalnızca " +
-                    $"'{TrackingTexts.Status(OrderStatus.Paid)}' durumundaki gönderilere yapılabilir.");
+            return error;
         }
 
         var rates = new TariffRates(order.TariffBaseFee, order.TariffPricePerUnit, order.TariffPricePerUnitKm);
@@ -282,6 +263,83 @@ public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUse
         }, ct);
 
         return Ok(response);
+    }
+
+    /// <summary>
+    /// The price difference a measurement with these values would produce, worked out with the measurement's rules
+    /// and the order's own tariff copy. Nothing is written, so a form can show it before the clerk saves.
+    /// </summary>
+    [HttpPost("{orderId:int}/measure/preview")]
+    [HasPermission(Permissions.ShipmentsMeasure)]
+    [ProducesResponseType<MeasureResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<MeasureResponse>> PreviewMeasure(
+        int orderId,
+        [FromBody] MeasureRequest request,
+        CancellationToken ct)
+    {
+        if (ValidateMeasureRequest(request) is { } invalid)
+        {
+            return invalid;
+        }
+
+        var (error, order) = await FindMeasurableOrderAsync(orderId, ct);
+        if (error is not null)
+        {
+            return error;
+        }
+
+        var settlement = PriceCalculator.Settle(
+            new TariffRates(order.TariffBaseFee, order.TariffPricePerUnit, order.TariffPricePerUnitKm),
+            order.Cargo.DeclaredKg, order.Cargo.DeclaredDesi, request.ActualKg, request.ActualDesi, order.DistanceKm);
+
+        return new MeasureResponse(order.Id, order.DeclaredPrice, settlement.ActualPrice, settlement.Difference, settlement.Kind.ToString());
+    }
+
+    private ActionResult? ValidateMeasureRequest(MeasureRequest request)
+    {
+        if (request.ActualKg > 0 || request.ActualDesi > 0)
+        {
+            return null;
+        }
+
+        ModelState.AddModelError(nameof(request.ActualKg), "Kg veya desi değerlerinden en az biri sıfırdan büyük olmalıdır.");
+        return ValidationProblem(ModelState);
+    }
+
+    /// <summary>
+    /// The order inside the caller's company scope, if it can still be measured. Another company's order answers 404
+    /// exactly like a missing one. Only a paid, not-yet-measured order qualifies; a second measurement therefore
+    /// lands here too (409).
+    /// </summary>
+    private async Task<(ActionResult? Error, Order Order)> FindMeasurableOrderAsync(int orderId, CancellationToken ct)
+    {
+        // The company scope comes first: another company's order is indistinguishable from a missing one.
+        var companyId = currentUser.ScopeCompanyId(null);
+        var order = await db.Orders
+            .Where(o => o.Id == orderId && (companyId == null || o.CompanyId == companyId))
+            .Include(o => o.Cargo)
+            .Include(o => o.Events)
+            .Include(o => o.Payments)
+            .Include(o => o.FromStop).ThenInclude(s => s.Station)
+            .FirstOrDefaultAsync(ct);
+        if (order is null)
+        {
+            return (ShipmentNotFound(), null!);
+        }
+
+        if (order.Status != OrderStatus.Paid)
+        {
+            return (Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "Ölçüm yapılamaz",
+                detail: $"Bu gönderi {TrackingTexts.Status(order.Status)} durumunda; ölçüm yalnızca " +
+                    $"'{TrackingTexts.Status(OrderStatus.Paid)}' durumundaki gönderilere yapılabilir."), null!);
+        }
+
+        return (null, order);
     }
 
     /// <summary>

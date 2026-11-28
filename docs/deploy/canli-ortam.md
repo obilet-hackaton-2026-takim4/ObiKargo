@@ -56,6 +56,7 @@ Hepsinin tek kopyası `~/ObiKargo/.env` (izin 600). Git'e girmez, sohbete yazıl
 | --- | --- |
 | Panel kullanıcılarının parolaları | Görmek için: `grep SEED_ ~/ObiKargo/.env`. Parolalar yalnız veritabanı ilk doldurulurken uygulanır; sonradan `.env`'i değiştirmek mevcut kullanıcıları etkilemez. Bir kullanıcının parolasını değiştirmek için panelde kullanıcı yönetimi gerekir (C11) |
 | JWT imzalama anahtarı | `.env`'te `JWT_SIGNING_KEY`'i değiştir ve `docker compose up -d api`. Tüm panel oturumları düşer |
+| Pasife alınan kullanıcı | Token'ın süresini beklemez: kullanıcı pasife alınmışsa ya da silinmişse token'ı taşıyan her istek 401 alır |
 | SQL Server `sa` parolası | Hacim ilk oluşturulurken uygulanır. Sonradan `.env`'i değiştirmek veritabanı parolasını değiştirmez |
 | Tünel token (`TUNNEL_TOKEN`) | Yenisi `GET /accounts/<hesap>/cfd_tunnel/<tünel-no>/token` ile alınır; bunu `wrangler` oturumu ya da Account → Cloudflare Tunnel → Edit izinli bir token yapar. `.env`'e yazılır, `docker compose up -d cloudflared` |
 | z.ai anahtarı, SMTP, Sentry | `.env`'te ilgili satır doldurulur, `docker compose up -d api` |
@@ -88,7 +89,8 @@ docker compose --profile full up -d
 - Sunucu başka projelerla paylaşılıyor. Kapsayıcı logları sınırlandırılmıştır (`max-size 10m`, 3 dosya). Her dağıtımdan sonra etiketsiz imajlar temizlenir.
 - Runner `ubuntu` kullanıcısıyla ve parolasız `sudo` ile çalışır. Repoya yazma erişimi olan herkes sunucuda komut çalıştırabilir.
 - `main` dalı GitHub'da teknik olarak korunmuyor (özel repo, ücretsiz plan) ve PR açılmıyor: doğrudan push ediliyor. Dağıtım CI'ın başarısını bekler, ama CI'ı geçen bir commit yine canlıda bozuk olabilir. Deploy işi kırmızıya dönerse son iyi commit'i elle dağıt.
-- API'de ve iki arayüzde hız sınırı yok (C13'ten açık). Güvenlik başlıkları var: API'de `nosniff`, `X-Frame-Options: DENY` ve `Referrer-Policy`; nginx'te ek olarak `Permissions-Policy`.
+- Hız sınırı (C13): API genelinde istemci başına dakikada 300 istek, giriş ucu 10, genel destek uçları 30. Aşan isteğe 429, Türkçe `problem+json` ve `Retry-After` dönüyor. Ayar `RateLimit:*` (`RateLimit__Enabled=false` ile kapanır). İstemci IP'si Cloudflare'in `CF-Connecting-IP` başlığından okunur.
+- Güvenlik başlıkları var: API'de `nosniff`, `X-Frame-Options: DENY` ve `Referrer-Policy`; nginx'te ek olarak `Permissions-Policy`.
 
 ## Kurulumda yapılanlar
 
