@@ -107,7 +107,7 @@ docker compose --profile full up -d
 - Runner `ubuntu` kullanıcısıyla ve parolasız `sudo` ile çalışır. Repoya yazma erişimi olan herkes sunucuda komut çalıştırabilir.
 - `main` dalı GitHub'da teknik olarak korunmuyor (özel repo, ücretsiz plan) ve PR açılmıyor: doğrudan push ediliyor. Dağıtım CI'ın başarısını bekler, ama CI'ı geçen bir commit yine canlıda bozuk olabilir. Deploy işi kırmızıya dönerse son iyi commit'i elle dağıt.
 - Hız sınırı (C13): API genelinde istemci başına dakikada 300 istek, giriş ucu 10, genel destek uçları 30. Aşan isteğe 429, Türkçe `problem+json` ve `Retry-After` dönüyor. Ayar `RateLimit:*` (`RateLimit__Enabled=false` ile kapanır). İstemci IP'si Cloudflare'in `CF-Connecting-IP` başlığından okunur.
-- Güvenlik başlıkları var: API'de `nosniff`, `X-Frame-Options: DENY` ve `Referrer-Policy`; nginx'te ek olarak `Permissions-Policy`.
+- Güvenlik başlıkları var: API'de `nosniff`, `X-Frame-Options: DENY` ve `Referrer-Policy`; nginx'te ek olarak `Permissions-Policy`. Her yanıtta ayrıca `Strict-Transport-Security: max-age=31536000; includeSubDomains` var (HSTS): tarayıcı bir yıl boyunca `obikargo.co`'yu ve alt alan adlarını yalnız HTTPS üzerinden açar. `obikargo.co` altına düz HTTP ile yayımlanan bir adres bu yüzden tarayıcılarda açılmaz.
 
 ## Kurulumda yapılanlar
 
