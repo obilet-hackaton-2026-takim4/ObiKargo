@@ -1,11 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using ObiKargo.Api.Data;
 using ObiKargo.Api.Domain;
+using ObiKargo.Api.Features.Search;
 
 namespace ObiKargo.Api.Features.Orders;
 
 /// <inheritdoc />
-public sealed class ReservationService(AppDbContext db) : IReservationService
+public sealed class ReservationService(AppDbContext db, ISearchCache searchCache) : IReservationService
 {
     public async Task ApplyMeasurementAsync(int orderId, decimal actualKg, decimal actualDesi, CancellationToken ct = default)
     {
@@ -71,5 +72,8 @@ public sealed class ReservationService(AppDbContext db) : IReservationService
                 .SetProperty(s => s.CargoKg, s => s.CargoKg + deltaKg < 0m ? 0m : s.CargoKg + deltaKg)
                 .SetProperty(s => s.CargoDesi, s => s.CargoDesi + deltaDesi < 0m ? 0m : s.CargoDesi + deltaDesi),
                 ct);
+
+        // The free capacity shown by search changed; do not serve it from the cache.
+        searchCache.InvalidateTrip(order.TripId);
     }
 }

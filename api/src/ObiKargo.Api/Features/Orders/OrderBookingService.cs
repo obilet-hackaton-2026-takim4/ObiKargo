@@ -5,6 +5,7 @@ using ObiKargo.Api.Domain;
 using ObiKargo.Api.Domain.Capacity;
 using ObiKargo.Api.Domain.Pricing;
 using ObiKargo.Api.Features.Search;
+using ObiKargo.Api.Infrastructure.Email;
 
 namespace ObiKargo.Api.Features.Orders;
 
@@ -13,6 +14,8 @@ public sealed class OrderBookingService(
     AppDbContext db,
     IOptions<CapacityOptions> capacityOptions,
     TimeProvider clock,
+    ISearchCache searchCache,
+    IEmailSender emailSender,
     ILogger<OrderBookingService> logger) : IOrderBookingService
 {
     /// <summary>The first try plus one retry after a <c>TripSegment.RowVersion</c> conflict.</summary>
@@ -39,8 +42,11 @@ public sealed class OrderBookingService(
                 if (result.Succeeded)
                 {
                     // Outside the execution strategy and after the commit, so a retried attempt never sends twice.
-                    // TODO(A6): send confirmation e-mail via IEmailSender (a failure must not undo the order; log it).
-                    // TODO(A7): evict search cache for this trip/day.
+                    searchCache.InvalidateTrip(request.TripId);
+                    if (!request.IsSimulated)
+                    {
+                        await SendConfirmationAsync(result.Confirmation!.OrderId, ct);
+                    }
                 }
 
                 return result;
@@ -52,6 +58,29 @@ public sealed class OrderBookingService(
         }
 
         return BookingResult.Failure(BookingError.NoCapacity);
+    }
+
+    /// <summary>The order is already committed: a failing e-mail is logged and never undoes it.</summary>
+    private async Task SendConfirmationAsync(int orderId, CancellationToken ct)
+    {
+        try
+        {
+            var order = await db.Orders
+                .AsNoTracking()
+                .AsSplitQuery()
+                .Include(o => o.Customer)
+                .Include(o => o.Company)
+                .Include(o => o.Cargo)
+                .Include(o => o.FromStop).ThenInclude(s => s.Station).ThenInclude(s => s.District).ThenInclude(d => d.City)
+                .Include(o => o.ToStop).ThenInclude(s => s.Station).ThenInclude(s => s.District).ThenInclude(d => d.City)
+                .SingleAsync(o => o.Id == orderId, ct);
+
+            await emailSender.SendAsync(OrderConfirmationEmail.Build(order), ct);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Confirmation e-mail for order {OrderId} could not be sent.", orderId);
+        }
     }
 
     /// <summary>One attempt in its own transaction. Returns null on a concurrency conflict (nothing was written).</summary>

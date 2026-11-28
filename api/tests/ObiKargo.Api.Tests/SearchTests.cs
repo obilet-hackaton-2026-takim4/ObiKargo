@@ -44,6 +44,15 @@ public class SearchTests(SearchTests.Fixture fixture) : IClassFixture<SearchTest
         return result;
     }
 
+    private void InvalidateSearchCache(params int[] tripIds)
+    {
+        var cache = fixture.Factory.Services.GetRequiredService<ISearchCache>();
+        foreach (var tripId in tripIds)
+        {
+            cache.InvalidateTrip(tripId);
+        }
+    }
+
     private Task<int> CityIdAsync(string name) =>
         WithDbAsync(db => db.Cities.Where(c => c.Name == name).Select(c => c.Id).SingleAsync());
 
@@ -169,6 +178,8 @@ public class SearchTests(SearchTests.Fixture fixture) : IClassFixture<SearchTest
             segment.CargoKg = entity.Bus.BusModel.LuggageCapacityKg - segment.SoldSeats * options.PassengerLuggageKg - 5m;
             return 0;
         });
+        // Written behind the services' back, so drop the cached search the way the booking flow does.
+        InvalidateSearchCache(trip.TripId);
 
         var tooBig = await SearchAsync("İstanbul", "Ankara", day, kg: 6m, desi: 1m);
         Assert.DoesNotContain(tooBig, r => r.TripId == trip.TripId);
@@ -206,6 +217,7 @@ public class SearchTests(SearchTests.Fixture fixture) : IClassFixture<SearchTest
             (await db.Trips.SingleAsync(t => t.Id == departed)).Status = TripStatus.Departed;
             return 0;
         });
+        InvalidateSearchCache(cancelled, departed);
 
         var after = await SearchAsync("İstanbul", "Kocaeli", day);
         Assert.DoesNotContain(after, r => r.TripId == cancelled || r.TripId == departed);

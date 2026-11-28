@@ -10,6 +10,8 @@ public static class CoreFeatures
 {
     public static IServiceCollection AddCoreFeatures(this IServiceCollection services)
     {
+        services.AddOptions<SearchOptions>().BindConfiguration(SearchOptions.SectionName);
+        services.AddSingleton<ISearchCache, SearchCache>();
         services.AddScoped<ITripSearchService, TripSearchService>();
         services.AddScoped<IOrderBookingService, OrderBookingService>();
         services.AddScoped<IReservationService, ReservationService>();
