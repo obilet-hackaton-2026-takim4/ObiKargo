@@ -78,6 +78,8 @@ builder.Services
             ValidateIssuerSigningKey = true,
             ClockSkew = TimeSpan.FromMinutes(1),
         };
+        // A deactivated user must lose access at once, not when the token expires.
+        options.Events = new JwtBearerEvents { OnTokenValidated = ActiveUserTokenValidator.RejectInactiveAsync };
     });
 builder.Services.AddAuthorization(options => options.AddObiKargoPolicies());
 
