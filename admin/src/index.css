@@ -3,25 +3,33 @@
 /*
  * Design tokens of the admin panel.
  *
- * `brand-*` is the same teal as the customer site (web/src/index.css), so both apps read as one product.
- * `ink-*` is the dark navy of the sidebar and the login hero.
+ * `brand-*` (deep blue) and `accent-*` (delivery orange) are copied from the customer site (web/src/index.css), so both
+ * apps read as one product. `ink-*` is the dark navy of the sidebar and the login hero.
  * The `indigo-*` scale is mapped onto `brand-*` so older screens written with indigo classes follow the theme;
  * write `brand-*` in new code.
  */
 @theme {
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
-  --color-brand-50: oklch(98.4% 0.014 180.72);
-  --color-brand-100: oklch(95.3% 0.051 180.801);
-  --color-brand-200: oklch(91% 0.096 180.426);
-  --color-brand-300: oklch(85.5% 0.138 181.071);
-  --color-brand-400: oklch(77.7% 0.152 181.912);
-  --color-brand-500: oklch(70.4% 0.14 182.503);
-  --color-brand-600: oklch(60% 0.118 184.704);
-  --color-brand-700: oklch(51.1% 0.096 186.391);
-  --color-brand-800: oklch(43.7% 0.078 188.216);
-  --color-brand-900: oklch(38.6% 0.063 188.416);
-  --color-brand-950: oklch(27.7% 0.046 192.524);
+  --color-brand-50: #eff5ff;
+  --color-brand-100: #dbe8fe;
+  --color-brand-200: #bfd5fe;
+  --color-brand-300: #93b8fd;
+  --color-brand-400: #608ffa;
+  --color-brand-500: #3b6cf6;
+  --color-brand-600: #2554eb;
+  --color-brand-700: #1d42d8;
+  --color-brand-800: #1e37af;
+  --color-brand-900: #1b2f7d;
+  --color-brand-950: #121d4a;
+  --color-accent-50: #fff6ed;
+  --color-accent-100: #ffead4;
+  --color-accent-200: #fed1a8;
+  --color-accent-300: #fdb071;
+  --color-accent-400: #fb8a3c;
+  --color-accent-500: #f26a14;
+  --color-accent-600: #cf4a0e;
+  --color-accent-700: #ab3a0d;
 
   --color-indigo-50: var(--color-brand-50);
   --color-indigo-100: var(--color-brand-100);
@@ -34,12 +42,12 @@
   --color-indigo-800: var(--color-brand-900);
   --color-indigo-900: var(--color-brand-950);
 
-  --color-ink-700: oklch(32% 0.035 240);
-  --color-ink-800: oklch(25% 0.03 240);
-  --color-ink-900: oklch(20% 0.027 240);
-  --color-ink-950: oklch(16% 0.024 240);
+  --color-ink-700: oklch(32% 0.05 265);
+  --color-ink-800: oklch(25% 0.045 265);
+  --color-ink-900: oklch(20% 0.04 265);
+  --color-ink-950: oklch(16.5% 0.035 265);
 
-  --color-canvas: oklch(97.6% 0.004 220);
+  --color-canvas: oklch(97.8% 0.004 255);
 }
 
 @layer base {
@@ -49,7 +57,6 @@
 
   body {
     @apply bg-canvas font-sans text-slate-900 antialiased;
-    font-feature-settings: 'cv11', 'ss01';
   }
 
   button:not(:disabled),
@@ -70,6 +77,11 @@
 
   .btn-primary {
     @apply bg-brand-700 text-white shadow-sm hover:bg-brand-800;
+  }
+
+  /* Delivery orange: the one main call to action of a screen, as on the customer site. */
+  .btn-accent {
+    @apply bg-accent-600 text-white shadow-sm hover:bg-accent-700 focus-visible:outline-accent-600;
   }
 
   .btn-secondary {

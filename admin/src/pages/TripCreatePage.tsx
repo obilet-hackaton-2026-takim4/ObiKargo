@@ -387,7 +387,7 @@ export function TripCreatePage() {
               </p>
             )}
 
-            <button type="submit" className="btn btn-primary mt-5 w-full" disabled={!planned || !busId || createMutation.isPending}>
+            <button type="submit" className="btn btn-accent mt-5 w-full" disabled={!planned || !busId || createMutation.isPending}>
               {createMutation.isPending ? 'Oluşturuluyor…' : 'Seferi oluştur'}
             </button>
           </SectionCard>

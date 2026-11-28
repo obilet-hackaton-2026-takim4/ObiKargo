@@ -132,7 +132,7 @@ export function LoginPage() {
               </p>
             )}
 
-            <button type="submit" disabled={loginMutation.isPending} className="btn btn-primary h-11 w-full text-[15px]">
+            <button type="submit" disabled={loginMutation.isPending} className="btn btn-accent h-11 w-full text-[15px]">
               {loginMutation.isPending ? 'Giriş yapılıyor…' : 'Giriş yap'}
             </button>
           </form>
