@@ -126,6 +126,10 @@ jobs:
         run: ./scripts/check-compose.sh
       - name: Lint
         run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:latest -color=false
+      # The e-mail Worker's tests need nothing installed: Node is on the runner and the tests have no dependencies.
+      - name: Test (e-mail Worker)
+        working-directory: ops/email-worker
+        run: node --test
 
   docker:
     name: Docker (imaj derlemesi)
