@@ -698,6 +698,7 @@
                 "tags": [
                     "Admin - Users"
                 ],
+                "summary": "Company users see their own company's users; site administrators see everyone (or one company).",
                 "operationId": "Users_List",
                 "parameters": [
                     {
@@ -811,6 +812,133 @@
                                 }
                             }
                         }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/users/{id}/active": {
+            "put": {
+                "tags": [
+                    "Admin - Users"
+                ],
+                "summary": "Activates or deactivates a user. A passive user cannot sign in. Users cannot deactivate themselves.",
+                "operationId": "Users_SetActive",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SetUserActiveRequest"
+                            }
+                        },
+                        "text/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SetUserActiveRequest"
+                            }
+                        },
+                        "application/*+json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SetUserActiveRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminUserDto"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminUserDto"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminUserDto"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -825,6 +953,7 @@
                 "tags": [
                     "Admin - Users"
                 ],
+                "summary": "Roles the current user may assign: company users never see site-level roles.",
                 "operationId": "Users_ListRoles",
                 "responses": {
                     "200": {
@@ -851,6 +980,51 @@
                                     "type": "array",
                                     "items": {
                                         "$ref": "#/components/schemas/RoleDto"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/trips/route-templates": {
+            "get": {
+                "tags": [
+                    "Admin - Trips"
+                ],
+                "summary": "Each route once, in its seeded direction, with real station ids. Routes with an unknown station are skipped.",
+                "operationId": "RouteTemplates_List",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/RouteTemplate"
+                                    }
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/RouteTemplate"
+                                    }
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/RouteTemplate"
                                     }
                                 }
                             }
@@ -1179,6 +1353,23 @@
                         }
                     },
                     {
+                        "name": "search",
+                        "in": "query",
+                        "description": "Matches the ticket number, the tracking number, the name or the e-mail (contains).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "companyId",
+                        "in": "query",
+                        "description": "Site administrators only; ignored for company users.",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    },
+                    {
                         "name": "page",
                         "in": "query",
                         "schema": {
@@ -1196,22 +1387,22 @@
                     }
                 ],
                 "responses": {
-                    "200": {
-                        "description": "OK",
+                    "400": {
+                        "description": "Bad Request",
                         "content": {
                             "text/plain": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/PagedOfTicketDto"
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
                                 }
                             },
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/PagedOfTicketDto"
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
                                 }
                             },
                             "text/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/PagedOfTicketDto"
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
                                 }
                             }
                         }
@@ -1278,6 +1469,26 @@
                             "text/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/TicketDto"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
                                 }
                             }
                         }
@@ -1974,31 +2185,67 @@
                     }
                 ],
                 "responses": {
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/dashboard": {
+            "get": {
+                "tags": [
+                    "Admin - Dashboard"
+                ],
+                "operationId": "Dashboard_Get",
+                "parameters": [
+                    {
+                        "name": "companyId",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    }
+                ],
+                "responses": {
                     "200": {
                         "description": "OK",
                         "content": {
                             "text/plain": {
                                 "schema": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/components/schemas/DailyReportRow"
-                                    }
+                                    "$ref": "#/components/schemas/DashboardSummary"
                                 }
                             },
                             "application/json": {
                                 "schema": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/components/schemas/DailyReportRow"
-                                    }
+                                    "$ref": "#/components/schemas/DashboardSummary"
                                 }
                             },
                             "text/json": {
                                 "schema": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/components/schemas/DailyReportRow"
-                                    }
+                                    "$ref": "#/components/schemas/DashboardSummary"
                                 }
                             }
                         }
@@ -2116,6 +2363,153 @@
                             "text/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/companies/{id}": {
+            "put": {
+                "tags": [
+                    "Admin - Companies"
+                ],
+                "summary": "Renames, changes the phone or (de)activates. A passive company's trips disappear from the search.",
+                "operationId": "Companies_Update",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveCompanyRequest"
+                            }
+                        },
+                        "text/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveCompanyRequest"
+                            }
+                        },
+                        "application/*+json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveCompanyRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CompanyDto"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CompanyDto"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CompanyDto"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ValidationProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            },
+                            "text/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
                                 }
                             }
                         }
@@ -2943,6 +3337,61 @@
                     }
                 }
             },
+            "DashboardSummary": {
+                "required": [
+                    "today",
+                    "shipments",
+                    "trips",
+                    "last7Days",
+                    "openTickets"
+                ],
+                "type": "object",
+                "properties": {
+                    "today": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "shipments": {
+                        "oneOf": [
+                            {
+                                "type": "null"
+                            },
+                            {
+                                "$ref": "#/components/schemas/ShipmentCounts"
+                            }
+                        ]
+                    },
+                    "trips": {
+                        "oneOf": [
+                            {
+                                "type": "null"
+                            },
+                            {
+                                "$ref": "#/components/schemas/TripCounts"
+                            }
+                        ]
+                    },
+                    "last7Days": {
+                        "type": [
+                            "null",
+                            "array"
+                        ],
+                        "items": {
+                            "$ref": "#/components/schemas/DailyReportRow"
+                        },
+                        "description": "Daily report rows for the last seven days, oldest first (reports.view)."
+                    },
+                    "openTickets": {
+                        "type": [
+                            "null",
+                            "integer"
+                        ],
+                        "description": "Open and in-progress support tickets the user can see (tickets.view).",
+                        "format": "int32"
+                    }
+                },
+                "description": "Home screen numbers. Each section is null when the user lacks the permission behind it, so the screen shows only\nwhat the user can open."
+            },
             "DistrictDto": {
                 "required": [
                     "id",
@@ -3159,35 +3608,6 @@
                     }
                 }
             },
-            "PagedOfTicketDto": {
-                "required": [
-                    "items",
-                    "page",
-                    "pageSize",
-                    "totalCount"
-                ],
-                "type": "object",
-                "properties": {
-                    "items": {
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/components/schemas/TicketDto"
-                        }
-                    },
-                    "page": {
-                        "type": "integer",
-                        "format": "int32"
-                    },
-                    "pageSize": {
-                        "type": "integer",
-                        "format": "int32"
-                    },
-                    "totalCount": {
-                        "type": "integer",
-                        "format": "int32"
-                    }
-                }
-            },
             "PagedOfTripListItem": {
                 "required": [
                     "items",
@@ -3327,6 +3747,70 @@
                     }
                 }
             },
+            "RouteTemplate": {
+                "required": [
+                    "key",
+                    "name",
+                    "dwellMinutes",
+                    "stops"
+                ],
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "dwellMinutes": {
+                        "type": "integer",
+                        "description": "Suggested waiting time at each intermediate stop.",
+                        "format": "int32"
+                    },
+                    "stops": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RouteTemplateStop"
+                        }
+                    }
+                },
+                "description": "A ready-made route the trip form can start from. The form still sends explicit stops and times."
+            },
+            "RouteTemplateStop": {
+                "required": [
+                    "stationId",
+                    "stationName",
+                    "cityName",
+                    "districtName",
+                    "distanceFromStartKm",
+                    "minutesFromStart"
+                ],
+                "type": "object",
+                "properties": {
+                    "stationId": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "stationName": {
+                        "type": "string"
+                    },
+                    "cityName": {
+                        "type": "string"
+                    },
+                    "districtName": {
+                        "type": "string"
+                    },
+                    "distanceFromStartKm": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "minutesFromStart": {
+                        "type": "integer",
+                        "description": "Driving time from the first stop to arrival at this stop, without waiting times.",
+                        "format": "int32"
+                    }
+                }
+            },
             "SaveBusRequest": {
                 "required": [
                     "plateNumber"
@@ -3455,6 +3939,54 @@
                             "boolean"
                         ],
                         "description": "False deactivates the bus: it can no longer be used for new trips."
+                    }
+                }
+            },
+            "SetUserActiveRequest": {
+                "required": [
+                    "isActive"
+                ],
+                "type": "object",
+                "properties": {
+                    "isActive": {
+                        "type": [
+                            "null",
+                            "boolean"
+                        ],
+                        "description": "False deactivates the user: it can no longer sign in."
+                    }
+                }
+            },
+            "ShipmentCounts": {
+                "required": [
+                    "awaitingDropOff",
+                    "accepted",
+                    "inTransit",
+                    "readyForPickup",
+                    "deliveredToday"
+                ],
+                "type": "object",
+                "properties": {
+                    "awaitingDropOff": {
+                        "type": "integer",
+                        "description": "Paid orders whose parcel has not been brought to the station yet.",
+                        "format": "int32"
+                    },
+                    "accepted": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "inTransit": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "readyForPickup": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "deliveredToday": {
+                        "type": "integer",
+                        "format": "int32"
                     }
                 }
             },
@@ -4006,6 +4538,30 @@
                     }
                 }
             },
+            "TripCounts": {
+                "required": [
+                    "todayDepartures",
+                    "onTheRoad",
+                    "upcomingScheduled"
+                ],
+                "type": "object",
+                "properties": {
+                    "todayDepartures": {
+                        "type": "integer",
+                        "description": "Trips leaving today (Turkey day), cancelled ones excluded.",
+                        "format": "int32"
+                    },
+                    "onTheRoad": {
+                        "type": "integer",
+                        "description": "Trips that have departed and not arrived yet.",
+                        "format": "int32"
+                    },
+                    "upcomingScheduled": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                }
+            },
             "TripDetail": {
                 "required": [
                     "trip",
@@ -4411,6 +4967,9 @@
         },
         {
             "name": "Admin - Reports"
+        },
+        {
+            "name": "Admin - Dashboard"
         },
         {
             "name": "Admin - Companies"

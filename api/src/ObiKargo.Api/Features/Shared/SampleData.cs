@@ -1,8 +1,4 @@
 using ObiKargo.Api.Common;
-using ObiKargo.Api.Features.Admin.Companies;
-using ObiKargo.Api.Features.Admin.Reports;
-using ObiKargo.Api.Features.Admin.Tickets;
-using ObiKargo.Api.Features.Admin.Users;
 using ObiKargo.Api.Features.Orders;
 using ObiKargo.Api.Features.Search;
 using ObiKargo.Api.Features.Tracking;
@@ -56,46 +52,4 @@ public static class SampleData
                 new(nameof(ShipmentEventType.ArrivedAtStop), "Ara durağa ulaştı", null, departure.AddMinutes(95), "Kocaeli", "İzmit", "İzmit Otogarı"),
             ]);
     }
-
-    public static IReadOnlyList<DailyReportRow> DailyReport()
-    {
-        var today = Today;
-        return
-        [
-            new(today.AddDays(-2), 41, 11820.50m, 520m, 760m, 310.00m, 95.50m),
-            new(today.AddDays(-1), 47, 13455.00m, 610m, 905m, 402.75m, 120.00m),
-            new(today, 18, 5120.25m, 232m, 340m, 88.00m, 0m),
-        ];
-    }
-
-    public static IReadOnlyList<CompanyDto> Companies() =>
-    [
-        new(1, "Anadolu Yıldızı Turizm", "anadolu-yildizi", "+90 850 000 00 01", true, 4, new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc)),
-        new(2, "Bozkır Ekspres", "bozkir-ekspres", "+90 850 000 00 02", true, 3, new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc)),
-    ];
-
-    public static IReadOnlyList<AdminUserDto> AdminUsers() =>
-    [
-        new(1, "Site Yöneticisi", "admin@obikargo.test", null, null, [RoleNames.SiteAdmin], true),
-        new(2, "Firma Yetkilisi", "firma@obikargo.test", 1, "Anadolu Yıldızı Turizm", [RoleNames.CompanyAdmin], true),
-    ];
-
-    public static IReadOnlyList<RoleDto> Roles() =>
-    [
-        new(1, RoleNames.SiteAdmin, true, [.. Permissions.All.Keys]),
-        new(2, RoleNames.CompanyAdmin, false,
-        [
-            Permissions.TripsView, Permissions.TripsManage, Permissions.BusesManage, Permissions.TariffsManage,
-            Permissions.ShipmentsView, Permissions.ShipmentsMeasure, Permissions.ReportsView, Permissions.UsersManage,
-            Permissions.TicketsView, Permissions.TicketsManage,
-        ]),
-        new(3, RoleNames.CompanyStaff, false, [Permissions.TripsView, Permissions.ShipmentsView, Permissions.ShipmentsMeasure]),
-    ];
-
-    public static IReadOnlyList<TicketDto> Tickets() =>
-    [
-        new(1, TicketNumber, nameof(TicketSource.Chat), nameof(TicketStatus.Open), "Deniz Aksoy", "deniz.aksoy@example.com", "+90 555 000 00 01",
-            TrackingNumber, 1, "Anadolu Yıldızı Turizm", "Gönderim gecikti", "Tahmini varış saati geçti, bilgi alabilir miyim?",
-            null, DateTime.UtcNow.AddHours(-2), null),
-    ];
 }

@@ -187,9 +187,27 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Company users see their own company's users; site administrators see everyone (or one company). */
         get: operations["Users_List"];
         put?: never;
         post: operations["Users_Create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users/{id}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Activates or deactivates a user. A passive user cannot sign in. Users cannot deactivate themselves. */
+        put: operations["Users_SetActive"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -203,7 +221,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Roles the current user may assign: company users never see site-level roles. */
         get: operations["Users_ListRoles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/trips/route-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Each route once, in its seeded direction, with real station ids. Routes with an unknown station are skipped. */
+        get: operations["RouteTemplates_List"];
         put?: never;
         post?: never;
         delete?: never;
@@ -416,6 +452,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Dashboard_Get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/companies": {
         parameters: {
             query?: never;
@@ -426,6 +478,23 @@ export interface paths {
         get: operations["Companies_List"];
         put?: never;
         post: operations["Companies_Create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/companies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Renames, changes the phone or (de)activates. A passive company's trips disappear from the search. */
+        put: operations["Companies_Update"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -639,6 +708,23 @@ export interface components {
             /** Format: double */
             refunds: number;
         };
+        /**
+         * @description Home screen numbers. Each section is null when the user lacks the permission behind it, so the screen shows only
+         *     what the user can open.
+         */
+        DashboardSummary: {
+            /** Format: date */
+            today: string;
+            shipments: null | components["schemas"]["ShipmentCounts"];
+            trips: null | components["schemas"]["TripCounts"];
+            /** @description Daily report rows for the last seven days, oldest first (reports.view). */
+            last7Days: null | components["schemas"]["DailyReportRow"][];
+            /**
+             * Format: int32
+             * @description Open and in-progress support tickets the user can see (tickets.view).
+             */
+            openTickets: null | number;
+        };
         DistrictDto: {
             /** Format: int32 */
             id: number;
@@ -709,15 +795,6 @@ export interface components {
             /** Format: int32 */
             totalCount: number;
         };
-        PagedOfTicketDto: {
-            items: components["schemas"]["TicketDto"][];
-            /** Format: int32 */
-            page: number;
-            /** Format: int32 */
-            pageSize: number;
-            /** Format: int32 */
-            totalCount: number;
-        };
         PagedOfTripListItem: {
             items: components["schemas"]["TripListItem"][];
             /** Format: int32 */
@@ -753,6 +830,31 @@ export interface components {
             name: string;
             isSiteLevel: boolean;
             permissions: string[];
+        };
+        /** @description A ready-made route the trip form can start from. The form still sends explicit stops and times. */
+        RouteTemplate: {
+            key: string;
+            name: string;
+            /**
+             * Format: int32
+             * @description Suggested waiting time at each intermediate stop.
+             */
+            dwellMinutes: number;
+            stops: components["schemas"]["RouteTemplateStop"][];
+        };
+        RouteTemplateStop: {
+            /** Format: int32 */
+            stationId: number;
+            stationName: string;
+            cityName: string;
+            districtName: string;
+            /** Format: int32 */
+            distanceFromStartKm: number;
+            /**
+             * Format: int32
+             * @description Driving time from the first stop to arrival at this stop, without waiting times.
+             */
+            minutesFromStart: number;
         };
         SaveBusRequest: {
             /**
@@ -795,6 +897,25 @@ export interface components {
         SetBusActiveRequest: {
             /** @description False deactivates the bus: it can no longer be used for new trips. */
             isActive: null | boolean;
+        };
+        SetUserActiveRequest: {
+            /** @description False deactivates the user: it can no longer sign in. */
+            isActive: null | boolean;
+        };
+        ShipmentCounts: {
+            /**
+             * Format: int32
+             * @description Paid orders whose parcel has not been brought to the station yet.
+             */
+            awaitingDropOff: number;
+            /** Format: int32 */
+            accepted: number;
+            /** Format: int32 */
+            inTransit: number;
+            /** Format: int32 */
+            readyForPickup: number;
+            /** Format: int32 */
+            deliveredToday: number;
         };
         ShipmentDetail: {
             shipment: components["schemas"]["ShipmentListItem"];
@@ -956,6 +1077,20 @@ export interface components {
             cargo: components["schemas"]["TrackedCargo"];
             /** @description Oldest first. */
             events: components["schemas"]["TrackingEvent"][];
+        };
+        TripCounts: {
+            /**
+             * Format: int32
+             * @description Trips leaving today (Turkey day), cancelled ones excluded.
+             */
+            todayDepartures: number;
+            /**
+             * Format: int32
+             * @description Trips that have departed and not arrived yet.
+             */
+            onTheRoad: number;
+            /** Format: int32 */
+            upcomingScheduled: number;
         };
         TripDetail: {
             trip: components["schemas"]["TripListItem"];
@@ -1504,6 +1639,69 @@ export interface operations {
                     "text/json": components["schemas"]["ValidationProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["ProblemDetails"];
+                    "application/json": components["schemas"]["ProblemDetails"];
+                    "text/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    Users_SetActive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetUserActiveRequest"];
+                "text/json": components["schemas"]["SetUserActiveRequest"];
+                "application/*+json": components["schemas"]["SetUserActiveRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["AdminUserDto"];
+                    "application/json": components["schemas"]["AdminUserDto"];
+                    "text/json": components["schemas"]["AdminUserDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["ProblemDetails"];
+                    "application/json": components["schemas"]["ProblemDetails"];
+                    "text/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["ProblemDetails"];
+                    "application/json": components["schemas"]["ProblemDetails"];
+                    "text/json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     Users_ListRoles: {
@@ -1524,6 +1722,28 @@ export interface operations {
                     "text/plain": components["schemas"]["RoleDto"][];
                     "application/json": components["schemas"]["RoleDto"][];
                     "text/json": components["schemas"]["RoleDto"][];
+                };
+            };
+        };
+    };
+    RouteTemplates_List: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["RouteTemplate"][];
+                    "application/json": components["schemas"]["RouteTemplate"][];
+                    "text/json": components["schemas"]["RouteTemplate"][];
                 };
             };
         };
@@ -1682,6 +1902,10 @@ export interface operations {
             query?: {
                 /** @description TicketStatus name: Open, InProgress or Resolved. */
                 status?: string;
+                /** @description Matches the ticket number, the tracking number, the name or the e-mail (contains). */
+                search?: string;
+                /** @description Site administrators only; ignored for company users. */
+                companyId?: number;
                 page?: number;
                 pageSize?: number;
             };
@@ -1691,15 +1915,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Bad Request */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": components["schemas"]["PagedOfTicketDto"];
-                    "application/json": components["schemas"]["PagedOfTicketDto"];
-                    "text/json": components["schemas"]["PagedOfTicketDto"];
+                    "text/plain": components["schemas"]["ValidationProblemDetails"];
+                    "application/json": components["schemas"]["ValidationProblemDetails"];
+                    "text/json": components["schemas"]["ValidationProblemDetails"];
                 };
             };
         };
@@ -1730,6 +1954,17 @@ export interface operations {
                     "text/plain": components["schemas"]["TicketDto"];
                     "application/json": components["schemas"]["TicketDto"];
                     "text/json": components["schemas"]["TicketDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["ValidationProblemDetails"];
+                    "application/json": components["schemas"]["ValidationProblemDetails"];
+                    "text/json": components["schemas"]["ValidationProblemDetails"];
                 };
             };
             /** @description Not Found */
@@ -2060,15 +2295,39 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["ValidationProblemDetails"];
+                    "application/json": components["schemas"]["ValidationProblemDetails"];
+                    "text/json": components["schemas"]["ValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Dashboard_Get: {
+        parameters: {
+            query?: {
+                companyId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
             /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": components["schemas"]["DailyReportRow"][];
-                    "application/json": components["schemas"]["DailyReportRow"][];
-                    "text/json": components["schemas"]["DailyReportRow"][];
+                    "text/plain": components["schemas"]["DashboardSummary"];
+                    "application/json": components["schemas"]["DashboardSummary"];
+                    "text/json": components["schemas"]["DashboardSummary"];
                 };
             };
         };
@@ -2130,6 +2389,80 @@ export interface operations {
                     "text/plain": components["schemas"]["ValidationProblemDetails"];
                     "application/json": components["schemas"]["ValidationProblemDetails"];
                     "text/json": components["schemas"]["ValidationProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["ProblemDetails"];
+                    "application/json": components["schemas"]["ProblemDetails"];
+                    "text/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    Companies_Update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveCompanyRequest"];
+                "text/json": components["schemas"]["SaveCompanyRequest"];
+                "application/*+json": components["schemas"]["SaveCompanyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["CompanyDto"];
+                    "application/json": components["schemas"]["CompanyDto"];
+                    "text/json": components["schemas"]["CompanyDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["ValidationProblemDetails"];
+                    "application/json": components["schemas"]["ValidationProblemDetails"];
+                    "text/json": components["schemas"]["ValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["ProblemDetails"];
+                    "application/json": components["schemas"]["ProblemDetails"];
+                    "text/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["ProblemDetails"];
+                    "application/json": components["schemas"]["ProblemDetails"];
+                    "text/json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
