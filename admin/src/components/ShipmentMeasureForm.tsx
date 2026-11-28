@@ -1,9 +1,10 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ApiError, api, getErrorMessage } from '../api/client'
 import type { MeasureRequest, MeasureResponse } from '../api/types'
 import { formatMoney, formatSignedMoney } from '../lib/format'
 import { formatMeasurement, priceDifferenceClass, priceDifferenceLabel } from '../lib/shipments'
+import { useDebouncedValue } from '../lib/useDebouncedValue'
 import { SectionCard } from './SectionCard'
 
 const inputClass = 'field-input'
@@ -34,11 +35,21 @@ function mutationErrorMessage(error: unknown): string {
   }
   return getErrorMessage(error)
 }
+/** The values the endpoints accept, or null while the inputs are empty or out of range. */
+function parseMeasurement(kgText: string, desiText: string): MeasureRequest | null {
+  if (kgText === '' || desiText === '') return null
+  const actualKg = Number(kgText)
+  const actualDesi = Number(desiText)
+  if (!Number.isFinite(actualKg) || !Number.isFinite(actualDesi)) return null
+  if (actualKg < 0 || actualDesi < 0 || actualKg > MAX_VALUE || actualDesi > MAX_VALUE) return null
+  if (actualKg <= 0 && actualDesi <= 0) return null
+  return { actualKg, actualDesi }
+}
 
 /**
- * The drop-off measurement (C3). Only a "Teslim bekleniyor" (Paid) order can be measured; after a successful save
- * the card switches to the settlement summary. No pre-save difference preview: the tariff copy is not part of the
- * contract, so the difference is only computed by the server (PriceCalculator).
+ * The drop-off measurement (C3). Only a "Teslim bekleniyor" (Paid) order can be measured. While the clerk types,
+ * the server previews the settlement (POST /measure/preview) with the order's own tariff copy, so the difference is
+ * visible before anything is saved; the save then records exactly those numbers.
  */
 export function ShipmentMeasureForm({ orderId, declaredKg, declaredDesi, status }: ShipmentMeasureFormProps) {
   const queryClient = useQueryClient()
@@ -58,6 +69,19 @@ export function ShipmentMeasureForm({ orderId, declaredKg, declaredDesi, status 
   })
 
   const canMeasure = status === 'Paid'
+  const debouncedKg = useDebouncedValue(kg)
+  const debouncedDesi = useDebouncedValue(desi)
+  const previewBody = parseMeasurement(debouncedKg, debouncedDesi)
+
+  // Pre-save preview: the server computes the settlement with the order's own tariff copy, exactly as the save will.
+  const previewQuery = useQuery({
+    queryKey: ['admin', 'shipment', orderId, 'measure-preview', debouncedKg, debouncedDesi],
+    queryFn: ({ signal }) =>
+      api.post<MeasureResponse>(`/api/admin/shipments/${orderId}/measure/preview`, previewBody, { signal }),
+    enabled: canMeasure && previewBody !== null,
+    // Typing fires a request per debounced change; a failed preview is not worth retrying.
+    retry: false,
+  })
   if (!canMeasure && !measureMutation.isSuccess) return null
 
   function submit() {
@@ -93,7 +117,7 @@ export function ShipmentMeasureForm({ orderId, declaredKg, declaredDesi, status 
           <>
             <p className="text-sm text-slate-600">
               Beyan edilen: <span className="font-medium text-slate-900">{formatMeasurement(declaredKg, declaredDesi)}</span>.
-              Gerçek değerleri girin; fark sunucu tarafından hesaplanır.
+              Gerçek değerleri girin; kaydetmeden önce fark aşağıda hesaplanır.
             </p>
 
             <div className="grid gap-4 sm:grid-cols-2">
@@ -130,6 +154,28 @@ export function ShipmentMeasureForm({ orderId, declaredKg, declaredDesi, status 
                 />
               </div>
             </div>
+
+            {previewQuery.data && (
+              <div className="rounded-md border border-slate-200 bg-slate-50 px-4 py-3" aria-live="polite">
+                <p className="text-sm font-semibold text-slate-900">Kaydedilirse</p>
+                <dl className="mt-2 space-y-1 text-sm">
+                  <div className="flex items-baseline justify-between gap-4">
+                    <dt className="text-slate-600">Yeni tutar</dt>
+                    <dd className="font-medium text-slate-900">{formatMoney(previewQuery.data.actualPrice)}</dd>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-4">
+                    <dt className="text-slate-600">Fark</dt>
+                    <dd className={`font-medium ${priceDifferenceClass(previewQuery.data.priceDifference)}`}>
+                      {formatSignedMoney(previewQuery.data.priceDifference)}
+                      <span className="ml-2 text-xs font-normal text-slate-500">
+                        {SETTLEMENT_LABELS[previewQuery.data.settlement] ??
+                          priceDifferenceLabel(previewQuery.data.priceDifference)}
+                      </span>
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-3">
               <button
