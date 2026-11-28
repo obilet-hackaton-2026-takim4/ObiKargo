@@ -92,12 +92,30 @@ Veritabanının tek kopyası sunucudaki `obikargo_mssql-data` hacminde. `scripts
 - **Nasıl:** soğuk yedek. Veritabanı imajında `sqlcmd` yoktu ve çalışan veritabanı dosyalarını kopyalamak tutarlı olmaz; bu yüzden `api` ve `db` durdurulur, hacim arşivlenir, yığın geri başlatılır. Veritabanı kapsayıcısı kapatma sinyaline bir dakika içinde yanıt vermiyor; bu yüzden 20 saniye sonra Docker onu sonlandırır ve veritabanı bir sonraki açılışta işlem kaydından kurtarır (elektrik kesintisi gibi; ölçüldü: 12 saniyede sağlıklı, kayıt sayıları aynı). Toplam kesinti yaklaşık 35 saniye. Arşiv boyutu ve içeriği denetlenir; kullanılamıyorsa silinir. Arada bir hata olsa bile yığın geri başlatılır. Daha uzun beklemek için `STOP_TIMEOUT=60`.
 - **Elle:** `~/ObiKargo/scripts/backup-db.sh`. Saklama süresi: `KEEP_DAYS=7 ~/ObiKargo/scripts/backup-db.sh`.
 
-Yedekler sunucunun kendi diskinde: sunucu kaybolursa yedekler de gider. Bu yüzden `Off-site backup` iş akışı (`.github/workflows/backup-offsite.yml`) her gece 04:41'de (02:41 UTC) en yeni arşivi olduğu gibi GitHub Actions'a yükler.
+Yedekler sunucunun kendi diskinde: sunucu kaybolursa yedekler de gider. Bu yüzden her gece en yeni arşivin bir kopyası sunucu dışına çıkar. Geceleri çalışan yol Cloudflare'dir (aşağıda); `Off-site backup` iş akışı (`.github/workflows/backup-offsite.yml`) olduğu gibi durur ve elle çalıştırıldığında işe yarar.
 
-- **Dış kopyalar nerede:** Actions → **Off-site backup** → bir çalışma → **Artifacts**. Arşiv `obikargo-db-<UTC-tarih-saat>` adıyla 14 gün saklanır, sonra GitHub siler. Depolama kotası 500 MB (özel depo, ücretsiz plan; organizasyondaki tüm artefaktlar için ortak): günde yaklaşık 9 MB, 14 gün yaklaşık 130 MB. Saklama süresini bu hesabı yapmadan artırma.
-- **İndirmek:** `gh run download <çalışma no> -n obikargo-db-<UTC-tarih-saat> -D <klasör>`. Çalışma numarası Actions'taki listede. Arşiv veritabanının kendisidir ve repoyu okuyabilen herkes indirebilir: kopyayı kimseyle paylaşma, işin bitince sil. Sunucudan toplu kopya: `scp -r taylanmakine:~/obikargo-backups .`
-- **Geri yükleme:** sunucudaki bir arşivle aynı işlem. İndirilen dosyayı sunucuda `~/obikargo-backups/` içine koy ve aşağıdaki adımları izle.
-- **Denetim:** iş akışı aynı zamanda gecelik yedeğin denetimidir. Arşiv yoksa, en yeni arşiv günden eskiyse ya da açılıp içindeki veritabanı dosyaları listelenemiyorsa iş kırmızı olur. Elle denemek için Actions → **Off-site backup** → Run workflow. Uyarı yolu `Uptime` ile aynı: zamanlanmış başarısız çalışmanın e-postası tek bir hesaba gider, iş akışını oluşturan ya da cron satırını en son değiştiren hesaba.
+- **Dış kopya nerede:** `obikargo-email` Worker'ının (bkz. "E-posta") Workers KV alanı `OBIKARGO_BACKUPS`; Worker'a `BACKUPS` bağı olarak bağlı (`ops/email-worker/wrangler.toml`). Worker en yeni 14 arşivi tutar: günde yaklaşık 9 MB, 14 × 9 MB ≈ 130 MB. Ücretsiz planın sınırları: alan başına 1 GB depolama, tek değer en çok 25 MiB (Worker 20 MiB'yi aşanı reddeder), günde 1.000 yazma (bir gece bir yazma, alan dolunca iki). On dört, Worker kodundaki bir sabittir; bu hesabı yapmadan artırma.
+- **Ne zaman:** her gece 05:41'de (02:41 UTC), `ubuntu` kullanıcısının crontab'ındaki `scripts/backup-offsite.sh` satırı (`# obikargo-backup-offsite` ile işaretli). Günlük: `~/obikargo-backups/offsite.log`; başarılı her gecede bir `offsite ok:` satırı.
+- **Neden GitHub değil:** `Off-site backup` iş akışı GitHub'ın `schedule` tetikleyicisiyle başlar ve bu depoda hiç tetiklenmedi; sunucudan da GitHub'a anahtar (token) olmadan istek gönderilemez. Worker'a sunucu zaten erişiyor: sipariş e-postalarında kullandığı `CF_EMAIL_SECRET` anahtarı yüklemeye de yeter.
+- **Nasıl:** betik en yeni arşivi olduğu gibi yükler (`PUT <worker>/backups/<ad>`), sonra aynı anahtarla listeyi okur ve arşivin aynı boyutla listelendiğine bakar. Şu durumlarda hata verir (stderr'ye `ERROR:` satırı, çıkış kodu 1): arşiv yoksa, en yeni arşiv 26 saatten eskiyse, yükleme 200 ile yanıtlanmazsa ya da liste arşivi altı denemeden sonra da göstermezse. Hata yalnız günlükte görünür, e-posta yolu yoktur: arada bir `offsite.log`'a bak. Bir gece atlanan yedek bu sınıra girmez: ertesi gece en yeni arşiv 25 saat 11 dakika olmuştur, aynı arşiv yeniden yüklenir ve `offsite ok` satırında yaş 25 görünür. İki gece atlanınca betik hata verir.
+
+**Kopyayı listelemek ve indirmek** (sunucuda; anahtar `.env` dosyasından okunur, ekrana yazılmaz):
+
+```bash
+ssh taylanmakine
+secret="$(grep -E '^CF_EMAIL_SECRET=' ~/ObiKargo/.env | cut -d= -f2-)"
+base="$(grep -E '^CF_EMAIL_ENDPOINT=' ~/ObiKargo/.env | cut -d= -f2-)"; base="${base%/send}"
+curl -sS -H "x-api-key: $secret" "$base/backups"
+curl -sS -H "x-api-key: $secret" "$base/backups/obikargo-db-<UTC-tarih-saat>.tar.gz" -o obikargo-db-<UTC-tarih-saat>.tar.gz
+```
+
+İlk komut en yeniden eskiye her arşivin adını, boyutunu ve yüklenme zamanını verir; ikincisi arşivi geçerli klasöre indirir. İnen dosya sunucudaki arşivle aynıdır (`sha256sum` ile karşılaştırılabilir) ve veritabanının kendisidir: kopyayı kimseyle paylaşma, işin bitince sil.
+
+- **GitHub Actions artefaktı (elle):** `Off-site backup` iş akışı en yeni arşivi olduğu gibi bir artefakt olarak yükler. Elle başlatmak için Actions → **Off-site backup** → Run workflow. Zamanlaması bu depoda hiç çalışmadı; geceleri ona güvenme.
+- **Artefaktlar nerede:** Actions → **Off-site backup** → bir çalışma → **Artifacts**. Arşiv `obikargo-db-<UTC-tarih-saat>` adıyla 14 gün saklanır, sonra GitHub siler. Depolama kotası 500 MB (özel depo, ücretsiz plan; organizasyondaki tüm artefaktlar için ortak): günde yaklaşık 9 MB, 14 gün yaklaşık 130 MB. Saklama süresini bu hesabı yapmadan artırma.
+- **Artefaktı indirmek:** `gh run download <çalışma no> -n obikargo-db-<UTC-tarih-saat> -D <klasör>`. Çalışma numarası Actions'taki listede. Arşiv veritabanının kendisidir ve repoyu okuyabilen herkes indirebilir: kopyayı kimseyle paylaşma, işin bitince sil. Sunucudan toplu kopya: `scp -r taylanmakine:~/obikargo-backups .`
+- **Geri yükleme:** sunucudaki bir arşivle aynı işlem; kopyanın KV'den mi yoksa artefakttan mı indiği fark etmez. İndirilen dosyayı sunucuda `~/obikargo-backups/` içine koy ve aşağıdaki adımları izle.
+- **Denetim:** `backup-offsite.sh` gecelik yedeğin denetimidir: arşiv yoksa ya da 26 saatten eskiyse hata verir; bunu yalnız `offsite.log`'a yazar. İş akışı elle çalıştırıldığında daha katı bakar: arşiv açılıp içindeki veritabanı dosyaları listelenemiyorsa kırmızı olur ve GitHub başarısız çalışmanın e-postasını onu başlatana gönderir.
 
 **Geri yükleme** (mevcut veritabanının yerine geçer, önce durdurur):
 
