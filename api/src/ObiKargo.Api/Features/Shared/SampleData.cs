@@ -39,19 +39,6 @@ public static class SampleData
         new(1004, 3, "AŞTİ", "Ankara", "Yenimahalle", departure.AddMinutes(375), null),
     ];
 
-    public static IReadOnlyList<TripSearchResult> SearchResults(DateOnly day)
-    {
-        var first = Stops(Departure(day));
-        var second = Stops(Departure(day).AddHours(5));
-        return
-        [
-            new(501, new CompanyRef(1, "Anadolu Yıldızı Turizm"), new BusRef("Mercedes-Benz", "Travego 16"),
-                first[0], first[3], 375, first, 420m, 610m, 285.50m, Currency),
-            new(502, new CompanyRef(2, "Bozkır Ekspres"), new BusRef("MAN", "Lion's Coach"),
-                second[0], second[3], 375, second, 180m, 240m, 312.00m, Currency),
-        ];
-    }
-
     public static OrderConfirmation OrderConfirmation() => new(9001, TrackingNumber, 285.50m, Currency, nameof(OrderStatus.Paid));
 
     public static TrackingResult Tracking()
