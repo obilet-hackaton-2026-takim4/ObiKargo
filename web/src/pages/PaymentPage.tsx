@@ -26,7 +26,7 @@ import { legalPath } from '../content/legal'
 import { isCheckoutState, type OrderConfirmationState } from '../lib/checkout'
 import { getErrorMessage } from '../lib/errors'
 import { formatDateTime, formatDuration, formatNumber, formatPrice, formatTime } from '../lib/format'
-import { paths } from '../lib/paths'
+import { newTabHref, paths } from '../lib/paths'
 
 /** Reads a text field from submitted form data. */
 function text(data: FormData, name: string): string {
@@ -496,7 +496,7 @@ export default function PaymentPage() {
                   <input type="checkbox" name={item.name} className="mt-0.5 size-5 shrink-0" required />
                   <span>
                     {item.href ? (
-                      <a href={item.href} target="_blank" rel="noreferrer" className="link">
+                      <a href={newTabHref(item.href)} target="_blank" rel="noreferrer" className="link">
                         {item.linkText}
                       </a>
                     ) : null}

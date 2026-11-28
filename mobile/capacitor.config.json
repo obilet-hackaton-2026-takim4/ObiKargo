@@ -1,0 +1,22 @@
+{
+  "appId": "co.obikargo.app",
+  "appName": "ObiKargo",
+  "webDir": "www",
+  "backgroundColor": "#ffffff",
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "cover",
+      "style": "DARK"
+    },
+    "SplashScreen": {
+      "launchShowDuration": 800,
+      "launchAutoHide": true,
+      "backgroundColor": "#121d4a",
+      "showSpinner": false
+    }
+  }
+}

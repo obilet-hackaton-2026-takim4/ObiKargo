@@ -85,7 +85,7 @@ export default function SupportWidget() {
           aria-label="Destek sohbeti"
           className="animate-pop-in fixed inset-0 z-50 flex flex-col overflow-hidden bg-white sm:inset-auto sm:right-5 sm:bottom-24 sm:h-[min(36rem,calc(100dvh-8rem))] sm:w-96 sm:rounded-3xl sm:border sm:border-slate-200 sm:shadow-float"
         >
-          <header className="flex items-center justify-between gap-3 bg-gradient-to-r from-brand-900 to-brand-700 py-3 pr-2 pl-4 text-white">
+          <header className="flex items-center justify-between gap-3 bg-gradient-to-r from-brand-900 to-brand-700 pt-[calc(0.75rem+env(safe-area-inset-top))] pr-2 pb-3 pl-4 text-white sm:pt-3">
             <div className="flex items-center gap-3">
               <span className="relative flex size-10 items-center justify-center rounded-full bg-white/15">
                 <Headset className="size-5" aria-hidden="true" />
@@ -209,7 +209,7 @@ export default function SupportWidget() {
             </button>
           </form>
 
-          <div className="border-t border-slate-100 bg-white px-3 pb-3 text-center">
+          <div className="border-t border-slate-100 bg-white px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-center sm:pb-3">
             <button type="button" className="btn btn-ghost w-full" onClick={handleOpenTicket}>
               <Ticket className="size-4" aria-hidden="true" />
               Yanıt bulamadınız mı? Destek talebi açın
@@ -224,7 +224,7 @@ export default function SupportWidget() {
         aria-expanded={isOpen}
         aria-controls="support-panel"
         aria-label={isOpen ? 'Destek sohbetini kapat' : 'Destek sohbetini aç'}
-        className={`focus-ring fixed right-4 bottom-4 z-40 h-14 items-center gap-2 rounded-full bg-brand-700 px-5 text-sm font-bold text-white shadow-float transition-[background-color,transform] duration-150 hover:bg-brand-800 active:scale-95 sm:right-5 sm:bottom-5 ${isOpen ? 'hidden sm:inline-flex' : 'inline-flex'}`}
+        className={`focus-ring fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 h-14 items-center gap-2 rounded-full bg-brand-700 px-5 text-sm font-bold text-white shadow-float transition-[background-color,transform] duration-150 hover:bg-brand-800 active:scale-95 sm:right-5 sm:bottom-5 ${isOpen ? 'hidden sm:inline-flex' : 'inline-flex'}`}
       >
         {isOpen ? (
           <X className="size-5" aria-hidden="true" />

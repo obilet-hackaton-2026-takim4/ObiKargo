@@ -10,7 +10,7 @@ const navItems = [
 
 export default function Header() {
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b pt-[env(safe-area-inset-top)] border-slate-200/80 bg-white/90 backdrop-blur-md">
       <div className="container-page flex h-16 items-center justify-between gap-3">
         <Link to={paths.home} className="focus-ring -ml-1 rounded-lg p-1" aria-label="ObiKargo ana sayfa">
           <Logo />

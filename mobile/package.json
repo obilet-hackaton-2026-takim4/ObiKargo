@@ -1,0 +1,23 @@
+{
+  "name": "obikargo-mobile",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build:web": "cd ../web && npx tsc -b && VITE_API_BASE_URL=https://obikargo.co VITE_SITE_URL=https://obikargo.co npx vite build --outDir ../mobile/www --emptyOutDir",
+    "sync": "npm run build:web && cap sync",
+    "assets": "node scripts/make-assets.mjs && capacitor-assets generate --android --ios --iconBackgroundColor '#1d42d8' --iconBackgroundColorDark '#1d42d8' --splashBackgroundColor '#121d4a' --splashBackgroundColorDark '#121d4a'",
+    "open:android": "cap open android",
+    "open:ios": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/ios": "^8.6.3",
+    "@capacitor/splash-screen": "^8.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.6.3"
+  }
+}

@@ -21,6 +21,7 @@ Otobüs firmalarının seferlerindeki boş bagaj kapasitesiyle duraklar arasınd
 | `api/.../Features/Auth`, `Support`, `Admin/*`, `Infrastructure` | Giriş, yetki, canlı destek, admin uçları, e-posta, LLM, Sentry | C |
 | `web/` | Müşteri sitesi (React) | B |
 | `admin/` | Yönetim paneli (React) | C |
+| `mobile/` | Android ve iOS uygulaması (Capacitor, `web` derlemesini sarar). Bkz. `mobile/README.md` | B |
 | `docker-compose.yml`, `.github/`, `*/Dockerfile` | Çalıştırma ve CI | C |
 | `docs/api/openapi.json`, `*/src/api/schema.d.ts` | Üretilen sözleşme. Elle düzenlenmez | betik |
 

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ObiKargo</string>
+    <string name="title_activity_main">ObiKargo</string>
+    <string name="package_name">co.obikargo.app</string>
+    <string name="custom_url_scheme">co.obikargo.app</string>
+</resources>

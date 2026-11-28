@@ -45,7 +45,7 @@ function FooterLinks({ title, links }: { title: string; links: { to: string; lab
 export default function Footer() {
   return (
     // Extra bottom padding keeps the last line clear of the floating support button.
-    <footer className="mt-16 bg-brand-950 pb-24 text-brand-100/80 sm:pb-10">
+    <footer className="mt-16 bg-brand-950 pb-[calc(6rem+env(safe-area-inset-bottom))] text-brand-100/80 sm:pb-[calc(2.5rem+env(safe-area-inset-bottom))]">
       <div className="container-page grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-5">
         <div className="lg:col-span-2">
           <Logo tone="light" />
