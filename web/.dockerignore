@@ -1,0 +1,25 @@
+# Bağımlılıklar ve build çıktıları (imaj içinde yeniden üretilir)
+node_modules
+dist
+dist-ssr
+coverage
+
+# Yerel ortam dosyaları imaja girmez; build, VITE_* değişkeni olmadan da çalışmalıdır.
+.env
+.env.*
+*.local
+
+# Günlükler
+*.log
+
+# IDE / işletim sistemi
+.vscode
+.idea
+.DS_Store
+
+# İmaja gerekmeyenler
+.git
+.gitignore
+Dockerfile
+.dockerignore
+*.md

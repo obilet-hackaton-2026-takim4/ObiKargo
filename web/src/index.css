@@ -1,0 +1,58 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens. `brand-*` is the single place to re-theme the app:
+ * use `bg-brand-700`, `text-brand-700`, ... instead of a concrete Tailwind hue.
+ */
+@theme {
+  --color-brand-50: oklch(98.4% 0.014 180.72);
+  --color-brand-100: oklch(95.3% 0.051 180.801);
+  --color-brand-200: oklch(91% 0.096 180.426);
+  --color-brand-500: oklch(70.4% 0.14 182.503);
+  --color-brand-600: oklch(60% 0.118 184.704);
+  --color-brand-700: oklch(51.1% 0.096 186.391);
+  --color-brand-800: oklch(43.7% 0.078 188.216);
+  --color-brand-900: oklch(38.6% 0.063 188.416);
+}
+
+@layer base {
+  body {
+    @apply bg-slate-50 text-slate-900 antialiased;
+  }
+}
+
+/*
+ * A handful of shared building blocks so pages stay consistent without a UI kit.
+ * Mobile-first rules of thumb baked in here:
+ * - interactive elements are at least 44px tall (min-h-11),
+ * - form controls use 16px text (text-base) so iOS Safari does not zoom on focus.
+ */
+@layer components {
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .btn-primary {
+    @apply bg-brand-700 text-white hover:bg-brand-800;
+  }
+
+  .btn-secondary {
+    @apply border border-slate-300 bg-white text-slate-800 hover:bg-slate-100;
+  }
+
+  .field-label {
+    @apply mb-1 block text-sm font-medium text-slate-700;
+  }
+
+  .field-input {
+    @apply block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-2 focus:outline-brand-600/30 disabled:bg-slate-100 disabled:text-slate-500;
+  }
+
+  .card {
+    @apply rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6;
+  }
+
+  .link {
+    @apply font-medium text-brand-700 underline underline-offset-2 hover:text-brand-800;
+  }
+}

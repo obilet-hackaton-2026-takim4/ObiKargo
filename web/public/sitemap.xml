@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Static sitemap. Host is a placeholder; keep in sync with src/lib/paths.ts. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://obikargo.example/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
+  <url><loc>https://obikargo.example/seferler</loc><changefreq>daily</changefreq><priority>0.8</priority></url>
+  <url><loc>https://obikargo.example/gonderi-sorgula</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://obikargo.example/hakkimizda</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://obikargo.example/iletisim</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://obikargo.example/kvkk</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
+  <url><loc>https://obikargo.example/mesafeli-satis-sozlesmesi</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
+  <url><loc>https://obikargo.example/tasima-kosullari</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
+  <url><loc>https://obikargo.example/cerez-politikasi</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
+</urlset>
