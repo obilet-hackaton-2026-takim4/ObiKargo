@@ -1,6 +1,6 @@
 # A kolu: çekirdek (Tufan)
 
-> Durum (2026-11-28 akşamı, denetim): A1–A8 tamam ve canlıda (örnek veri kaldırıldı). Açık: alıcıya e-posta (sözleşmede alan yok), eşzamanlılık yolunun gerçek motor üzerinde sınamamış olması. Aşağıdaki metin başlangıçtaki plandır.
+> Durum (2026-11-28 gece, denetim): A1–A8 tamam ve canlıda (örnek veri kaldırıldı). C kolunda kapatılanlar: alıcıya onay e-postası (`receiver.email`, isteğe bağlı; siparişte saklanmıyor), dördüncü onay (`acceptances.measurementDifference`, zorunlu), eşzamanlılık yolunun gerçek SQL Server'da sınanması (CI'da her push'ta), takip numarası çakışmasında yeni numarayla yeniden deneme. Açık: alıcı e-postasının saklanması (şema) ve gişeye getirilmeyen siparişin `Paid` kalması (karar); ikisi de `acik-eksikler.md` içinde. Aşağıdaki metin başlangıçtaki plandır.
 
 Önce `00-ortak.md` dosyasını oku. Bu kol müşteri akışının iş mantığının, şemanın ve simülasyonun sahibidir.
 

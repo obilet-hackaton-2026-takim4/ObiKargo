@@ -14,8 +14,8 @@ Entity ve migration'a dokunmazsın. Alan gerekiyorsa Tufan'dan iste.
 
 Canlı ortam ayakta ve her push'ta dağıtılıyor; ayrıntı ve müdahale: `docs/deploy/canli-ortam.md`.
 
-- C1–C13 tamam: canlı ortam, kargo hareketleri, ölçüm (kaydetmeden fark önizleme ucu dahil), durum güncelleme, sefer/otobüs/tarife, canlı destek (z.ai, araçlar, yedek yol), destek talepleri, Sentry, e-posta, rapor, firma/kullanıcı (rol değiştirme ucu dahil), otomatik dağıtım, hız sınırı, güvenlik başlıkları, günlük yedek.
-- C14 (MCP) başlanmadı, "zaman kalırsa".
+- C1–C13 tamam: canlı ortam, kargo hareketleri, ölçüm (kaydetmeden fark önizleme ucu dahil), durum güncelleme, sefer/otobüs/tarife, canlı destek (z.ai, araçlar, yedek yol), destek talepleri (detay ucu dahil), Sentry, e-posta (kodu tamam; canlıda müşteriye gitmiyor, `acik-eksikler.md` 1), rapor, firma/kullanıcı (rol değiştirme ve parola sıfırlama uçları dahil), otomatik dağıtım (dağıtım sonrası duman testi ve CI'da imaj derlemesi dahil), hız sınırı, güvenlik başlıkları (HSTS dahil), günlük yedek, saatlik çalışma denetimi (`uptime.yml`).
+- C14 (MCP) başlanmadı; 2. kontrol noktası geçtiği için artık başlanabilir. Açık olan her şey `acik-eksikler.md` içinde.
 
 Planla değişen üç varsayım (geçerli olan kararlar):
 

@@ -34,6 +34,8 @@ cd web && npm ci && npm run dev         # müşteri sitesi: http://localhost:517
 cd admin && npm ci && npm run dev       # yönetim paneli: http://localhost:5174
 
 dotnet test api/ObiKargo.slnx           # veritabanı gerektirmez (bellek içi SQLite)
+SQLSERVER_TEST_CONNECTION="<bağlantı dizesi>" dotnet test api/ObiKargo.slnx --filter Category=SqlServer
+                                         # eşzamanlılık testleri gerçek SQL Server'da (CI'da otomatik)
 cd web && npm run lint && npm run build # admin için de aynısı
 ./scripts/export-openapi.sh             # sözleşmeyi ve iki uygulamanın TS tiplerini yeniden üretir
 
