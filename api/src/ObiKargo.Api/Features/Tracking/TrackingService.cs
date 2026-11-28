@@ -42,7 +42,7 @@ public sealed class TrackingService(AppDbContext db) : ITrackingService
                 e.Type.ToString(),
                 TrackingTexts.EventTitle(e.Type, e.StationId is null ? null : e.StationId == dropOffStationId),
                 e.Note,
-                AsUtc(e.OccurredAt),
+                e.OccurredAt,
                 e.Station?.District.City.Name,
                 e.Station?.District.Name,
                 e.Station?.Name))
@@ -55,26 +55,11 @@ public sealed class TrackingService(AppDbContext db) : ITrackingService
             order.Status.ToString(),
             TrackingTexts.Status(order.Status),
             order.Company.Name,
-            ToUtcStopInfo(order.FromStop),
-            ToUtcStopInfo(order.ToStop),
+            order.FromStop.ToStopInfo(),
+            order.ToStop.ToStopInfo(),
             // The drop-off stop is never the first stop of a trip, so it always has an arrival time.
-            AsUtc(order.ToStop.ArrivalAt ?? order.ToStop.DepartureAt ?? default),
+            order.ToStop.ArrivalAt ?? order.ToStop.DepartureAt ?? default,
             new TrackedCargo(cargo.DeclaredKg, cargo.DeclaredDesi, cargo.ActualKg, cargo.ActualDesi, cargo.PriceDifference),
             events);
     }
-
-    // Values come back from the database with an unspecified kind; they are stored as UTC (CLAUDE.md rule 7),
-    // so mark them as such and the JSON carries the "Z" suffix.
-    private static StopInfo ToUtcStopInfo(TripStop stop)
-    {
-        var info = stop.ToStopInfo();
-        return info with
-        {
-            ArrivalAt = info.ArrivalAt is { } arrival ? AsUtc(arrival) : null,
-            DepartureAt = info.DepartureAt is { } departure ? AsUtc(departure) : null,
-        };
-    }
-
-    private static DateTime AsUtc(DateTime value) =>
-        value.Kind == DateTimeKind.Utc ? value : DateTime.SpecifyKind(value, DateTimeKind.Utc);
 }
