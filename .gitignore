@@ -33,3 +33,7 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# ---- Araçlar ----
+# Playwright MCP oturumunun kök dizine bıraktığı sayfa anlık görüntüleri.
+.playwright-mcp/
