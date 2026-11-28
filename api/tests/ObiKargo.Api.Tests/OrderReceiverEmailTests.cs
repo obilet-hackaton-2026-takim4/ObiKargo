@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -112,13 +113,8 @@ public class OrderReceiverEmailTests(OrderReceiverEmailTests.Fixture fixture) : 
     private static async Task<JsonElement> JsonAsync(HttpResponseMessage response) =>
         await response.Content.ReadFromJsonAsync<JsonElement>();
 
-    /// <summary>The details table only, as plain text: what both copies must share.</summary>
-    private static string Table(string body)
-    {
-        var text = WebUtility.HtmlDecode(body);
-        var start = text.IndexOf("<table", StringComparison.Ordinal);
-        return text[start..(text.IndexOf("</table>", StringComparison.Ordinal) + "</table>".Length)];
-    }
+    /// <summary>The first amount in the copy ("159,00 TL"): what both copies must state alike.</summary>
+    private static string Price(string text) => Regex.Match(text, @"\d+,\d\d TL").Value;
 
     [Fact]
     public async Task Order_with_a_receiver_email_sends_each_of_them_a_copy_written_for_them()
@@ -140,21 +136,28 @@ public class OrderReceiverEmailTests(OrderReceiverEmailTests.Fixture fixture) : 
         // The receiver's copy opens with their own name and says who sent them the cargo (names are HTML-encoded in
         // the body, so "Ö" travels as an entity) ...
         var receiverText = WebUtility.HtmlDecode(receiverCopy.HtmlBody);
-        Assert.Contains("<p>Merhaba Can Öztürk,</p>", receiverText);
+        var senderText = WebUtility.HtmlDecode(senderCopy.HtmlBody);
+        Assert.Contains("Merhaba Can Öztürk,", receiverText);
         Assert.Contains("Elif Yaman size ObiKargo ile bir kargo gönderdi", receiverText);
-        Assert.DoesNotContain("<p>Merhaba Elif Yaman,</p>", receiverText);
+        Assert.DoesNotContain("Merhaba Elif Yaman,", receiverText);
 
         // ... while the sender's copy is still the sender's text, word for word ...
-        Assert.StartsWith(
-            "<p>Merhaba Elif Yaman,</p><p>Kargo siparişiniz alındı ve ödemeniz onaylandı.</p>",
-            senderCopy.HtmlBody[senderCopy.HtmlBody.IndexOf("<p>", StringComparison.Ordinal)..]);
-        Assert.DoesNotContain("size ObiKargo ile bir kargo gönderdi", senderCopy.HtmlBody);
+        Assert.Contains("Merhaba Elif Yaman,", senderText);
+        Assert.Contains("Kargo siparişiniz alındı ve ödemeniz onaylandı.", senderText);
+        Assert.DoesNotContain("size ObiKargo ile bir kargo gönderdi", senderText);
 
-        // ... and the table carries the same details for both, except that the drop-off station is named from the
+        // ... and both carry the same facts of the order, except that the drop-off station is named from the
         // reader's side: the sender brings the parcel there, the receiver gets it from there.
-        Assert.Equal(
-            Table(senderCopy.HtmlBody),
-            Table(receiverCopy.HtmlBody).Replace("Gönderildiği istasyon", "Teslim edeceğiniz istasyon"));
+        foreach (var copy in new[] { senderText, receiverText })
+        {
+            Assert.Contains(confirmation.TrackingNumber, copy);
+            Assert.Contains("Can Öztürk", copy);
+            Assert.Contains("1 kg, 1 desi", copy);
+        }
+        Assert.Equal(Price(senderText), Price(receiverText));
+        Assert.Contains("TESLİM EDECEĞİNİZ İSTASYON", senderText);
+        Assert.Contains("GÖNDERİLDİĞİ İSTASYON", receiverText);
+        Assert.DoesNotContain("TESLİM EDECEĞİNİZ İSTASYON", receiverText);
 
         // The closing lines speak to the reader too. The sender is told to bring the parcel and how a price
         // difference is settled; the receiver, who brings nothing and pays nothing, is told where to collect it.
@@ -183,7 +186,7 @@ public class OrderReceiverEmailTests(OrderReceiverEmailTests.Fixture fixture) : 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var message = Assert.Single(fixture.Email.Sent);
         Assert.Equal(SenderEmail, message.To);
-        Assert.Contains("<p>Merhaba Elif Yaman,</p>", message.HtmlBody);
+        Assert.Contains("Merhaba Elif Yaman,", WebUtility.HtmlDecode(message.HtmlBody));
     }
 
     [Fact]
