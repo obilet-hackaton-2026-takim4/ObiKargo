@@ -27,7 +27,7 @@ Yönlendirme kuralları Cloudflare'da durur (tünel yapılandırması). `/api` d
 
 ## Dağıtım
 
-**Otomatik.** `main`'e her push'ta "Deploy" iş akışı çalışır: kaynağı `~/ObiKargo`'ya kopyalar (`rsync`, `.env` hariç), imajları sunucuda derler, yığını kaldırır ve iki sağlık kontrolü yapar (sunucu içinde `/health`, ardından `https://obikargo.co/health`).
+**Otomatik.** `main`'e her push'ta "Deploy" iş akışı çalışır. Önce sunucu yapılandırmasını doğrular (`docker compose config`): eksik gizli bilgi ya da etkide olmayan sunucu dosyası dağıtımı kapsayıcılara dokunmadan durdurur. Sonra kaynağı `~/ObiKargo`'ya kopyalar (`rsync`, `.env` hariç), imajları sunucuda derler, yığını kaldırır ve iki sağlık kontrolü yapar (sunucu içinde `/health`, ardından `https://obikargo.co/health`).
 
 **Elle ya da geri alma.** Actions → Deploy → Run workflow. `ref` alanına eski bir commit, dal ya da etiket yaz; o sürüm dağıtılır. Veritabanı geri alınmaz: migration'lar yalnız ileri gider.
 
