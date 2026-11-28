@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using ObiKargo.Api.Data;
@@ -242,11 +243,45 @@ public sealed class OrderBookingService(
             db.ChangeTracker.Clear();
             return null;
         }
+        // Two bookings picked the same tracking number at the same instant: the unique index on Order.TrackingNumber
+        // rejected the second insert. Handled like the conflict above, so the retry picks a new number.
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+        {
+            await tx.RollbackAsync(ct);
+            db.ChangeTracker.Clear();
+            return null;
+        }
 
         logger.LogInformation(
             "Order {OrderId} ({TrackingNumber}) booked on trip {TripId}: {Kg} kg, {Desi} desi, {Price} {Currency}, simulated={IsSimulated}.",
             order.Id, trackingNumber, trip.Id, request.Kg, request.Desi, price, Currency, request.IsSimulated);
 
         return BookingResult.Success(new OrderConfirmation(order.Id, trackingNumber, price, Currency, nameof(OrderStatus.Paid)));
+    }
+
+    /// <summary>
+    /// True when the database rejected the write because of a unique index: SQL Server errors 2601 and 2627, SQLite
+    /// error 19. Deadlocks, lost connections and foreign key problems are not caught by it.
+    /// </summary>
+    internal static bool IsUniqueViolation(DbUpdateException exception)
+    {
+        for (var inner = exception.InnerException; inner is not null; inner = inner.InnerException)
+        {
+            if (inner is SqlException { Number: 2601 or 2627 })
+            {
+                return true;
+            }
+
+            // Only the tests run on SQLite, so this project does not reference that provider: read the code by name.
+            var type = inner.GetType();
+            if (type.FullName == "Microsoft.Data.Sqlite.SqliteException"
+                && type.GetProperty("SqliteErrorCode")?.GetValue(inner) is int errorCode
+                && errorCode == 19)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
