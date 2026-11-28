@@ -22,6 +22,7 @@ using ObiKargo.Api.Infrastructure.Auth;
 using ObiKargo.Api.Infrastructure.Email;
 using ObiKargo.Api.Infrastructure.Errors;
 using ObiKargo.Api.Infrastructure.Llm;
+using ObiKargo.Api.Infrastructure.RateLimiting;
 using ObiKargo.Api.Infrastructure.Security;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -130,6 +131,7 @@ builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
 });
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = TurkishProblemDetails.Customize);
+builder.Services.AddBaselineRateLimiting(config);
 
 var corsOrigins = config.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
@@ -194,6 +196,7 @@ app.UseForwardedHeaders();
 app.UseBaselineSecurityHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseBaselineRateLimiting();
 
 // The contract is public on purpose during the hackathon: three people and their AI assistants read it.
 app.MapOpenApi();

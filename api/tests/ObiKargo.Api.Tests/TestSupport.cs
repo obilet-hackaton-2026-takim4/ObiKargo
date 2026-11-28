@@ -31,6 +31,13 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
 
+    /// <summary>
+    /// Extra host setup for the few tests that need different settings than the shared ones, applied after them.
+    /// The rate limit is off for the shared factory because every test request comes from one peer; RateLimitTests
+    /// turns it on with small numbers through this hook.
+    /// </summary>
+    public Action<IWebHostBuilder>? ExtraWebHostSetup { get; init; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -39,8 +46,10 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Database:AutoMigrate", "false");
         builder.UseSetting("Database:Seed", "false");
         builder.UseSetting("Simulation:Enabled", "false");
+        builder.UseSetting("RateLimit:Enabled", "false");
         builder.UseSetting("Seed:SiteAdminPassword", SiteAdminPassword);
         builder.UseSetting("Seed:CompanyUserPassword", CompanyPassword);
+        ExtraWebHostSetup?.Invoke(builder);
 
         builder.ConfigureServices(services =>
         {
