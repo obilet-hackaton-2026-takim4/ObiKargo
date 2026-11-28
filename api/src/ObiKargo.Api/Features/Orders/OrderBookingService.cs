@@ -63,9 +63,9 @@ public sealed class OrderBookingService(
     }
 
     /// <summary>
-    /// The order is already committed: a failing e-mail is logged and never undoes it. The receiver gets the same copy
-    /// when <paramref name="receiverEmail"/> is set; the address is not stored on the order. Each copy is tried on its
-    /// own, so one rejected address does not swallow the other.
+    /// The order is already committed: a failing e-mail is logged and never undoes it. The receiver gets a copy of
+    /// their own when <paramref name="receiverEmail"/> is set and differs from the sender's address; the address is not
+    /// stored on the order. Each copy is tried on its own, so one rejected address does not swallow the other.
     /// </summary>
     private async Task SendConfirmationAsync(int orderId, string? receiverEmail, CancellationToken ct)
     {
@@ -88,19 +88,22 @@ public sealed class OrderBookingService(
             return;
         }
 
-        await TryDeliverAsync(order, null, ct);
-        if (receiverEmail is not null)
+        await TryDeliverAsync(order, OrderConfirmationEmail.Build(order), ct);
+
+        // One message when both give the same address: the sender's copy already says everything.
+        var receiver = receiverEmail?.Trim();
+        if (!string.IsNullOrEmpty(receiver) && !string.Equals(receiver, order.Customer.Email.Trim(), StringComparison.OrdinalIgnoreCase))
         {
-            await TryDeliverAsync(order, receiverEmail, ct);
+            await TryDeliverAsync(order, OrderConfirmationEmail.BuildReceiverCopy(order, receiver), ct);
         }
     }
 
-    /// <summary>Sends one copy, to the sender when <paramref name="recipient"/> is null. A failure is only logged.</summary>
-    private async Task TryDeliverAsync(Order order, string? recipient, CancellationToken ct)
+    /// <summary>Sends one copy. A failure is only logged.</summary>
+    private async Task TryDeliverAsync(Order order, EmailMessage message, CancellationToken ct)
     {
         try
         {
-            await emailSender.SendAsync(OrderConfirmationEmail.Build(order, recipient), ct);
+            await emailSender.SendAsync(message, ct);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {

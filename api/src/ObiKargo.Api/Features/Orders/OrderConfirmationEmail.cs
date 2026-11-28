@@ -9,15 +9,38 @@ namespace ObiKargo.Api.Features.Orders;
 
 /// <summary>
 /// The purchase confirmation sent to the sender and, when the order carries the receiver's address, to the receiver (A6).
+/// The receiver's copy carries the same details under a greeting of their own and names the sender.
 /// Plain, inline-styled HTML so it renders in every mail client; workstream C may restyle it together with the SMTP sender.
 /// </summary>
 public static class OrderConfirmationEmail
 {
     /// <summary>
-    /// Requires Customer, Company, Cargo and both stops with <c>Station.District.City</c> loaded.
-    /// <paramref name="recipient"/> is the sender's address unless the same copy goes to someone else.
+    /// The sender's copy. Requires Customer, Company, Cargo and both stops with <c>Station.District.City</c> loaded.
     /// </summary>
-    public static EmailMessage Build(Order order, string? recipient = null)
+    public static EmailMessage Build(Order order) =>
+        Compose(
+            order,
+            order.Customer.Email,
+            $"Merhaba {Html(order.Customer.FullName)},",
+            "Kargo siparişiniz alındı ve ödemeniz onaylandı.");
+
+    /// <summary>
+    /// The receiver's copy: a greeting of their own and one sentence that names the sender, then the sender's details
+    /// unchanged. <paramref name="recipient"/> is the receiver's address, which the order does not store. Needs the
+    /// same loaded navigation properties as <see cref="Build"/>.
+    /// </summary>
+    public static EmailMessage BuildReceiverCopy(Order order, string recipient) =>
+        Compose(
+            order,
+            recipient,
+            $"Merhaba {Html(order.ReceiverFullName)},",
+            $"{Html(order.Customer.FullName)} size ObiKargo ile bir kargo gönderdi; takip numarası aşağıdadır.");
+
+    /// <summary>
+    /// One layout for both copies: <paramref name="greeting"/> and <paramref name="lead"/> address the reader,
+    /// everything from the details table on is the same.
+    /// </summary>
+    private static EmailMessage Compose(Order order, string recipient, string greeting, string lead)
     {
         var from = order.FromStop;
         var to = order.ToStop;
@@ -49,8 +72,8 @@ public static class OrderConfirmationEmail
 
         var body =
             "<div style=\"font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;max-width:560px\">" +
-            $"<p>Merhaba {Html(order.Customer.FullName)},</p>" +
-            "<p>Kargo siparişiniz alındı ve ödemeniz onaylandı.</p>" +
+            $"<p>{greeting}</p>" +
+            $"<p>{lead}</p>" +
             $"<table style=\"border-collapse:collapse\">{table}</table>" +
             "<p>Lütfen kargonuzu otobüsün kalkışından önce teslim istasyonuna getirin. Gişede kargonuz tartılıp ölçülür; " +
             "beyan ettiğiniz değerden farklıysa aradaki ücret tahsil ya da kartınıza iade edilir.</p>" +
@@ -58,7 +81,7 @@ public static class OrderConfirmationEmail
             "<p>İyi günler dileriz,<br>ObiKargo</p>" +
             "</div>";
 
-        return new EmailMessage(recipient ?? order.Customer.Email, $"ObiKargo siparişiniz alındı: {order.TrackingNumber}", body);
+        return new EmailMessage(recipient, $"ObiKargo siparişiniz alındı: {order.TrackingNumber}", body);
     }
 
     private static string Html(string value) => WebUtility.HtmlEncode(value);

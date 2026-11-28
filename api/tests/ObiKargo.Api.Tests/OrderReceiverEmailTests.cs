@@ -112,8 +112,11 @@ public class OrderReceiverEmailTests(OrderReceiverEmailTests.Fixture fixture) : 
     private static async Task<JsonElement> JsonAsync(HttpResponseMessage response) =>
         await response.Content.ReadFromJsonAsync<JsonElement>();
 
+    /// <summary>Everything from the details table on: what both copies must share.</summary>
+    private static string Details(string body) => body[body.IndexOf("<table", StringComparison.Ordinal)..];
+
     [Fact]
-    public async Task Order_with_a_receiver_email_sends_the_same_confirmation_to_both_addresses()
+    public async Task Order_with_a_receiver_email_sends_each_of_them_a_copy_written_for_them()
     {
         var trip = await TripAsync();
         ResetMailbox();
@@ -128,7 +131,41 @@ public class OrderReceiverEmailTests(OrderReceiverEmailTests.Fixture fixture) : 
 
         Assert.Contains(confirmation!.TrackingNumber, receiverCopy.Subject);
         Assert.Contains(confirmation.TrackingNumber, receiverCopy.HtmlBody);
-        Assert.Equal((senderCopy.Subject, senderCopy.HtmlBody), (receiverCopy.Subject, receiverCopy.HtmlBody));
+
+        // The receiver's copy opens with their own name and says who sent them the cargo (names are HTML-encoded in
+        // the body, so "Ö" travels as an entity) ...
+        var receiverText = WebUtility.HtmlDecode(receiverCopy.HtmlBody);
+        Assert.Contains("<p>Merhaba Can Öztürk,</p>", receiverText);
+        Assert.Contains("Elif Yaman size ObiKargo ile bir kargo gönderdi", receiverText);
+        Assert.DoesNotContain("<p>Merhaba Elif Yaman,</p>", receiverText);
+
+        // ... while the sender's copy is still the sender's text, word for word ...
+        Assert.StartsWith(
+            "<p>Merhaba Elif Yaman,</p><p>Kargo siparişiniz alındı ve ödemeniz onaylandı.</p>",
+            senderCopy.HtmlBody[senderCopy.HtmlBody.IndexOf("<p>", StringComparison.Ordinal)..]);
+        Assert.DoesNotContain("size ObiKargo ile bir kargo gönderdi", senderCopy.HtmlBody);
+
+        // ... and everything else is the same in both: subject, tracking number, route, price and the notes.
+        Assert.Equal(senderCopy.Subject, receiverCopy.Subject);
+        Assert.Equal(Details(senderCopy.HtmlBody), Details(receiverCopy.HtmlBody));
+    }
+
+    [Theory]
+    [InlineData("elif@example.com")]
+    [InlineData("ELIF@example.com")]
+    [InlineData("  Elif@Example.COM ")]
+    public async Task Receiver_address_equal_to_the_sender_address_sends_exactly_one_message(string email)
+    {
+        var trip = await TripAsync();
+        ResetMailbox();
+
+        var response = await PostOrderAsync(trip, Receiver(email));
+
+        // The sender already has everything a second copy would say.
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var message = Assert.Single(fixture.Email.Sent);
+        Assert.Equal(SenderEmail, message.To);
+        Assert.Contains("<p>Merhaba Elif Yaman,</p>", message.HtmlBody);
     }
 
     [Fact]
