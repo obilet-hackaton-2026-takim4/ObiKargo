@@ -332,6 +332,10 @@ namespace ObiKargo.Api.Data.Migrations
                     b.Property<int>("CompanyId")
                         .HasColumnType("int");
 
+                    b.Property<byte>("ConfirmationEmailStatus")
+                        .HasMaxLength(32)
+                        .HasColumnType("tinyint");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -357,6 +361,10 @@ namespace ObiKargo.Api.Data.Migrations
 
                     b.Property<DateTime>("KvkkAcceptedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("ReceiverEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)");
 
                     b.Property<string>("ReceiverFullName")
                         .IsRequired()
