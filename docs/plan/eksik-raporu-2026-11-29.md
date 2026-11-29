@@ -1,0 +1,150 @@
+# Eksik raporu — 28–29 Kasım 2026
+
+Bu belge, 28–29 Kasım gecesi canlı ortam ve kod üzerinde yapılan denetimlerde bulunan her eksiği tek yerde toplar: ne bulundu, ne yapıldı, nasıl kanıtlandı, ne kaldı. Tarihli bir dönüm noktasıdır. Güncel açık liste `acik-eksikler.md`'dir; oradan bir madde kapanınca silinir.
+
+Durum: `main @ 09c4d3c`, canlı site https://obikargo.co, panel https://admin.obikargo.co. Ayrıntılı işletme kılavuzu: `docs/deploy/canli-ortam.md`.
+
+## Özet
+
+- Denetimlerde toplam **34 eksik** bulundu: ilk listede 17, çalışma sırasında 17 daha.
+- **28'i kapatıldı** ve hepsi canlıda doğrulandı.
+- **6'sı açık**: üçü karar bekliyor, üçü başka kola ait (A ya da B).
+- Gece zinciri ilk kez otomatik çalıştı: 01:30 UTC'de yedek alındı, 02:41 UTC'de site dışı kopyaya çıktı.
+- Demoyu doğrudan etkileyen açık eksik yok. En yakın olanı, ödeme sayfası yenilenince seçilen seferin kaybolması.
+
+## Kapatılan eksikler
+
+Kanıt sütunundaki testler `dotnet test api/ObiKargo.slnx` içinde koşar (271 test geçer, 2'si yalnız SQL Server'da koşar ve CI'da çalışır).
+
+### E-posta
+
+| # | Bulunduğu hâl | Yapılan | Kanıt | Commit |
+| --- | --- | --- | --- | --- |
+| E1 | Onay e-postası müşteriye gitmiyordu: Cloudflare işçisi yalnız hesapta doğrulanmış adreslere gönderiyordu | Brevo üzerinden SMTP. `obikargo.co` Brevo'da kimliklendirildi; Cloudflare DNS'e üç kayıt yazıldı | Brevo günlüğünde gerçek sipariş `OBK2611291535` → `gentetere@gmail.com`: **Delivered** | `30c68fa` (belge; yapılandırma sunucuda) |
+| E2 | Alıcıya onay e-postası gitmiyordu; sözleşmede alan yoktu | İsteğe bağlı `receiver.email`; doluysa alıcıya da gönderim | Testler; canlıda alıcı kopyası gitti (`OBK2611283830`) | `1c4657d` |
+| E3 | Alıcının kopyası gönderene yazılmıştı; iki adres aynıysa iki kopya gidiyordu | Alıcıya özel selamlama, konu ve not; aynı adrese tek kopya | Testler | `686696d`, `4bbb7e2` |
+| E4 | Posta şablonu düz bir tabloydu | Markalı HTML belge: marka bandı, takip numarası ve düğme, güzergâh kartı, sigorta ücreti, okuyucuya özel not | 9 test; 320, 375 ve 900 pikselde tarayıcı ölçümleri; canlıda gönderildi | `8c2622f` |
+
+### Sözleşme ve ödeme sayfası
+
+| # | Bulunduğu hâl | Yapılan | Kanıt | Commit |
+| --- | --- | --- | --- | --- |
+| S1 | Ölçüm farkı için dördüncü onay kutusu yoktu | `acceptances.measurementDifference` zorunlu; ödeme sayfasında kutu ve alıcı e-posta alanı | Testler; canlı paket | `1c4657d` |
+
+### API
+
+| # | Bulunduğu hâl | Yapılan | Kanıt | Commit |
+| --- | --- | --- | --- | --- |
+| A1 | Tarihsiz sefer araması 500 veriyordu | 400, hata `Date` alanında | Test | `cfd6277` |
+| A2 | Pasif firmanın ya da otobüsün seferine sipariş verilebiliyordu | 409, "bu sefer artık satışta değil" | Test | `cfd6277` |
+| A3 | Simülasyon koltuk satınca o seferin arama önbelleği kalıyordu | Önbellek düşürülüyor | Test | `cfd6277` |
+| A4 | Roller yalnız kullanıcı oluşturulurken veriliyordu; rol değişince eski token sekiz saat geçerli kalıyordu | `PUT /api/admin/users/{id}/roles`; token'daki izinler veritabanıyla karşılaştırılıyor | Testler | `cfd6277` |
+| A5 | Parola sıfırlama ucu yoktu | `PUT /api/admin/users/{id}/password` | 9 test | `d54ad61` |
+| A6 | Talep detayı ucu yoktu | `GET /api/admin/tickets/{id}` | 6 test | `431c73a` |
+| A7 | İki sipariş aynı takip numarasını seçince 500 geliyordu | Yakalanıyor, yeni numarayla yeniden deneniyor | SQLite ve SQL Server testleri | `622d208` |
+| A8 | "Son yeri iki sipariş alamaz" yolu gerçek veritabanında hiç sınanmamıştı | Gerçek SQL Server'da yarış testi; CI'da her push'ta koşar | CI işi `api-sqlserver` yeşil | `4774808`, `a53f154` |
+| A9 | Yakalanan çakışmalar hata düzeyinde loglanıyordu (Sentry'de görünüyordu) | `Microsoft.EntityFrameworkCore.Update` kategorisi için Critical eşiği | 3 test | `24849b2` |
+| A10 | Gişeye getirilmeyen siparişler tek tıkla bulunamıyordu | `notDroppedOff=true` filtresi (API ve panel) | 6 test; canlı sözleşme ve panel paketi | `2f47da2` |
+| A11 | Dış yapay zekâ asistanları için uç yoktu (C14) | `POST /api/public/mcp`: `search_trips`, `track_shipment` | 10 test; canlıda resmî inceleyici araçla | `dd9d190`, `d015502` |
+
+### Panel
+
+| # | Bulunduğu hâl | Yapılan | Kanıt | Commit |
+| --- | --- | --- | --- | --- |
+| P1 | Kullanıcının rolünü değiştirme ve parolasını sıfırlama ekranı yoktu | Kullanıcılar tablosuna iki işlem | Lint ve derleme; canlı paket | `fe7c27e` |
+| P2 | TypeScript `strict` kapalıydı | Açıldı; iki `!` iddiası gerçek bir denetime çevrildi | 0 type hatası | `326269d`, `fa32cb3` |
+
+### Web
+
+| # | Bulunduğu hâl | Yapılan | Kanıt | Commit |
+| --- | --- | --- | --- | --- |
+| W1 | SEO dosyaları `obikargo.example` gösteriyordu (28 eşleşme) | Gerçek alan adı | 0 eşleşme | `dc06e40`, `19b5903`, `11bbdd0` |
+| W2 | Yasal metinler örnekti | Dört tam metin (500–750 sözcük) | Lint ve derleme | `7468c5e`, `0a084a7`, `ef4d8ae`, `dfc161d`, `298985c` |
+| W3 | TypeScript `strict` kapalıydı | Açıldı | 0 type hatası | `31c4725` |
+| W4 | Sayfa bazında canonical adres yoktu | `useDocumentMeta` canonical ve `og:url` yazıyor | Canlı paket | `ffa34d0` |
+
+### Altyapı ve işletme
+
+| # | Bulunduğu hâl | Yapılan | Kanıt | Commit |
+| --- | --- | --- | --- | --- |
+| D1 | Dağıtım yalnız `/health`'e bakıyordu; CI Docker imajını derlemiyordu | Dört adresli duman testi; CI'da `docker` işi | Her dağıtımda yeşil | `30b37ab`, `1bf87f1` |
+| D2 | HSTS başlığı yoktu | API'de ve iki nginx yapılandırmasında | Canlı üç adreste başlık var | `15574e4` |
+| D3 | Site kesilirse kimse anlamıyordu | Sunucu cron'u 15 dakikada bir dört adresi deniyor; iki ardışık hatada e-posta, düzelince haber | İlk cron koşuları `pass`; uyarı ve kurtarma postaları denendi | `3190c85`, `8d61c59` |
+| D4 | Yedek yalnız sunucunun kendi diskindeydi | Gecelik arşiv Workers KV'ye (son 14 kopya) | Yüklenen ve geri indirilen kopyanın sağlaması aynı; 29 Kasım gecesi otomatik koştu | `beffeaf`, `3619736`, `8946789`, `18afb8a` |
+| D5 | Gecelik yedeğin alınmadığı kimseye bildirilmiyordu | Arşiv yoksa ya da 24 saatten eskiyse uyarı postası | 18 test vakası; sunucuda bir uyarı postası gönderildi | `69efffa`, `b802973`, `2fc0f71` |
+| D6 | CI push başına 10 dakika tutuyordu; yalnız belge içeren push'lar da canlıyı yeniden başlatıyordu | Beş iş; belge push'ları CI'ı tetiklemiyor | Push başına 8–9 dakika; belge push'unda koşu yok | `8cffd8f`, `208d98b` |
+| D7 | Denetim, dağıtım sırasında yanlış alarm veriyordu | Dağıtım sürerken kendini atlıyor | Elle koşuda atladı | `44b3e72` |
+| D8 | Tarayıcı oturumlarının anlık görüntüleri `git add -A` ile commit'lenebiliyordu | `.gitignore` | — | `cdd2a1d` |
+
+## Otomatik koşuların ilk gece doğrulaması (29 Kasım)
+
+| İş | Zaman (UTC) | Sonuç |
+| --- | --- | --- |
+| Gecelik yedek | 01:30 | `obikargo-db-20261129T013002Z.tar.gz`, 9 MB, 43 saniye duraklama |
+| Site dışı kopya | 02:41 | Workers KV'de duruyor, 10.182.190 bayt |
+| Çalışma denetimi | 15 dakikada bir | 41 koşu, gerçek kesinti yok |
+| GitHub `schedule` (`Uptime`) | 01:25 | Bir kez kendiliğinden koştu ve yeşil; önceki dört saatlik yuva koşmadı |
+
+## Açık kalan eksikler
+
+### Karar bekleyen
+
+| # | Eksik | Kanıt | Ne gerekiyor | Sahip |
+| --- | --- | --- | --- | --- |
+| 1 | Gişeye hiç getirilmeyen sipariş `Paid` kalır | Panelde "Gişeye getirilmeyenler" filtresiyle bulunur, iptal elle yapılır | Karar: sefer kalktıktan sonra otomatik iptal mi, olduğu gibi mi | A |
+| 2 | Sunucudaki runner parolasız `sudo` ile çalışıyor; `main` GitHub'da teknik olarak korunmuyor | `docs/deploy/canli-ortam.md` | Karar. Öneri: demodan önce dokunma | Taylan |
+| 3 | Swagger arayüzü ve OpenAPI belgesi canlıda herkese açık | `https://obikargo.co/swagger/index.html` 200 dönüyor; C13 "canlıda kapalı ya da korumalı" derdi | Karar: kapatılsın mı, koruma altına alınsın mı, açık mı kalsın | C |
+
+### Başka kol gerektiren
+
+| # | Eksik | Kanıt | Ne gerekiyor | Sahip |
+| --- | --- | --- | --- | --- |
+| 4 | Ödeme sayfası yenilenince seçilen sefer kayboluyor | `PaymentPage.tsx` seçimi `location.state` ile alıyor; B planındaki "Bilinen eksik" satırı hâlâ geçerli | Seferi ve arama parametrelerini adres çubuğuna taşıma | B |
+| 5 | Alıcının e-postası siparişte saklanmıyor; panelde görünmüyor | `receiver.email` yalnız gönderim anında kullanılıyor | Şemada alan; şemanın sahibi A | A |
+| 6 | E-posta gönderilemeyince sipariş üzerinde iz kalmıyor | SMTP'ye verilemeyen posta log'a düşer; Brevo'nun sonradan düşürdüğü posta yalnız Brevo panelinde görünür | Sözleşmeye bir alan, onay sayfasına tek cümle; isteğe bağlı Brevo webhook'u | A + B |
+
+### Küçük artıklar
+
+- Hata ekranı (`RouteErrorFallback`) canonical etiketi yazmıyor; JavaScript çalıştırmayan tarayıcılar hiçbir sayfada görmüyor.
+- MCP'ye bozuk argüman gelince SDK bunu Error düzeyinde logluyor; Sentry'de görünür.
+- Takip numarası çakışmasında `Microsoft.EntityFrameworkCore.Database.Command` altında bir Error satırı kalıyor (nadir).
+- El ile alınan bir yedek, gece yedeğinin alınmadığını 24 saate kadar gizleyebilir.
+- GitHub'ın `schedule` tetikleyicisi bu depoda düzensiz çalışıyor: ilk kendiliğinden koşusu 29 Kasım 01:25 UTC'de geldi, önceki dört saatlik yuva hiç koşmadı. Bu yüzden birincil denetim ve yedek sunucunun cron'unda.
+- Çalışma denetimi ve yedek uyarıları yalnız tek bir adrese gider.
+- `scripts/uptime-check.sh` bash 5.2 ve sonrasında HTML kaçışını yanlış üretir; sunucu 5.1.16'dadır.
+- Onay postasının düz metin sürümü yok; yalnız HTML gönderiliyor.
+- `web/README.md`'nin ilk paragrafı projeyi hâlâ "iskelet" diye tanıtıyor.
+
+### Tasarım gereği sınırlar (eksik değil, bilinmeli)
+
+- Sunucunun tamamı giderse onun cron'u da uyaramaz; dışarıdan bakan bir denetçi yok.
+- Brevo ücretsiz planı günde 300 posta gönderir; sipariş başına en çok iki kopya gider.
+- Gerçek ödeme entegrasyonu, bilet satışı ve müşteri üyeliği bilinçli olarak yok (`docs/plan/00-ortak.md`).
+
+## Nelere dikkat edilmeli
+
+- **Cloudflare DNS'teki üç Brevo kaydı silinmemeli:** kökte `brevo-code` TXT kaydı, `brevo1._domainkey` ve `brevo2._domainkey` CNAME kayıtları. `obikargo.co` için DMARC ilkesi `p=reject`; kayıtlar gidince Brevo'dan giden postalar düşer.
+- Gizli bilgiler yalnız sunucudaki `~/ObiKargo/.env` dosyasındadır (izin 600). Git'e girmez.
+- Brevo SMTP anahtarı sohbete yazıldığı için gerekirse yeniden üretilmeli; `.env` dosyası buna göre güncellenir.
+- `~/Desktop/ObiKargo` ana checkout'unda başka bir oturumun kaydedilmemiş işi var ve `main`'in gerisinde; ona dokunmadan önce o işin sahibiyle konuşulmalı.
+
+## Nasıl doğrulanır
+
+```bash
+curl -s https://obikargo.co/health                                  # {"status":"ok"}
+curl -s -o /dev/null -w '%{http_code}\n' https://obikargo.co/api/public/cities   # 200
+dig +tcp +short TXT obikargo.co                                    # brevo-code:… kaydı
+dig +tcp +short CNAME brevo1._domainkey.obikargo.co                # b1.obikargo-co.dkim.brevo.com.
+dotnet test api/ObiKargo.slnx                                      # 271 geçer, 2 atlanır
+cd ops/email-worker && npm test                                    # 28 geçer
+```
+
+Sunucuda (`docs/deploy/canli-ortam.md`'deki erişimle):
+
+```bash
+crontab -l | grep -E 'obikargo|backup-db'      # üç satır: yedek 01:30, site dışı kopya 02:41, denetim her 15 dakika
+tail -n 5 ~/obikargo-uptime/check.log          # son denetimler
+tail -n 5 ~/obikargo-backups/offsite.log       # son site dışı kopyalar
+```
+
+Bir postanın akışını görmek: Brevo → Transactional → Email → Real time.
