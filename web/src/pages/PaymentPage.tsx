@@ -10,7 +10,16 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FocusEvent,
+  type FormEvent,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useCreateOrder, useInsuranceOptions } from '../api/queries'
 import { ApiError } from '../api/client'
@@ -127,12 +136,14 @@ function AcceptanceCheckbox({
   onChange,
   onOpenLegal,
   error,
+  invalid,
 }: {
   id: string
   checked: boolean
   onChange: (checked: boolean) => void
   onOpenLegal: (slug: LegalSlug) => void
   error: string | null
+  invalid: boolean
 }) {
   function legalLink(slug: LegalSlug, label: string) {
     return (
@@ -146,7 +157,9 @@ function AcceptanceCheckbox({
     <div className="mb-3">
       <label
         htmlFor={id}
-        className="flex min-h-11 items-start gap-3 rounded-xl border border-slate-200 p-3 text-sm text-slate-700 transition-colors hover:bg-slate-50 has-checked:border-brand-300 has-checked:bg-brand-50/50"
+        className={`flex min-h-11 items-start gap-3 rounded-xl border p-3 text-sm text-slate-700 transition-colors hover:bg-slate-50 has-checked:border-brand-300 has-checked:bg-brand-50/50 ${
+          invalid ? 'border-red-400 bg-red-50/40' : 'border-slate-200'
+        }`}
       >
         <input
           id={id}
@@ -155,6 +168,8 @@ function AcceptanceCheckbox({
           className="mt-0.5 size-5 shrink-0"
           checked={checked}
           onChange={(event) => onChange(event.target.checked)}
+          aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? `${id}-error` : undefined}
           required
         />
         <span>
@@ -168,7 +183,7 @@ function AcceptanceCheckbox({
           }
         </span>
       </label>
-      <FieldError field="acceptances" message={error} />
+      <FieldError field={id} message={error} />
     </div>
   )
 }
@@ -191,15 +206,139 @@ function formatExpiryInput(event: ChangeEvent<HTMLInputElement>) {
   event.target.value = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits
 }
 
-/** "05551234567" -> "0555 123 45 67" while typing (Turkish mobile format, matches the field's placeholder). */
+/** "0(5XX) XXX XX XX" grouping: fixed trunk "0" + 3-digit operator code in parens + subscriber
+ *  number split 3/2/2 (matches the field's mask/placeholder). */
+const PHONE_DIGIT_COUNT = 11
+/** Exactly matches a fully-filled mask (no "_" left), e.g. "0(555) 123 45 67". */
+const PHONE_PATTERN = '0\\([0-9]{3}\\) [0-9]{3} [0-9]{2} [0-9]{2}'
+// Where the Nth digit (0-based) lands in "0(555) 123 45 67": index 0 is the leading "0", 1-3 are
+// the operator code inside the parens, 4-6/7-8/9-10 are the three subscriber groups — skipping
+// over the literal "(", ")" and " " separators in between.
+const PHONE_DIGIT_POSITIONS = [0, 2, 3, 4, 7, 8, 9, 11, 12, 14, 15]
+
+/** Lays digits out into "0(5XX) XXX XX XX", padding any not-yet-typed digit with "_" so the user
+ *  can see how many are still missing while typing. The leading "0" is drawn literally; `digits`
+ *  still carries it as its first character to keep index math lined up with `formatPhoneInput`. */
+function maskPhoneDigits(digits: string): string {
+  const d = digits.padEnd(PHONE_DIGIT_COUNT, '_')
+  return `0(${d.slice(1, 4)}) ${d.slice(4, 7)} ${d.slice(7, 9)} ${d.slice(9, 11)}`
+}
+
+/**
+ * Keeps the Turkish mobile prefix "05" fixed (whatever the user types in its place is ignored)
+ * and formats everything after it into "0(5xx) xxx xx xx", showing "_" placeholders for the
+ * digits not typed yet.
+ */
 function formatPhoneInput(event: ChangeEvent<HTMLInputElement>) {
-  const digits = event.target.value.replace(/\D/g, '').slice(0, 11)
-  const groups = [digits.slice(0, 4), digits.slice(4, 7), digits.slice(7, 9), digits.slice(9, 11)].filter(Boolean)
-  event.target.value = groups.join(' ')
+  const input = event.target
+  const digits = input.value.replace(/\D/g, '')
+  if (digits.length === 0) {
+    input.value = ''
+    return
+  }
+  const rest = digits.length > 2 ? digits.slice(2) : ''
+  input.value = maskPhoneDigits(`05${rest}`.slice(0, PHONE_DIGIT_COUNT))
+  // Rewriting `.value` resets the browser's own cursor to the end of the string. Left
+  // uncorrected, Backspace from there (or from right after a group's trailing space) would
+  // delete a "_"/" "/"(" /")" separator instead of a digit — which either gets redrawn right
+  // back (deletion looks "stuck") or eats an extra digit on the next press ("bitişik
+  // karakterleri siliyor"). Placing the cursor exactly after the last real digit keeps every
+  // Backspace removing an actual digit, never a separator.
+  positionPhoneCursor(input)
+}
+
+/** Moves the cursor to right after the last *digit* typed so far (never after a "(", ")", " " or
+ *  "_" that merely formats the mask) — whether the field was just focused, clicked anywhere
+ *  inside it, or just edited. */
+function positionPhoneCursor(input: HTMLInputElement) {
+  const filledCount = Math.min(input.value.replace(/\D/g, '').length, PHONE_DIGIT_POSITIONS.length)
+  const position = filledCount === 0 ? 0 : PHONE_DIGIT_POSITIONS[filledCount - 1] + 1
+  input.setSelectionRange(position, position)
+}
+
+function placePhoneCursor(input: HTMLInputElement) {
+  if (input.value === '') input.value = maskPhoneDigits('05')
+  positionPhoneCursor(input)
+}
+
+function handlePhoneFocus(event: FocusEvent<HTMLInputElement>) {
+  placePhoneCursor(event.target)
+}
+
+/** Clicking (or tapping) anywhere in the field must not let the cursor land mid-mask — it always
+ *  jumps back to the next empty digit, right after "0(5" to start with. */
+function handlePhoneClick(event: ReactMouseEvent<HTMLInputElement>) {
+  placePhoneCursor(event.currentTarget)
+}
+
+/** If the user leaves without typing anything beyond the auto-filled "05", drop it again so the
+ *  field doesn't look filled in (and the placeholder/required check behave as if untouched). */
+function handlePhoneBlur(event: FocusEvent<HTMLInputElement>) {
+  const input = event.target
+  if (input.value.replace(/\D/g, '') === '05') input.value = ''
 }
 
 function digitsOnly(event: ChangeEvent<HTMLInputElement>) {
   event.target.value = event.target.value.replace(/\D/g, '')
+}
+
+/** Required fields, in the order they appear on the page, so the first *visually* invalid one
+ *  (not just the first one the browser happens to check) gets focused on a failed submit. */
+const REQUIRED_FIELD_IDS = [
+  'senderFullName',
+  'senderPhone',
+  'senderEmail',
+  'receiverFullName',
+  'receiverPhone',
+  'receiverEmail',
+  'cargoDescription',
+  'cardHolder',
+  'cardNumber',
+  'cardExpiry',
+  'cardCvv',
+]
+
+/** Shown under a field that failed client-side validation (no server round-trip yet). */
+const REQUIRED_FIELD_MESSAGES: Record<string, string> = {
+  senderFullName: 'Gönderici adını girin.',
+  senderPhone: 'Geçerli bir telefon numarası girin.',
+  senderEmail: 'Geçerli bir e-posta adresi girin.',
+  receiverFullName: 'Alıcı adını girin.',
+  receiverPhone: 'Geçerli bir telefon numarası girin.',
+  receiverEmail: 'Geçerli bir e-posta adresi girin.',
+  cargoDescription: 'Gönderi içeriğini tanımlayın.',
+  cardHolder: 'Kart üzerindeki ismi girin.',
+  cardNumber: 'Geçerli bir kart numarası girin.',
+  cardExpiry: 'Son kullanma tarihini AA/YY biçiminde girin.',
+  cardCvv: 'Geçerli bir CVV girin.',
+}
+
+/**
+ * Scrolls a field into view and focuses it, clearing both the sticky header and (on mobile) the
+ * fixed pay bar at the bottom, so the field a required-field error points to is never hidden
+ * behind either of them.
+ */
+function scrollFieldIntoView(element: HTMLElement, footerHeight: number) {
+  const header = document.querySelector('header')
+  const margin = 16
+  const topClearance = (header?.getBoundingClientRect().height ?? 0) + margin
+  const bottomClearance = footerHeight + margin
+  const rect = element.getBoundingClientRect()
+  if (rect.top < topClearance || rect.bottom > window.innerHeight - bottomClearance) {
+    const targetTop = window.scrollY + rect.top - topClearance
+    window.scrollTo({ top: Math.max(targetTop, 0), behavior: 'smooth' })
+  }
+  element.focus({ preventScroll: true })
+}
+
+/** The consent checkbox is rendered twice (desktop sidebar, mobile bar); only one copy is ever
+ *  visible at a given breakpoint, so that is the one to scroll to and focus. */
+function getVisibleAcceptanceCheckbox(): HTMLElement | null {
+  for (const id of ['acceptAll-desktop', 'acceptAll-mobile']) {
+    const element = document.getElementById(id)
+    if (element instanceof HTMLElement && element.offsetParent !== null) return element
+  }
+  return null
 }
 
 /** API validation key (normalized: lower case, no spaces) -> id of the form field it belongs to. */
@@ -284,6 +423,11 @@ export default function PaymentPage() {
   // Which legal document's popup is open, if any; its content opens over the page instead of
   // navigating away, so the filled-in form is not lost.
   const [legalModalSlug, setLegalModalSlug] = useState<LegalSlug | null>(null)
+  // ids of required fields that failed client-side validation on the last submit attempt, and
+  // whether the consent checkbox was still unchecked; both drive the red "invalid" styling and
+  // are cleared again once a submit attempt passes.
+  const [invalidFieldIds, setInvalidFieldIds] = useState<string[]>([])
+  const [acceptanceInvalid, setAcceptanceInvalid] = useState(false)
   // On small screens the order summary lives in a fixed bottom bar; tapping it opens
   // this action sheet instead of the always-visible sidebar shown at lg and up.
   const [isSummarySheetOpen, setIsSummarySheetOpen] = useState(false)
@@ -358,8 +502,12 @@ export default function PaymentPage() {
   // shown under them; anything else is shown in the general message, and 409 means the trip filled up meanwhile.
   const orderError = createOrder.error instanceof ApiError ? createOrder.error : null
   const fieldErrors = mapFieldErrors(orderError?.problem?.errors)
-  const fieldError = (field: string): string | null => fieldErrors.byField[field] ?? null
-  const acceptancesError = fieldError('acceptances')
+  // Server-side errors take priority; otherwise fall back to the client-side check's message for
+  // a field that failed validation on the last submit attempt.
+  const fieldError = (field: string): string | null =>
+    fieldErrors.byField[field] ?? (invalidFieldIds.includes(field) ? (REQUIRED_FIELD_MESSAGES[field] ?? null) : null)
+  const acceptancesError =
+    fieldError('acceptances') ?? (acceptanceInvalid ? 'Devam etmeden önce onay kutusunu işaretleyin.' : null)
   const insuranceError = fieldError('insurance')
   // aria-invalid + aria-describedby for a field, pointing at its error line when there is one.
   const invalidProps = (field: string, hintId?: string) => {
@@ -379,8 +527,44 @@ export default function PaymentPage() {
   }
   const isNoCapacity = orderError?.status === 409
 
+  // Clears a field's red "invalid" state as soon as it is fixed (not only on the next submit
+  // attempt), by listening for input on the whole form instead of wiring every single field.
+  function handleFormInput(event: FormEvent<HTMLFormElement>) {
+    const target = event.target
+    if (!(target instanceof HTMLInputElement) || !invalidFieldIds.includes(target.id)) return
+    if (target.checkValidity()) {
+      setInvalidFieldIds((current) => current.filter((id) => id !== target.id))
+    }
+  }
+
+  function handleAcceptedChange(value: boolean) {
+    setAccepted(value)
+    if (value) setAcceptanceInvalid(false)
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+
+    // Custom validation, checked in the form's visual order, so the user is taken to the first
+    // field that actually needs attention rather than whichever one the browser picks.
+    const failedIds = REQUIRED_FIELD_IDS.filter((id) => {
+      const element = document.getElementById(id)
+      return element instanceof HTMLInputElement && !element.checkValidity()
+    })
+    setInvalidFieldIds(failedIds)
+    if (failedIds.length > 0) {
+      const element = document.getElementById(failedIds[0])
+      if (element instanceof HTMLElement) scrollFieldIntoView(element, barHeight)
+      return
+    }
+
+    setAcceptanceInvalid(!accepted)
+    if (!accepted) {
+      const checkbox = getVisibleAcceptanceCheckbox()
+      if (checkbox) scrollFieldIntoView(checkbox, barHeight)
+      return
+    }
+
     const data = new FormData(event.currentTarget)
     // The receiver's e-mail is optional: the API is told about it only when it is filled in.
     const receiverEmail = text(data, 'receiverEmail')
@@ -427,7 +611,7 @@ export default function PaymentPage() {
         if (!(error instanceof ApiError)) return
         const firstField = Object.keys(mapFieldErrors(error.problem?.errors).byField)[0]
         const element = firstField ? document.getElementById(firstField) : null
-        if (element instanceof HTMLInputElement) element.focus()
+        if (element instanceof HTMLElement) scrollFieldIntoView(element, barHeight)
       },
     })
   }
@@ -463,9 +647,10 @@ export default function PaymentPage() {
             <AcceptanceCheckbox
               id="acceptAll-desktop"
               checked={accepted}
-              onChange={setAccepted}
+              onChange={handleAcceptedChange}
               onOpenLegal={setLegalModalSlug}
               error={acceptancesError}
+              invalid={acceptanceInvalid}
             />
             <button
               type="submit"
@@ -475,13 +660,19 @@ export default function PaymentPage() {
             >
               <Lock className="size-5" aria-hidden="true" />
               {createOrder.isPending
-                ? 'Sipariş oluşturuluyor…'
-                : `${formatPrice(totalPrice, trip.currency)} öde ve siparişi tamamla`}
+                ? 'Gönderi oluşturuluyor…'
+                : `${formatPrice(totalPrice, trip.currency)} öde`}
             </button>
           </div>
         </div>
 
-        <form id={PAYMENT_FORM_ID} onSubmit={handleSubmit} className="space-y-5 lg:col-span-2">
+        <form
+          id={PAYMENT_FORM_ID}
+          onSubmit={handleSubmit}
+          onInput={handleFormInput}
+          noValidate
+          className="space-y-5 lg:col-span-2"
+        >
           <FormSection icon={User} title="Gönderici bilgileri">
             <div className="sm:col-span-2">
               <label htmlFor="senderFullName" className="field-label">
@@ -501,10 +692,14 @@ export default function PaymentPage() {
                 inputMode="numeric"
                 className="field-input"
                 autoComplete="tel"
-                placeholder="05xx xxx xx xx"
-                maxLength={14}
+                placeholder="0(5xx) xxx xx xx"
+                pattern={PHONE_PATTERN}
+                title="0 ile başlayan 11 haneli numarayı eksiksiz girin"
                 required
                 onChange={formatPhoneInput}
+                onFocus={handlePhoneFocus}
+                onMouseUp={handlePhoneClick}
+                onBlur={handlePhoneBlur}
                 {...invalidProps('senderPhone')}
               />
               <FieldError field="senderPhone" message={fieldError('senderPhone')} />
@@ -549,10 +744,14 @@ export default function PaymentPage() {
                 inputMode="numeric"
                 className="field-input"
                 autoComplete="off"
-                placeholder="05xx xxx xx xx"
-                maxLength={14}
+                placeholder="0(5xx) xxx xx xx"
+                pattern={PHONE_PATTERN}
+                title="0 ile başlayan 11 haneli numarayı eksiksiz girin"
                 required
                 onChange={formatPhoneInput}
+                onFocus={handlePhoneFocus}
+                onMouseUp={handlePhoneClick}
+                onBlur={handlePhoneBlur}
                 {...invalidProps('receiverPhone')}
               />
               <FieldError field="receiverPhone" message={fieldError('receiverPhone')} />
@@ -700,9 +899,10 @@ export default function PaymentPage() {
             <AcceptanceCheckbox
               id="acceptAll-mobile"
               checked={accepted}
-              onChange={setAccepted}
+              onChange={handleAcceptedChange}
               onOpenLegal={setLegalModalSlug}
               error={acceptancesError}
+              invalid={acceptanceInvalid}
             />
           </div>
 
@@ -762,8 +962,8 @@ export default function PaymentPage() {
           >
             <Lock className="size-5" aria-hidden="true" />
             {createOrder.isPending
-              ? 'Sipariş oluşturuluyor…'
-              : `${formatPrice(totalPrice, trip.currency)} öde ve siparişi tamamla`}
+              ? 'Gönderi oluşturuluyor…'
+              : `${formatPrice(totalPrice, trip.currency)} öde ve tamamla`}
           </button>
         </div>
       </div>
