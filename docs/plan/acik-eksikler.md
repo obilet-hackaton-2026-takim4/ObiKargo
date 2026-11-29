@@ -1,8 +1,8 @@
 # Açık eksikler
 
-Son denetim: 29 Kasım 2026, güncel `main` ve canlı ortam üzerinden. Bir madde kapatılınca buradan silinmeli. Sahip sütunu planlardaki kolları gösterir. Tarihli tam rapor (kapatılanlar, kanıtlar, doğrulama komutları): `eksik-raporu-2026-11-29.md`.
+Son denetim: 29 Kasım 2026, düzeltme dalgası `main`'e gönderilip canlıda doğrulandı. Bir madde kapatılınca buradan silinmeli. Sahip sütunu planlardaki kolları gösterir. Tarihli tam rapor (kapatılanlar, kanıtlar, doğrulama komutları): `eksik-raporu-2026-11-29.md`.
 
-28–29 Kasım'da ve 29 Kasım düzeltme dalgasında kapatılanlar: onay e-postaları, SEO/yasal metinler, müşteri ve admin akışları, eşzamanlılık/takip numarası hataları, CI/deploy/yedek/izleme, HSTS/CSP, Production Swagger kapısı, HTTP→HTTPS, ödeme URL durumu, Sentry DSN, düz metin posta, cron yedek damgası, imaj etiketleri ve plan dokümanı durumu. Ayrıntı ve kanıt: `eksik-raporu-2026-11-29.md` ve commit geçmişi.
+28–29 Kasım'da ve 29 Kasım düzeltme dalgasında kapatılanlar: onay e-postaları, SEO/yasal metinler, müşteri ve admin akışları, eşzamanlılık/takip numarası hataları, CI/deploy/yedek/izleme, HSTS/CSP ve Cloudflare Analytics izinleri, Production Swagger kapısı, HTTP→HTTPS, ödeme URL durumu, Sentry DSN, düz metin posta, cron yedek damgası, imaj etiketleri ve plan dokümanı durumu. Ayrıntı ve kanıt: `eksik-raporu-2026-11-29.md` ve commit geçmişi.
 
 ## Dış bilgi ya da karar gerektirenler
 

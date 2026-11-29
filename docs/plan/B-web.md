@@ -1,6 +1,6 @@
 # B kolu: web ve mobil (Hakan)
 
-> Durum (2026-11-29 sabahı, denetim): B1–B10 büyük ölçüde tamam ve canlıda. C kolunda kapatılanlar: SEO dosyalarında gerçek alan adı, dört yasal metin, ödeme sayfasında dördüncü onay kutusu ve alıcı e-posta alanı, TypeScript `strict`, sayfa başına canonical etiketi. Ödeme seçimi artık URL parametreleriyle de korunur; düzeltme dalgasının dağıtımı bekleniyor. Aşağıdaki metin başlangıçtaki plandır.
+> Durum (2026-11-29 sabahı, denetim): B1–B10 büyük ölçüde tamam ve canlıda. C kolunda kapatılanlar: SEO dosyalarında gerçek alan adı, dört yasal metin, ödeme sayfasında dördüncü onay kutusu ve alıcı e-posta alanı, TypeScript `strict`, sayfa başına canonical etiketi. Ödeme seçimi URL parametreleriyle korunur; düzeltme dalgası canlıya alındı. Aşağıdaki metin başlangıçtaki plandır.
 
 Önce `00-ortak.md` dosyasını oku. Bu kol müşterinin gördüğü her şeyin sahibidir: tasarım, akış, metinler, responsive davranış.
 

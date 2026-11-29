@@ -2,16 +2,16 @@
 
 Bu belge, 28–29 Kasım gecesi canlı ortam ve kod üzerinde yapılan denetimlerde bulunan her eksiği tek yerde toplar: ne bulundu, ne yapıldı, nasıl kanıtlandı, ne kaldı. Tarihli bir dönüm noktasıdır. Güncel açık liste `acik-eksikler.md`'dir; oradan bir madde kapanınca silinir.
 
-Durum: `main @ 09c4d3c`, canlı site https://obikargo.co, panel https://admin.obikargo.co. Ayrıntılı işletme kılavuzu: `docs/deploy/canli-ortam.md`.
+Başlangıç durumu: `main @ 09c4d3c`. 29 Kasım düzeltme dalgası `main @ 3a0024e` ile canlıya alındı. Canlı site https://obikargo.co, panel https://admin.obikargo.co. Ayrıntılı işletme kılavuzu: `docs/deploy/canli-ortam.md`.
 
 ## Özet
 
-- Denetimlerde toplam **37 eksik** bulundu: ilk listede 17, çalışma sırasında 20 daha.
-- **33'ü kapatıldı**; her satırın kanıt sütunu doğrulama biçimini gösterir (çoğu canlıda).
+- Denetimlerde toplam **39 eksik** bulundu: ilk listede 17, çalışma sırasında 20, canlı doğrulama sırasında 2 daha.
+- **35'i kapatıldı**; her satırın kanıt sütunu doğrulama biçimini gösterir.
 - **4'ü açık**: ikisi karar bekliyor, ikisi başka kola ait (A ya da B).
-- Gece zinciri ilk kez otomatik çalıştı: 01:30 UTC'de yedek alındı, 02:41 UTC'de site dışı kopyaya çıktı.
+- Gece zinciri ilk kez otomatik çalıştı: 01:30 UTC'de yedek alındı, 02:41 UTC'de site dışı kopyaya çıktı. `NIGHTLY=1` damgası cron'a kuruldu.
 - Demoyu doğrudan etkileyen açık eksik yok.
-- 29 Kasım güncellemesi: raporda atlanan geçmiş kapanışlar eklendi; bu dalgada Production Swagger ve ödeme seçimi maddeleri de kapatıldı, açık liste yeniden eşitlendi.
+- 29 Kasım düzeltme dalgası: Production Swagger kapatıldı, ödeme seçimi URL'den geri yükleniyor, onay e-postasına düz metin eklendi. Canlı doğrulamada saptanan Cloudflare Analytics ve data-font CSP engelleri de giderildi; açık liste yeniden eşitlendi.
 
 ## Kapatılan eksikler
 
@@ -25,6 +25,7 @@ Kanıt sütunundaki testler `dotnet test api/ObiKargo.slnx` içinde koşar (273 
 | E2 | Alıcıya onay e-postası gitmiyordu; sözleşmede alan yoktu | İsteğe bağlı `receiver.email`; doluysa alıcıya da gönderim | Testler; canlıda alıcı kopyası gitti (`OBK2611283830`) | `1c4657d` |
 | E3 | Alıcının kopyası gönderene yazılmıştı; iki adres aynıysa iki kopya gidiyordu | Alıcıya özel selamlama, konu ve not; aynı adrese tek kopya | Testler | `686696d`, `4bbb7e2` |
 | E4 | Posta şablonu düz bir tabloydu | Markalı HTML belge: marka bandı, takip numarası ve düğme, güzergâh kartı, sigorta ücreti, okuyucuya özel not | 9 test; 320, 375 ve 900 pikselde tarayıcı ölçümleri; canlıda gönderildi | `8c2622f` |
+| E5 | Onay postaları yalnız HTML gövdesi içeriyordu | SMTP `multipart/alternative`; Worker Cloudflare e-posta bağlamasına düz metin gövdesi de iletir | .NET ve Worker testleri; Worker `0220bba5-df5a-4446-9c64-6f6da9a81b81` sürümü yayımlandı | `882fce4` |
 
 ### Sözleşme ve ödeme sayfası
 
@@ -80,7 +81,8 @@ Kanıt sütunundaki testler `dotnet test api/ObiKargo.slnx` içinde koşar (273 
 | D8 | Tarayıcı oturumlarının anlık görüntüleri `git add -A` ile commit'lenebiliyordu | `.gitignore` | — | `cdd2a1d` |
 | D9 | Düz http adresleri 200 dönüyordu; Cloudflare "Always Use HTTPS" kapalı ve panele erişim yok | nginx'te `CF-Visitor` başlığına göre 301 https | Canlıda `http://obikargo.co`, `http://admin.obikargo.co` ve `http://obikargo.co/api/*` → 301 https; https uçları 200 | `d96084a` |
 | D10 | Sentry kodu bağlıydı ama DSN boştu; canlıda hata izleme kapalıydı | DSN sunucudaki `.env`'e yazıldı (compose `Sentry__Dsn`'e eşliyor) | Canlı konteynerde `Sentry__Dsn` dolu; Sentry panelden ayrıca doğrulanmadı | — (yapılandırma sunucuda) |
-| D11 | Swagger UI ve OpenAPI Production'da herkese açıktı | Production'da middleware kaydedilmiyor; OpenAPI yalnız dışa aktarım sürecinde `OpenApi__Enabled=true` ile açılıyor | Deploy duman testi `/swagger` ve `/openapi/v1.json` için 404 bekliyor; canlıda ayrıca doğrulanacak | `—` |
+| D11 | Swagger UI ve OpenAPI Production'da herkese açıktı | Production'da middleware kaydedilmiyor; OpenAPI yalnız dışa aktarım sürecinde `OpenApi__Enabled=true` ile açılıyor | CI ve canlıda `/swagger`, `/openapi/v1.json` 404; `/health` 200 | `882fce4` |
+| D12 | CSP, Cloudflare Analytics beacon'ını ve uygulamanın data URI fontlarını engelliyordu | `static.cloudflareinsights.com` yalnız `script-src`'e, `data:` yalnız `font-src`'e eklendi | Canlı web ve admin konsolunda 0 hata/uyarı; CSP başlıkları mevcut | `3a0024e` |
 
 ## Otomatik koşuların ilk gece doğrulaması (29 Kasım)
 
@@ -111,7 +113,6 @@ Kanıt sütunundaki testler `dotnet test api/ObiKargo.slnx` içinde koşar (273 
 
 - GitHub `schedule` tetikleyicisi düzensiz çalışıyor; denetim ve site dışı kopya için sunucu cron'u birincil, GitHub iş akışları yedek yol.
 - Çalışma denetimi ve yedek uyarıları tek adrese gider; Cloudflare ücretsiz planında rastgele alıcıya e-posta gönderilemiyor.
-- Sunucunun tamamı giderse onun cron'u da uyaramaz; dışarıdan bakan bağımsız bir denetçi yok.
 - Admin belirteci hâlâ `localStorage`'da (`admin/src/auth/session.ts`) saklanıyor; CSP başlıkları eklendi ancak XSS'e karşı `HttpOnly` çerez kadar koruma sağlamaz.
 - Canlı sunucu Azure SQL Edge 1.0.7 kullanıyor; bu son sürüm sabitlenmiş olsa da ürün EOL. ARM uyumlu desteklenen veritabanına geçiş ayrıca tasarlanmalı.
 - CI'da gerçek tarayıcı E2E testi yok; kullanıcı akışları derleme/lint ve dağıtım duman testleriyle sınırlı.
