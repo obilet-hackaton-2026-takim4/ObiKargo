@@ -7,6 +7,8 @@ import { getErrorMessage } from '../lib/errors'
 import { addDaysIsoDate, formatWeekday, todayIsoDate } from '../lib/format'
 import { paths } from '../lib/paths'
 import { buildTripSearchQuery } from '../lib/tripSearch'
+import CitySelect from './CitySelect'
+import DatePicker from './DatePicker'
 import DesiCalculator from './DesiCalculator'
 
 interface SearchFormProps {
@@ -39,7 +41,12 @@ export default function SearchForm({ initial, onSearch }: SearchFormProps) {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    // Required/min checks are handled by native validation; only cross-field rules live here.
+    // The city fields are a custom combobox, not a native <select>, so required/equality
+    // checks live here instead of relying on native validation for them.
+    if (!fromCityId || !toCityId) {
+      setFormError('Çıkış ve varış şehrini seçin.')
+      return
+    }
     if (fromCityId === toCityId) {
       setFormError('Çıkış ve varış şehri aynı olamaz.')
       return
@@ -62,12 +69,7 @@ export default function SearchForm({ initial, onSearch }: SearchFormProps) {
     setToCityId(fromCityId)
   }
 
-  const cityPlaceholder = cities.isPending ? 'Yükleniyor…' : 'Şehir seçin'
-  const cityOptions = cities.data?.map((city) => (
-    <option key={city.id} value={city.id}>
-      {city.name}
-    </option>
-  ))
+  const cityPlaceholder = cities.isPending ? 'Yükleniyor…' : 'Şehir ara…'
 
   const quickDates = [
     { label: 'Bugün', value: today },
@@ -83,17 +85,16 @@ export default function SearchForm({ initial, onSearch }: SearchFormProps) {
           <label htmlFor="search-from" className="field-box-label">
             Nereden
           </label>
-          <select
+          <CitySelect
             id="search-from"
-            className="field-box-control pr-14 sm:pr-8"
-            required
+            className="pr-14 sm:pr-8"
+            cities={cities.data}
             disabled={!cities.data}
             value={fromCityId}
-            onChange={(event) => setFromCityId(event.target.value)}
-          >
-            <option value="">{cityPlaceholder}</option>
-            {cityOptions}
-          </select>
+            onChange={setFromCityId}
+            placeholder={cityPlaceholder}
+            onSelected={() => document.getElementById('search-to')?.focus()}
+          />
         </div>
 
         <button
@@ -112,17 +113,16 @@ export default function SearchForm({ initial, onSearch }: SearchFormProps) {
           <label htmlFor="search-to" className="field-box-label sm:left-15">
             Nereye
           </label>
-          <select
+          <CitySelect
             id="search-to"
-            className="field-box-control pr-14 sm:pr-3 sm:pl-15"
-            required
+            className="pr-14 sm:pr-3 sm:pl-15"
+            cities={cities.data}
             disabled={!cities.data}
             value={toCityId}
-            onChange={(event) => setToCityId(event.target.value)}
-          >
-            <option value="">{cityPlaceholder}</option>
-            {cityOptions}
-          </select>
+            onChange={setToCityId}
+            placeholder={cityPlaceholder}
+            onSelected={() => document.getElementById('search-date')?.focus()}
+          />
         </div>
       </div>
 
@@ -131,23 +131,8 @@ export default function SearchForm({ initial, onSearch }: SearchFormProps) {
         <label htmlFor="search-date" className="field-box-label">
           Gönderim tarihi<span className="hidden font-medium text-slate-400 min-[420px]:inline"> · {formatWeekday(date)}</span>
         </label>
-        {/* The native picker icon is hidden; clicking anywhere on the field opens the calendar instead. */}
-        <input
-          id="search-date"
-          type="date"
-          className="field-box-control pr-32 [&::-webkit-calendar-picker-indicator]:hidden"
-          required
-          min={today}
-          value={date}
-          onChange={(event) => setDate(event.target.value)}
-          onClick={(event) => {
-            try {
-              event.currentTarget.showPicker()
-            } catch {
-              // showPicker is unsupported or blocked; typing the date still works.
-            }
-          }}
-        />
+        {/* Custom calendar popover; no native <input type="date"> so the look matches the form. */}
+        <DatePicker id="search-date" className="pr-32" min={today} value={date} onChange={setDate} />
         <div
           className="absolute top-1/2 right-2.5 flex -translate-y-1/2 gap-1"
           role="group"
