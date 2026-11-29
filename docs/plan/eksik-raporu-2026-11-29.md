@@ -16,7 +16,7 @@ Güncelleme: akşam düzeltme dalgası `main @ 21c37fd` (uygulama: `f490909`; mi
 
 ## Kapatılan eksikler
 
-Kanıt sütunundaki testler `dotnet test api/ObiKargo.slnx` içinde koşar (273 test geçer, 2'si yalnız SQL Server'da koşar ve CI'da çalışır).
+Kanıt sütunundaki testler `dotnet test api/ObiKargo.slnx` içinde koşar (279 test geçer, 4'ü yalnız SQL Server'da koşar ve CI'da çalışır).
 
 ### E-posta
 
