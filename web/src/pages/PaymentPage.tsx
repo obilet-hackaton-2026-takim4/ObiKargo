@@ -1,7 +1,6 @@
 import {
   ChevronUp,
   CreditCard,
-  FileCheck2,
   Lock,
   Package,
   Receipt,
@@ -19,16 +18,17 @@ import type { CreateOrderRequest, InsuranceOption, TripSearchResult } from '../a
 import CheckoutSteps from '../components/CheckoutSteps'
 import CompanyAvatar from '../components/CompanyAvatar'
 import InsurancePicker from '../components/InsurancePicker'
+import LegalDocumentModal from '../components/LegalDocumentModal'
 import MeasurementNotice from '../components/MeasurementNotice'
 import Notice from '../components/Notice'
 import PageHeader from '../components/PageHeader'
 import StatusMessage from '../components/StatusMessage'
 import { useDocumentMeta } from '../hooks/useDocumentMeta'
-import { legalPath } from '../content/legal'
+import type { LegalSlug } from '../content/legal'
 import { isCheckoutState, parseCheckoutQuery, type OrderConfirmationState } from '../lib/checkout'
 import { getErrorMessage } from '../lib/errors'
 import { formatDateTime, formatDuration, formatNumber, formatPrice, formatTime } from '../lib/format'
-import { newTabHref, paths } from '../lib/paths'
+import { paths } from '../lib/paths'
 
 /** The id shared by the payment form and the submit buttons outside of it (the mobile fixed bar). */
 const PAYMENT_FORM_ID = 'payment-form'
@@ -116,7 +116,64 @@ function OrderSummaryDetails({
   )
 }
 
-/** Reads a text field from submitted form data. */
+/**
+ * The single consent checkbox covering all legal acceptances, rendered once above each of the
+ * two pay buttons (desktop sidebar, mobile bar). Controlled so both copies stay in sync and the
+ * legal document links open the popup instead of leaving the page.
+ */
+function AcceptanceCheckbox({
+  id,
+  checked,
+  onChange,
+  onOpenLegal,
+  error,
+}: {
+  id: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+  onOpenLegal: (slug: LegalSlug) => void
+  error: string | null
+}) {
+  function legalLink(slug: LegalSlug, label: string) {
+    return (
+      <button type="button" className="link" onClick={() => onOpenLegal(slug)}>
+        {label}
+      </button>
+    )
+  }
+
+  return (
+    <div className="mb-3">
+      <label
+        htmlFor={id}
+        className="flex min-h-11 items-start gap-3 rounded-xl border border-slate-200 p-3 text-sm text-slate-700 transition-colors hover:bg-slate-50 has-checked:border-brand-300 has-checked:bg-brand-50/50"
+      >
+        <input
+          id={id}
+          type="checkbox"
+          form={PAYMENT_FORM_ID}
+          className="mt-0.5 size-5 shrink-0"
+          checked={checked}
+          onChange={(event) => onChange(event.target.checked)}
+          required
+        />
+        <span>
+          {legalLink('kvkk', 'KVKK Aydınlatma Metni')}
+          {'’ni, '}
+          {legalLink('mesafeli-satis-sozlesmesi', 'Mesafeli Satış Sözleşmesi')}
+          {'’ni ve '}
+          {legalLink('tasima-kosullari', 'Taşıma Koşulları')}
+          {
+            '’nı okudum, kabul ediyorum; beyan ettiğim kg/desi gerçek ölçümden farklı çıkarsa ek ücret alınacağını ya da iade yapılacağını kabul ediyorum.'
+          }
+        </span>
+      </label>
+      <FieldError field="acceptances" message={error} />
+    </div>
+  )
+}
+
+
 function text(data: FormData, name: string): string {
   const value = data.get(name)
   return typeof value === 'string' ? value.trim() : ''
@@ -220,6 +277,13 @@ export default function PaymentPage() {
   const createOrder = useCreateOrder()
   const insuranceOptions = useInsuranceOptions()
   const [selectedInsurance, setSelectedInsurance] = useState<string[]>([])
+  // Single consent checkbox covering all the legal acceptances; mirrored in two places (desktop
+  // sidebar and mobile bar), so it is kept in React state instead of relying on each input's own
+  // uncontrolled checked status.
+  const [accepted, setAccepted] = useState(false)
+  // Which legal document's popup is open, if any; its content opens over the page instead of
+  // navigating away, so the filled-in form is not lost.
+  const [legalModalSlug, setLegalModalSlug] = useState<LegalSlug | null>(null)
   // On small screens the order summary lives in a fixed bottom bar; tapping it opens
   // this action sheet instead of the always-visible sidebar shown at lg and up.
   const [isSummarySheetOpen, setIsSummarySheetOpen] = useState(false)
@@ -342,11 +406,12 @@ export default function PaymentPage() {
         expiry: text(data, 'cardExpiry'),
         cvv: text(data, 'cardCvv'),
       },
+      // A single consent checkbox now covers all four documents at once.
       acceptances: {
-        kvkk: data.get('acceptKvkk') === 'on',
-        distanceSales: data.get('acceptDistanceSales') === 'on',
-        cargoTerms: data.get('acceptCargoTerms') === 'on',
-        measurementDifference: data.get('acceptMeasurementDifference') === 'on',
+        kvkk: accepted,
+        distanceSales: accepted,
+        cargoTerms: accepted,
+        measurementDifference: accepted,
       },
       insurance: chosenInsurance.map((option) => option.code),
     }
@@ -367,27 +432,6 @@ export default function PaymentPage() {
     })
   }
 
-  const acceptances = [
-    { name: 'acceptKvkk', href: legalPath('kvkk'), linkText: 'KVKK Aydınlatma Metni', rest: '’ni okudum.' },
-    {
-      name: 'acceptDistanceSales',
-      href: legalPath('mesafeli-satis-sozlesmesi'),
-      linkText: 'Mesafeli Satış Sözleşmesi',
-      rest: '’ni kabul ediyorum.',
-    },
-    {
-      name: 'acceptCargoTerms',
-      href: legalPath('tasima-kosullari'),
-      linkText: 'Taşıma Koşulları',
-      rest: '’nı kabul ediyorum.',
-    },
-    // The measurement rule is not a document of its own: MeasurementNotice above is where it is explained.
-    {
-      name: 'acceptMeasurementDifference',
-      rest: 'Beyan ettiğim kg/desi gerçek ölçümden farklı çıkarsa ek ücret alınacağını ya da iade yapılacağını kabul ediyorum.',
-    },
-  ]
-
   return (
     <div className="container-page py-6 sm:py-10">
       <CheckoutSteps current={1} />
@@ -397,20 +441,45 @@ export default function PaymentPage() {
 
       <div className="grid items-start gap-6 lg:grid-cols-3 [&>*]:min-w-0">
         {/* At lg and up the summary is an always-visible sticky sidebar; below that it moves into the fixed bottom bar + action sheet. */}
-        <aside aria-labelledby="order-summary" className="card hidden lg:order-last lg:sticky lg:top-24 lg:block">
-          <h2 id="order-summary" className="section-title">
-            <Receipt className="size-5 text-brand-700" aria-hidden="true" />
-            Sipariş özeti
-          </h2>
-          <OrderSummaryDetails trip={trip} kg={kg} desi={desi} chosenInsurance={chosenInsurance} totalPrice={totalPrice} />
-          <p className="mt-3 text-xs text-slate-500">
-            Seferi değiştirmek için{' '}
-            <button type="button" className="link" onClick={() => navigate(-1)}>
-              sonuçlara dönün
+        <div className="hidden lg:order-last lg:sticky lg:top-24 lg:block">
+          <aside aria-labelledby="order-summary" className="card">
+            <h2 id="order-summary" className="section-title">
+              <Receipt className="size-5 text-brand-700" aria-hidden="true" />
+              Sipariş özeti
+            </h2>
+            <OrderSummaryDetails trip={trip} kg={kg} desi={desi} chosenInsurance={chosenInsurance} totalPrice={totalPrice} />
+            <p className="mt-3 text-xs text-slate-500">
+              Seferi değiştirmek için{' '}
+              <button type="button" className="link" onClick={() => navigate(-1)}>
+                sonuçlara dönün
+              </button>
+              .
+            </p>
+          </aside>
+
+          {/* Deliberately outside the summary card, so the pay button and its consent checkbox
+              read as the next action, not part of the summary itself. */}
+          <div className="mt-4">
+            <AcceptanceCheckbox
+              id="acceptAll-desktop"
+              checked={accepted}
+              onChange={setAccepted}
+              onOpenLegal={setLegalModalSlug}
+              error={acceptancesError}
+            />
+            <button
+              type="submit"
+              form={PAYMENT_FORM_ID}
+              className="btn btn-accent btn-lg w-full text-lg"
+              disabled={createOrder.isPending}
+            >
+              <Lock className="size-5" aria-hidden="true" />
+              {createOrder.isPending
+                ? 'Sipariş oluşturuluyor…'
+                : `${formatPrice(totalPrice, trip.currency)} öde ve siparişi tamamla`}
             </button>
-            .
-          </p>
-        </aside>
+          </div>
+        </div>
 
         <form id={PAYMENT_FORM_ID} onSubmit={handleSubmit} className="space-y-5 lg:col-span-2">
           <FormSection icon={User} title="Gönderici bilgileri">
@@ -625,35 +694,17 @@ export default function PaymentPage() {
 
           <MeasurementNotice />
 
-          <fieldset className="card min-w-0">
-            <legend className="sr-only">Onaylar</legend>
-            <h2 className="section-title mb-3" aria-hidden="true">
-              <span className="flex size-9 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
-                <FileCheck2 className="size-5" />
-              </span>
-              Onaylar
-            </h2>
-            {/* Legal links open in a new tab so the filled-in form is not lost. */}
-            <div className="space-y-2">
-              {acceptances.map((item) => (
-                <label
-                  key={item.name}
-                  className="flex min-h-11 items-start gap-3 rounded-xl border border-slate-200 p-3 text-sm text-slate-700 transition-colors hover:bg-slate-50 has-checked:border-brand-300 has-checked:bg-brand-50/50"
-                >
-                  <input type="checkbox" name={item.name} className="mt-0.5 size-5 shrink-0" required />
-                  <span>
-                    {item.href ? (
-                      <a href={newTabHref(item.href)} target="_blank" rel="noreferrer" className="link">
-                        {item.linkText}
-                      </a>
-                    ) : null}
-                    {item.rest}
-                  </span>
-                </label>
-              ))}
-            </div>
-            <FieldError field="acceptances" message={acceptancesError} />
-          </fieldset>
+          {/* On lg and up the consent checkbox sits outside the summary card, next to the
+              relocated pay button, instead of here. */}
+          <div className="lg:hidden">
+            <AcceptanceCheckbox
+              id="acceptAll-mobile"
+              checked={accepted}
+              onChange={setAccepted}
+              onOpenLegal={setLegalModalSlug}
+              error={acceptancesError}
+            />
+          </div>
 
           {isNoCapacity ? (
             <StatusMessage
@@ -674,20 +725,6 @@ export default function PaymentPage() {
                 : getErrorMessage(createOrder.error)}
             </StatusMessage>
           ) : null}
-
-          {/* Below lg the same submit button lives in the fixed bottom bar instead, right under the summary. */}
-          <div className="hidden lg:block">
-            <button
-              type="submit"
-              className="btn btn-accent btn-lg w-full text-lg"
-              disabled={createOrder.isPending}
-            >
-              <Lock className="size-5" aria-hidden="true" />
-              {createOrder.isPending
-                ? 'Sipariş oluşturuluyor…'
-                : `${formatPrice(totalPrice, trip.currency)} öde ve siparişi tamamla`}
-            </button>
-          </div>
         </form>
       </div>
 
@@ -781,6 +818,8 @@ export default function PaymentPage() {
           </section>
         </div>
       ) : null}
+
+      {legalModalSlug ? <LegalDocumentModal slug={legalModalSlug} onClose={() => setLegalModalSlug(null)} /> : null}
     </div>
   )
 }
