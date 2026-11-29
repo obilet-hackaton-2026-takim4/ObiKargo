@@ -144,6 +144,11 @@ public class ShipmentStatusTests(ApiFactory factory) : IClassFixture<ApiFactory>
             Assert.Equal("İptal edildi", cancelled.Title);
             Assert.Equal(order.FromCity, cancelled.CityName);
             Assert.Equal(order.FromStationName, cancelled.StationName);
+
+            // The shared cancel semantics (IOrderCancellationService) also write the dummy refund of the total.
+            var refund = Assert.Single(detail.Payments, p => p.Type == nameof(PaymentType.Refund));
+            Assert.Equal(148.00m, refund.Amount);
+            Assert.Equal("Succeeded", refund.Status);
         }
     }
 

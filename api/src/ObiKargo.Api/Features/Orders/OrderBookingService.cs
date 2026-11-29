@@ -47,7 +47,16 @@ public sealed class OrderBookingService(
                     searchCache.InvalidateTrip(request.TripId);
                     if (!request.IsSimulated)
                     {
-                        await SendConfirmationAsync(result.Confirmation!.OrderId, request.ReceiverEmail, ct);
+                        // The send is done before the answer, so the confirmation states the real outcome (it was
+                        // built as notAttempted).
+                        var emailStatus = await SendConfirmationAsync(result.Confirmation!.OrderId, ct);
+                        result = result with
+                        {
+                            Confirmation = result.Confirmation! with
+                            {
+                                EmailStatus = ConfirmationEmailStatusTexts.ToText(emailStatus),
+                            },
+                        };
                     }
                 }
 
@@ -63,11 +72,12 @@ public sealed class OrderBookingService(
     }
 
     /// <summary>
-    /// The order is already committed: a failing e-mail is logged and never undoes it. The receiver gets a copy of
-    /// their own when <paramref name="receiverEmail"/> is set and differs from the sender's address; the address is not
-    /// stored on the order. Each copy is tried on its own, so one rejected address does not swallow the other.
+    /// The order is already committed: a failing e-mail is logged and never undoes it. The receiver, whose address
+    /// is stored on the order, gets a copy of their own when it differs from the sender's. Each copy is tried on
+    /// its own, so one rejected address does not swallow the other. How the delivery ended is recorded on the
+    /// order (<see cref="Order.ConfirmationEmailStatus"/>) and returned.
     /// </summary>
-    private async Task SendConfirmationAsync(int orderId, string? receiverEmail, CancellationToken ct)
+    private async Task<ConfirmationEmailStatus> SendConfirmationAsync(int orderId, CancellationToken ct)
     {
         Order order;
         try
@@ -85,29 +95,61 @@ public sealed class OrderBookingService(
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             logger.LogWarning(ex, "Confirmation e-mail for order {OrderId} could not be sent.", orderId);
-            return;
+            // The row keeps its default: no copy was ever attempted.
+            return ConfirmationEmailStatus.NotAttempted;
         }
 
-        await TryDeliverAsync(order, OrderConfirmationEmail.Build(order), ct);
-
-        // One message when both give the same address: the sender's copy already says everything.
-        var receiver = receiverEmail?.Trim();
-        if (!string.IsNullOrEmpty(receiver) && !string.Equals(receiver, order.Customer.Email.Trim(), StringComparison.OrdinalIgnoreCase))
-        {
-            await TryDeliverAsync(order, OrderConfirmationEmail.BuildReceiverCopy(order, receiver), ct);
-        }
+        var status = await DeliverCopiesAsync(order, ct);
+        await db.Orders
+            .Where(o => o.Id == orderId)
+            .ExecuteUpdateAsync(s => s.SetProperty(o => o.ConfirmationEmailStatus, status), ct);
+        return status;
     }
 
-    /// <summary>Sends one copy. A failure is only logged.</summary>
-    private async Task TryDeliverAsync(Order order, EmailMessage message, CancellationToken ct)
+    /// <summary>Sends the sender's copy and, to a different address, the receiver's. Returns how the delivery ended.</summary>
+    private async Task<ConfirmationEmailStatus> DeliverCopiesAsync(Order order, CancellationToken ct)
+    {
+        var attempted = false;
+        var failed = false;
+
+        // Without the sender's address there is nothing to deliver; the receiver's copy alone is not the confirmation.
+        if (!string.IsNullOrWhiteSpace(order.Customer.Email))
+        {
+            attempted = true;
+            failed |= !await TryDeliverAsync(order, OrderConfirmationEmail.Build(order), ct);
+        }
+
+        // One message when both give the same address: the sender's copy already says everything.
+        var receiver = order.ReceiverEmail?.Trim();
+        if (!string.IsNullOrEmpty(receiver) && !string.Equals(receiver, order.Customer.Email.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            attempted = true;
+            failed |= !await TryDeliverAsync(order, OrderConfirmationEmail.BuildReceiverCopy(order, receiver), ct);
+        }
+
+        // The log-only placeholder "delivers" nothing, so a configured sender is part of what "sent" means.
+        if (!emailSender.IsConfigured)
+        {
+            return ConfirmationEmailStatus.NotAttempted;
+        }
+
+        return !attempted ? ConfirmationEmailStatus.NotAttempted
+            : failed ? ConfirmationEmailStatus.Failed
+            : ConfirmationEmailStatus.Sent;
+    }
+
+    /// <summary>Sends one copy. A failure is only logged. Returns whether the copy went out.</summary>
+    private async Task<bool> TryDeliverAsync(Order order, EmailMessage message, CancellationToken ct)
     {
         try
         {
             await emailSender.SendAsync(message, ct);
+            return true;
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             logger.LogWarning(ex, "Confirmation e-mail for order {OrderId} could not be sent.", order.Id);
+            return false;
         }
     }
 
@@ -201,6 +243,8 @@ public sealed class OrderBookingService(
             Status = OrderStatus.Paid,
             ReceiverFullName = request.ReceiverFullName,
             ReceiverPhone = request.ReceiverPhone,
+            // Trimmed like the sender's address; null when the client left the field empty or blank.
+            ReceiverEmail = string.IsNullOrWhiteSpace(request.ReceiverEmail) ? null : request.ReceiverEmail.Trim(),
             DeclaredPrice = price,
             TotalPrice = total,
             TariffBaseFee = rates.BaseFee,
@@ -267,7 +311,9 @@ public sealed class OrderBookingService(
             order.Id, trackingNumber, trip.Id, request.Kg, request.Desi, total, Currency, insuranceFee, request.IsSimulated);
 
         return BookingResult.Success(new OrderConfirmation(
-            order.Id, trackingNumber, total, Currency, nameof(OrderStatus.Paid), price, insuranceFee, insurance));
+            order.Id, trackingNumber, total, Currency, nameof(OrderStatus.Paid), price, insuranceFee, insurance,
+            // No copy has gone out yet; BookAsync replaces this with the real outcome after the send.
+            ConfirmationEmailStatusTexts.ToText(ConfirmationEmailStatus.NotAttempted)));
     }
 
     /// <summary>

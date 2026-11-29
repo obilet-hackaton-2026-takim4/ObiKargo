@@ -25,6 +25,10 @@ public class Order
 
     public required string ReceiverFullName { get; set; }
     public required string ReceiverPhone { get; set; }
+    public string? ReceiverEmail { get; set; }
+
+    /// <summary>Given at checkout; the receiver's copy of the confirmation e-mail goes here too.</summary>
+    public ConfirmationEmailStatus ConfirmationEmailStatus { get; set; }
 
     /// <summary>Price charged at checkout from the declared kg/desi.</summary>
     public decimal DeclaredPrice { get; set; }

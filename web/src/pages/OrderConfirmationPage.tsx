@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import CheckoutSteps from '../components/CheckoutSteps'
 import MeasurementNotice from '../components/MeasurementNotice'
+import Notice from '../components/Notice'
 import { useDocumentMeta } from '../hooks/useDocumentMeta'
 import { isOrderConfirmationState } from '../lib/checkout'
 import { formatPrice } from '../lib/format'
@@ -108,6 +109,16 @@ export default function OrderConfirmationPage() {
               </span>
               {insurance.map((line) => line.name).join(', ')}
             </p>
+          ) : null}
+          {order?.emailStatus === 'failed' ? (
+            <div className="mt-4 text-left">
+              <Notice tone="warning" title="Onay e-postası hakkında">
+                <p>
+                  Onay e-postası şu anda gönderilemedi. Siparişiniz oluştu; takip numaranızla
+                  gönderinizi takip edebilirsiniz.
+                </p>
+              </Notice>
+            </div>
           ) : null}
 
           <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">

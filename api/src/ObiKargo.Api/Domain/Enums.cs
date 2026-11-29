@@ -40,6 +40,20 @@ public enum PaymentStatus
     Failed = 2,
 }
 
+/// <summary>
+/// Outcome of the confirmation e-mail tried right after booking. Stored as a byte on the order (the one enum not
+/// persisted by name): a machine flag with fixed values, not a label anyone reads from the database.
+/// </summary>
+public enum ConfirmationEmailStatus
+{
+    /// <summary>No copy went out: simulated order, no address to write to, or no configured e-mail sender.</summary>
+    NotAttempted = 0,
+    /// <summary>Every copy the order called for was delivered by a configured sender.</summary>
+    Sent = 1,
+    /// <summary>A copy was attempted but the sender rejected it.</summary>
+    Failed = 2,
+}
+
 public enum ShipmentEventType
 {
     OrderCreated = 0,
