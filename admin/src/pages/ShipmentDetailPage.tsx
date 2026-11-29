@@ -29,6 +29,13 @@ const BACK_LINK = (
   </Link>
 )
 
+/** Turkish labels of the confirmation e-mail outcomes; unknown values fall back to a dash. */
+const EMAIL_STATUS_LABELS: Record<string, string> = {
+  sent: 'Gönderildi',
+  failed: 'Gönderilemedi',
+  notAttempted: 'Gönderilmedi',
+}
+
 /** Route params are strings; only positive integers address an order. */
 function parseOrderId(raw: string | undefined): number | null {
   if (!raw || !/^\d+$/.test(raw)) return null
@@ -174,6 +181,24 @@ export function ShipmentDetailPage() {
                 </a>
               </div>
             </div>
+            <dl className="mt-4 divide-y divide-slate-100 border-t border-slate-100 pt-2">
+              <InfoRow label="Alıcı e-postası">
+                {detail.receiverEmail === null ? (
+                  <span className="font-normal text-slate-500">Verilmedi</span>
+                ) : (
+                  <a href={`mailto:${detail.receiverEmail}`} className="break-all text-brand-700 hover:underline">
+                    {detail.receiverEmail}
+                  </a>
+                )}
+              </InfoRow>
+              <InfoRow label="Onay e-postası">
+                {detail.emailStatus === 'failed' ? (
+                  <Badge className="bg-red-50 text-red-800 ring-red-200">Gönderilemedi</Badge>
+                ) : (
+                  EMAIL_STATUS_LABELS[detail.emailStatus] ?? '—'
+                )}
+              </InfoRow>
+            </dl>
           </SectionCard>
 
           <SectionCard title="Kargo ve fiyat">

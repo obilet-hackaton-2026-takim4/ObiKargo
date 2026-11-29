@@ -131,6 +131,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasIndex(x => new { x.CompanyId, x.CreatedAt });
             e.HasIndex(x => x.TripId);
             e.Property(x => x.ReceiverPhone).HasMaxLength(32);
+            e.Property(x => x.ReceiverEmail).HasMaxLength(254);
+            // The only enum stored as a number (see the type for why) instead of the by-name convention above.
+            e.Property(x => x.ConfirmationEmailStatus).HasConversion<byte>();
             e.Property(x => x.TariffPricePerUnitKm).HasPrecision(12, 4);
             e.Property(x => x.ExtrasJson).HasColumnType("nvarchar(max)");
             e.HasOne(x => x.Customer).WithMany(x => x.Orders).HasForeignKey(x => x.CustomerId);

@@ -470,6 +470,7 @@ export interface paths {
         /**
          * The company weighs/measures the parcel at drop-off and enters the real values. The server recalculates the price
          *     with the tariff copy stored on the order and records an extra charge or a (dummy) card refund for the difference.
+         *     The paid state is claimed atomically inside the transaction, so two concurrent measurements cannot both win.
          */
         post: operations["Shipments_Measure"];
         delete?: never;
@@ -510,6 +511,7 @@ export interface paths {
         /**
          * Manual status moves (docs/plan/kararlar.md): ReadyForPickup -&gt; Delivered and Paid/Accepted -&gt; Cancelled.
          *     InTransit and ReadyForPickup come from the simulation, so they have no action here.
+         *     The transition is claimed atomically inside a transaction, so two concurrent calls cannot both win.
          */
         post: operations["Shipments_UpdateStatus"];
         delete?: never;
@@ -903,6 +905,8 @@ export interface components {
             insuranceFee: number;
             /** @description Insurance bought with the order; empty when none. */
             insurance: components["schemas"]["OrderInsuranceLine"][];
+            /** @description Outcome of the confirmation e-mail: notAttempted, sent or failed. */
+            emailStatus: string;
         };
         /** @description Insurance bought with an order, frozen at purchase time so later catalog changes do not alter it. */
         OrderInsuranceLine: {
@@ -1057,6 +1061,10 @@ export interface components {
             senderPhone: string;
             senderEmail: string;
             receiverPhone: string;
+            /** @description The receiver's address when given at checkout; null when not given. */
+            receiverEmail: null | string;
+            /** @description Outcome of the confirmation e-mail: notAttempted, sent or failed. */
+            emailStatus: string;
             description: null | string;
             events: components["schemas"]["TrackingEvent"][];
             payments: components["schemas"]["ShipmentPayment"][];

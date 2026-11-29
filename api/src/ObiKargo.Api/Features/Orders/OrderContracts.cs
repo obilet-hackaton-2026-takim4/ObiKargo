@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using ObiKargo.Api.Domain;
 using ObiKargo.Api.Domain.Insurance;
 
 namespace ObiKargo.Api.Features.Orders;
@@ -124,6 +125,7 @@ public sealed class CreateOrderRequest
 /// <param name="TotalPrice">Charged amount: cargo price plus <paramref name="InsuranceFee"/>.</param>
 /// <param name="CargoPrice">Price of the cargo itself, from the declared kg/desi.</param>
 /// <param name="Insurance">Insurance bought with the order; empty when none.</param>
+/// <param name="EmailStatus">Outcome of the confirmation e-mail: notAttempted, sent or failed.</param>
 public sealed record OrderConfirmation(
     int OrderId,
     string TrackingNumber,
@@ -132,4 +134,16 @@ public sealed record OrderConfirmation(
     string Status,
     decimal CargoPrice,
     decimal InsuranceFee,
-    IReadOnlyList<OrderInsuranceLine> Insurance);
+    IReadOnlyList<OrderInsuranceLine> Insurance,
+    string EmailStatus);
+
+/// <summary>The contract's names for <see cref="ConfirmationEmailStatus"/>: notAttempted, sent, failed.</summary>
+public static class ConfirmationEmailStatusTexts
+{
+    public static string ToText(ConfirmationEmailStatus status) => status switch
+    {
+        ConfirmationEmailStatus.Sent => "sent",
+        ConfirmationEmailStatus.Failed => "failed",
+        _ => "notAttempted",
+    };
+}

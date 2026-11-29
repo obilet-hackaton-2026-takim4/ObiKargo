@@ -1,25 +1,20 @@
 # Açık eksikler
 
-Son denetim: 29 Kasım 2026, düzeltme dalgası `main`'e gönderilip canlıda doğrulandı. Bir madde kapatılınca buradan silinmeli. Sahip sütunu planlardaki kolları gösterir. Tarihli tam rapor (kapatılanlar, kanıtlar, doğrulama komutları): `eksik-raporu-2026-11-29.md`.
+Son denetim: 29 Kasım 2026, akşam düzeltme dalgası `main`'e gönderilip canlıda doğrulandı. Kod düzeltmesi veya karar gerektiren açık madde kalmadı. Bu dosya yalnız kalan işletim sınırları ve bilinçli kabul edilen riskleri gösterir. Tarihli tam rapor ve kanıtlar: `eksik-raporu-2026-11-29.md`.
 
-28–29 Kasım'da ve 29 Kasım düzeltme dalgasında kapatılanlar: onay e-postaları, SEO/yasal metinler, müşteri ve admin akışları, eşzamanlılık/takip numarası hataları, CI/deploy/yedek/izleme, HSTS/CSP ve Cloudflare Analytics izinleri, Production Swagger kapısı, HTTP→HTTPS, ödeme URL durumu, Sentry DSN, düz metin posta, cron yedek damgası, imaj etiketleri ve plan dokümanı durumu. Ayrıntı ve kanıt: `eksik-raporu-2026-11-29.md` ve commit geçmişi.
+Kapatılan son maddeler: Paid siparişlerin otomatik iptali, alıcı e-postasının siparişte saklanması ve panelde görünmesi, e-posta teslim sonucu izinin tutulması, yedek geri yükleme tatbikatı ve imaj etiketlerinin sabitlenmesi. Runner `sudo`/dal koruması, SQL Edge, localStorage belirteci ve tarayıcı E2E kapsamı için kararlar `kararlar.md`'ye kaydedildi.
 
-## Dış bilgi ya da karar gerektirenler
+## Bilinçli kabul edilen riskler
 
-| # | Eksik | Kanıt | Ne gerekiyor | Sahip |
-| --- | --- | --- | --- | --- |
-| 1 | Gişeye getirilmeyen gerçek sipariş `Paid` kalır. Panelde artık "Gişeye getirilmeyenler" filtresiyle bulunur; iptal elle yapılır | `GET /api/admin/shipments?notDroppedOff=true`; `Paid` alan modelinde "kargo henüz istasyona getirilmedi" demek | Karar: sefer kalktıktan sonra otomatik iptal mi, olduğu gibi mi | A |
-| 2 | Sunucudaki runner parolasız `sudo` ile çalışıyor; `main` GitHub'da teknik olarak korunmuyor | `docs/deploy/canli-ortam.md` | Karar. Öneri: demodan önce dokunma | Taylan |
-| 3 | Alıcının e-postası siparişte saklanmıyor; panelde görünmüyor | `receiver.email` yalnız gönderim anında kullanılıyor | Şemada alan; şemanın sahibi A | A |
-| 4 | **E-posta gönderilemeyince sipariş üzerinde izi yok.** SMTP'ye verilemeyen posta log'a düşer; Brevo'nun sonradan düşürdüğü bir posta ise yalnız Brevo panelinde görünür. Müşteriye, sipariş yanıtına ya da panele "iletilemedi" bilgisi düşmez | `OrderBookingService` yalnız loglar; `OrderConfirmation` yanıtı e-posta taşımaz | Sözleşmeye bir alan ve onay sayfasına kısa bildirim; isteğe bağlı Brevo webhook'u | A + B |
+- Runner parolasız `sudo` kullanıyor ve `main` teknik olarak korunmuyor. Demo öncesi değiştirmeme kararı verildi; demo sonrası ayrı sınırlı kullanıcı ve korumalı PR akışı hedef.
+- Admin belirteci `localStorage`'da (`admin/src/auth/session.ts`); CSP/HSTS mevcut. HttpOnly çerez dönüşümü demo sonrası.
+- Canlı Azure SQL Edge 1.0.7 EOL; ARM uyumlu desteklenen veritabanına geçiş demo sonrası tasarlanacak.
+- CI'da tarayıcı E2E yok; lint/build ve dağıtım duman testi var. E2E demo sonrası.
 
-## Küçük artıklar
+## Küçük işletim sınırları
 
-- GitHub `schedule` tetikleyicisi düzensiz çalışıyor; denetim ve site dışı kopya için sunucu cron'u birincil, GitHub iş akışları yedek yol.
+- GitHub `schedule` tetikleyicisi düzensiz; sunucu cron'u birincil, GitHub iş akışları yedek yol.
 - Çalışma denetimi ve yedek uyarıları tek adrese gider; Cloudflare ücretsiz planında rastgele alıcıya e-posta gönderilemiyor.
-- Sunucunun tamamı giderse onun cron'u da uyaramaz; dışarıdan bakan bağımsız bir denetçi yok.
-- Admin belirteci hâlâ `localStorage`'da saklanıyor (`admin/src/auth/session.ts`); CSP başlıkları eklendi ancak XSS'e karşı `HttpOnly` çerez kadar koruma sağlamaz.
-- Canlı sunucu Azure SQL Edge 1.0.7 kullanıyor; bu son sürüm sabitlenmiş olsa da ürün EOL. ARM uyumlu desteklenen veritabanına geçiş ayrıca tasarlanmalı.
-- CI'da gerçek tarayıcı E2E testi yok; kullanıcı akışları derleme/lint ve dağıtım duman testleriyle sınırlı.
-- Site dışı yedek kopyası boyut/sağlama toplamıyla doğrulandı; yalıtılmış bir ortamda tam veritabanı geri yükleme tatbikatı henüz yapılmadı.
-- MCP `McpServer` kategorisi `Critical` düzeyinde: bozuk argüman gürültüsüyle aynı kategorideki gerçek araç yığın izleri de Sentry'ye gitmez; çağıran yine hata sonucu alır.
+- Sunucunun tamamı giderse onun cron'u da uyaramaz; bağımsız dış denetçi yok.
+- MCP `McpServer` kategorisi `Critical`: bozuk argüman gürültüsüyle gerçek araç yığın izleri de Sentry'ye gitmez; çağıran yine hata sonucu alır.
+- Hata izleme yalnız API'yi kapsar: web/admin'e Sentry tarayıcı SDK'sı bağlı değildir, önyüz hataları yalnız konsolda görünür (önyüz konsolu denetimlerde temiz). Hız sınırı bölümleri bellekte tutulur; yeniden başlatmada sıfırlanır, demo ölçeğinde sorun değil.

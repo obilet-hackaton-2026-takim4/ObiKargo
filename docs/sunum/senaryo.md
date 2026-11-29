@@ -7,13 +7,11 @@
 
 ### 0:00–0:10 Açılış videosu (slayt 1)
 
-Konuşan 0:02'de başlar, video arkada çalar:
+Video tam ekranda izlenir; kimse konuşmaz. Konuşan video bitince başlar.
 
-> Elif, İstanbul'dan Ankara'ya annesine küçük bir paket göndermek istiyor.
+### 0:10–0:40 Problem (slayt 2)
 
-### 0:02–0:40 Problem (slayt 2)
-
-> Ekspres kargo pahalı, normal kargo iki gün. Oysa bu akşam Ankara'ya giden otobüslerin bagajında kilolarca yer boş kalacak.
+> Elif, İstanbul'dan Ankara'ya annesine küçük bir paket göndermek istiyor. Ekspres kargo pahalı, normal kargo iki gün. Oysa bu akşam Ankara'ya giden otobüslerin bagajında kilolarca yer boş kalacak.
 >
 > (Canlıda okunur) Az önce aradığım tek bir seferin bagajında … kilo yer var.
 
@@ -57,6 +55,13 @@ Dürüstlük notu: hackathon kapsamında ödeme örnek, firma ve sefer verisi ku
 
 Ekip: Tufan, Hakan, Taylan (soyadlar ve roller ekibe sorulur).
 
+### Süre disiplini (toplam 5:00, video dahil)
+
+- Geç kalırsan sırayla at: (1) canlı destek adımı (3:10), (2) AI slaytını tek cümleye indir, (3) "üretime geçiş" cümlesi.
+- Asla atma: demo ve etki.
+- Demoda bir adım takılırsa konuşmayı sürdür ve bir sonraki adıma geç.
+- Kürsü kartı: `dist/deck/kursu-karti.png` (telefon) ve `.pdf` (aynı boyut, basılı).
+
 ## 2. Slayt metinleri
 
 Her slayt tek mesaj. Gövde metni 1920×1080 tuvalde en az 48 px (24 punto karşılığı), başlık en az 72 px.
@@ -65,12 +70,12 @@ Her slayt tek mesaj. Gövde metni 1920×1080 tuvalde en az 48 px (24 punto karş
 
 | # | Başlık | İçerik |
 | --- | --- | --- |
-| 1 | ObiKargo | Logo, "Kargonuz otobüsle yola çıksın.", alt satır: "oBilet Hackathon 2026 · Takım 4". Video gömülü, otomatik başlar |
+| 1 | Açılış videosu | Tam ekran video, otomatik başlar. PDF ve PNG'de videonun ilk karesi ve küçük logo |
 | 2 | Boş bagaj, pahalı kargo | Büyük sayı: canlıdaki boş kg, not "tek seferin boş bagajı · demo verisi". İki madde: "Küçük paket: pahalı ya da yavaş" · "Her gece yüzlerce otobüs boş bagajla yola çıkıyor" |
 | 3 | Otobüsün boş bagajı, göndericinin kargo ağı | Üç adım: "1 Sefer bul" · "2 Öde, istasyona bırak" · "3 Takip et" |
 | 4 | AI ile nasıl yaptık | Üç madde: "3 kişi × 3 AI asistanı, paralel" · "Sözleşme önce, test önce" · "245 test, her push'ta CI, canlıda doğrulandı" |
 | 5 | oBilet için: sıfır yeni araç, sefer başına ek gelir | Sol üç madde: "Mevcut seferler ve istasyonlar" · "Göndericiye tek gecede teslim" · "Firmaya sefer başına ek gelir". Sağ: "Üretime geçiş: gerçek veri → gerçek ödeme → panel bağlantısı" |
-| 6 | Teşekkürler | Logo, "obikargo.co", ekip |
+| 6 | Teşekkürler | Logo, "Kargonuz otobüsle yola çıksın.", "obikargo.co", ekip |
 
 ### Ek slaytlar (soru-cevap yedeği, sunulmaz)
 

@@ -6,7 +6,8 @@ namespace ObiKargo.Api.Features.Orders;
 /// <param name="CardLast4">Only the last four digits are ever stored. Null for simulated orders.</param>
 /// <param name="IsSimulated">True for orders the simulation job creates on behalf of "other customers".</param>
 /// <param name="ReceiverEmail">
-/// Optional address of the receiver, not stored on the order: when set, the confirmation e-mail goes there as well.
+/// Optional address of the receiver: when set, the confirmation e-mail goes there as well. Stored trimmed on the
+/// order, so the shipment detail shows it.
 /// </param>
 /// <param name="Insurance">Insurance already resolved by <see cref="InsuranceCatalog.Resolve"/>; null or empty = none.</param>
 public sealed record BookingRequest(

@@ -12,6 +12,12 @@ public sealed record EmailMessage(string To, string Subject, string HtmlBody, st
 public interface IEmailSender
 {
     Task SendAsync(EmailMessage message, CancellationToken ct = default);
+
+    /// <summary>
+    /// False only for <see cref="LogEmailSender"/>: no sender is configured, so a "delivered" message actually
+    /// went nowhere. Callers that record delivery outcomes count such sends as not attempted.
+    /// </summary>
+    bool IsConfigured => true;
 }
 
 public sealed class SmtpOptions
@@ -27,6 +33,9 @@ public sealed class SmtpOptions
 
 public sealed class LogEmailSender(ILogger<LogEmailSender> logger) : IEmailSender
 {
+    // Nothing is delivered; orders record the confirmation e-mail as not attempted (IEmailSender.IsConfigured).
+    public bool IsConfigured => false;
+
     public Task SendAsync(EmailMessage message, CancellationToken ct = default)
     {
         logger.LogInformation("E-mail (not sent, SMTP not configured) to {To}: {Subject}", message.To, message.Subject);

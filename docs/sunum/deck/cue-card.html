@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>ObiKargo — kürsü kartı</title>
+<!-- Cue card for the 5-minute pitch: timings, the lines to say, the demo steps and what to drop when running late.
+     Texts follow docs/sunum/senaryo.md section 1. Rendered by render.sh to dist/deck/kursu-karti.png and .pdf. -->
+<style>
+@font-face{font-family:'Plus Jakarta Sans Variable';font-style:normal;font-weight:200 800;font-display:block;
+  src:url('fonts/plus-jakarta-sans-latin-ext-wght-normal.woff2') format('woff2-variations');
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Plus Jakarta Sans Variable';font-style:normal;font-weight:200 800;font-display:block;
+  src:url('fonts/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{width:1200px;height:1800px;overflow:hidden;font-family:'Plus Jakarta Sans Variable',system-ui,sans-serif;color:#fff;
+  background:linear-gradient(160deg,#121d4a 0%,#1b2f7d 70%,#2554eb 130%);font-feature-settings:'cv11','ss01';-webkit-font-smoothing:antialiased}
+.page{position:relative;padding:44px 60px 40px;display:flex;flex-direction:column;gap:0;height:100%}
+.head{display:flex;align-items:center;gap:22px;margin-bottom:8px}
+.head img{height:50px;display:block}
+.head .t{margin-left:auto;font-size:32px;font-weight:800;color:#fb8a3c;letter-spacing:.02em}
+.step{display:grid;grid-template-columns:150px 1fr;gap:0 22px;padding:14px 0 13px;border-top:2px solid rgba(255,255,255,.16)}
+.step:first-of-type{border-top:0}
+.clock{font-size:50px;font-weight:800;line-height:1;color:#fb8a3c;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.clock small{display:block;font-size:24px;font-weight:700;color:#dbe8fe;margin-top:8px;letter-spacing:0}
+.name{font-size:33px;font-weight:800;line-height:1.15;margin:0 0 6px}
+.line{font-size:28px;line-height:1.28;font-weight:500;margin:0;color:#fff}
+.line b{font-weight:800}
+.muted{color:#bfd5fe}
+.demo{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 20px}
+.demo li{font-size:25px;line-height:1.22;font-weight:600;color:#dbe8fe}
+.demo li b{color:#fff;font-weight:800;font-variant-numeric:tabular-nums}
+.note{margin-top:14px;border-radius:22px;background:rgba(242,106,20,.16);border:1px solid rgba(251,138,60,.55);padding:18px 24px}
+.note h2{margin:0 0 6px;font-size:28px;font-weight:800;color:#fb8a3c;letter-spacing:.02em}
+.note p{margin:0;font-size:26px;line-height:1.28;font-weight:600}
+.note p + p{margin-top:6px}
+@page{size:1200px 1800px;margin:0}
+@media print{html,body{background:#121d4a}}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="head"><img src="logo-wordmark.svg" alt="ObiKargo"><span class="t">5 DAKİKA · KÜRSÜ KARTI</span></div>
+
+  <div class="step">
+    <div class="clock">0:00<small>10 sn</small></div>
+    <div><p class="name">Video</p><p class="line">Tam ekranda izlenir. <b>Konuşma yok.</b> Bitince hemen başla.</p></div>
+  </div>
+
+  <div class="step">
+    <div class="clock">0:10<small>30 sn</small></div>
+    <div><p class="name">Problem · slayt 2</p>
+      <p class="line">"Elif, İstanbul'dan Ankara'ya annesine küçük bir paket göndermek istiyor. Ekspres kargo pahalı, normal kargo iki gün. Oysa bu akşam Ankara'ya giden otobüslerin bagajında <b>kilolarca yer boş kalacak</b>."</p>
+      <p class="line muted">Canlıda oku: "Az önce aradığım tek bir seferin bagajında … kilo yer var."</p></div>
+  </div>
+
+  <div class="step">
+    <div class="clock">0:40<small>20 sn</small></div>
+    <div><p class="name">Çözüm · slayt 3</p>
+      <p class="line">"ObiKargo, otobüs seferlerinin boş bagajını kargoya açar. Üç adım: <b>seferi bul, öde ve istasyona bırak, takip et.</b>"</p></div>
+  </div>
+
+  <div class="step">
+    <div class="clock">1:00<small>2 dk 30</small></div>
+    <div><p class="name">Canlı demo · ekranda ürün</p>
+      <ul class="demo">
+        <li><b>1:00</b> arama: İstanbul → Ankara, 5 kg</li>
+        <li><b>1:30</b> sefer seç, bilgiler, dört onay, ödeme</li>
+        <li><b>2:15</b> takip numarası, takip sayfası</li>
+        <li><b>2:35</b> panel: tart, ölçümü gir, fark çözülür</li>
+        <li><b>3:10</b> canlı destek: "Kargom nerede?"</li>
+        <li class="muted">Terminal ve kod yok</li>
+      </ul></div>
+  </div>
+
+  <div class="step">
+    <div class="clock">3:30<small>50 sn</small></div>
+    <div><p class="name">AI ile nasıl yaptık · slayt 4</p>
+      <p class="line">"Üç kişi, her biri kendi AI asistanıyla, paralel çalıştı. Doğrulamayı bizde tuttuk: sözleşme ve tipler betikle, her özellik önce testle, her push'ta CI. <b>245 test.</b> Canlıda siparişi elle doğruladık."</p></div>
+  </div>
+
+  <div class="step">
+    <div class="clock">4:20<small>40 sn</small></div>
+    <div><p class="name">Etki ve sonraki adım · slayt 5</p>
+      <p class="line">"oBilet'in elinde seferler, güzergâhlar ve istasyonlar zaten var. <b>Sıfır yeni araçla</b> sefer başına ek gelir; göndericiye <b>tek gecede teslim.</b> Üretim: gerçek veri → gerçek ödeme → panel bağlantısı."</p></div>
+  </div>
+
+  <div class="step">
+    <div class="clock">5:00<small>kapanış</small></div>
+    <div><p class="name">Slayt 6</p>
+      <p class="line">"ObiKargo. <b>Kargonuz otobüsle yola çıksın.</b> obikargo.co."</p></div>
+  </div>
+
+  <div class="note">
+    <h2>Geç kalırsan · sırayla at</h2>
+    <p>1. Canlı destek adımı (3:10) &nbsp;·&nbsp; 2. AI slaytını tek cümleye indir &nbsp;·&nbsp; 3. "Üretime geçiş" cümlesi.</p>
+    <p>Asla atma: <b>demo</b> ve <b>etki</b>. Demoda bir şey takılırsa bir sonraki adıma geç.</p>
+    <p>Soru-cevap (3 dk): 10 soru ve cevaplar <b>senaryo.md bölüm 4</b>; yedek slaytlar <b>A1–A5</b>.</p>
+  </div>
+</div>
+</body>
+</html>

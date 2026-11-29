@@ -17,6 +17,7 @@ using ObiKargo.Api.Domain;
 using ObiKargo.Api.Domain.Capacity;
 using ObiKargo.Api.Features;
 using ObiKargo.Api.Features.Mcp;
+using ObiKargo.Api.Features.Orders;
 using ObiKargo.Api.Features.Simulation;
 using ObiKargo.Api.Features.Support;
 using ObiKargo.Api.Infrastructure.Auth;
@@ -129,6 +130,7 @@ builder.Services.AddSingleton<SupportChatRateLimiter>();
 
 // ---- Background work -------------------------------------------------------------------------------------------------
 builder.Services.AddHostedService<SimulationService>();
+builder.Services.AddHostedService<OrderAutoCancelService>();
 
 // ---- HTTP ------------------------------------------------------------------------------------------------------------
 // Behind the live proxy (Cloudflare Tunnel, the UIs' nginx) the public scheme and host arrive in X-Forwarded-* headers.

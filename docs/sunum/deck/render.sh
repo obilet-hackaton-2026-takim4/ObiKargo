@@ -17,6 +17,16 @@ if [ "${1:-}" != "--offline" ]; then
   (cd "$DECK_DIR" && node fetch-live.mjs)
 fi
 
+# Slide 1 is the intro video: its poster (the video's first frame) must exist before slide 1 is rendered.
+VIDEO="$DECK_DIR/../dist/obikargo-intro.mp4"
+if [ -f "$VIDEO" ]; then
+  ffmpeg -y -v error -i "$VIDEO" -frames:v 1 "$DIST/poster.png"
+elif [ -f "$DECK_DIR/poster.html" ]; then
+  "$CHROME" --headless=new --screenshot="$DIST/poster.png" --window-size=1520,855 \
+    --hide-scrollbars --virtual-time-budget=3000 "file://$DECK_DIR/poster.html" >/dev/null 2>&1 || true
+fi
+[ -s "$DIST/poster.png" ] || { echo "poster.png FAILED (no intro video, no poster.html)" >&2; exit 1; }
+
 SLIDES=(1 2 3 4 5 6 A1 A2 A3 A4 A5)
 for id in "${SLIDES[@]}"; do
   "$CHROME" --headless=new \
@@ -34,12 +44,6 @@ for id in "${SLIDES[@]}"; do
   fi
 done
 
-# Poster frame for the slide-1 video box (used by build-pptx.mjs as the media cover).
-if [ -f "$DECK_DIR/poster.html" ]; then
-  "$CHROME" --headless=new --screenshot="$DIST/poster.png" --window-size=1520,855 \
-    --hide-scrollbars --virtual-time-budget=3000 "file://$DECK_DIR/poster.html" >/dev/null 2>&1 || true
-fi
-
 rm -f "$PDF"
 "$CHROME" --headless=new \
   --print-to-pdf="$PDF" \
@@ -50,5 +54,18 @@ if [ -s "$PDF" ]; then
   echo "obikargo-sunum.pdf  $(sips -g pixelWidth -g pixelHeight "$PDF" 2>/dev/null | awk '/pixel/ {printf "%s ", $2}')$(du -h "$PDF" | cut -f1)"
 else
   echo "PDF FAILED" >&2
+  exit 1
+fi
+
+# Cue card (timings, lines, demo steps) for the speaker: PNG for a phone, PDF of the same size for printing.
+"$CHROME" --headless=new --screenshot="$DIST/kursu-karti.png" --window-size=1200,1800 \
+  --force-device-scale-factor=1 --hide-scrollbars --virtual-time-budget=4000 \
+  "file://$DECK_DIR/cue-card.html" >/dev/null 2>&1 || true
+"$CHROME" --headless=new --print-to-pdf="$DIST/kursu-karti.pdf" --no-pdf-header-footer \
+  --virtual-time-budget=4000 "file://$DECK_DIR/cue-card.html" >/dev/null 2>&1 || true
+if [ -s "$DIST/kursu-karti.png" ] && [ -s "$DIST/kursu-karti.pdf" ]; then
+  echo "kursu-karti.png + .pdf  $(sips -g pixelWidth -g pixelHeight "$DIST/kursu-karti.png" | awk '/pixel/ {printf "%s ", $2}')"
+else
+  echo "cue card FAILED" >&2
   exit 1
 fi

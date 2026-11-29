@@ -2221,7 +2221,7 @@
                 "tags": [
                     "Admin - Shipments"
                 ],
-                "summary": "The company weighs/measures the parcel at drop-off and enters the real values. The server recalculates the price\nwith the tariff copy stored on the order and records an extra charge or a (dummy) card refund for the difference.",
+                "summary": "The company weighs/measures the parcel at drop-off and enters the real values. The server recalculates the price\nwith the tariff copy stored on the order and records an extra charge or a (dummy) card refund for the difference.\nThe paid state is claimed atomically inside the transaction, so two concurrent measurements cannot both win.",
                 "operationId": "Shipments_Measure",
                 "parameters": [
                     {
@@ -2475,7 +2475,7 @@
                 "tags": [
                     "Admin - Shipments"
                 ],
-                "summary": "Manual status moves (docs/plan/kararlar.md): ReadyForPickup -&gt; Delivered and Paid/Accepted -&gt; Cancelled.\nInTransit and ReadyForPickup come from the simulation, so they have no action here.",
+                "summary": "Manual status moves (docs/plan/kararlar.md): ReadyForPickup -&gt; Delivered and Paid/Accepted -&gt; Cancelled.\nInTransit and ReadyForPickup come from the simulation, so they have no action here.\nThe transition is claimed atomically inside a transaction, so two concurrent calls cannot both win.",
                 "operationId": "Shipments_UpdateStatus",
                 "parameters": [
                     {
@@ -4069,7 +4069,8 @@
                     "status",
                     "cargoPrice",
                     "insuranceFee",
-                    "insurance"
+                    "insurance",
+                    "emailStatus"
                 ],
                 "type": "object",
                 "properties": {
@@ -4106,6 +4107,10 @@
                             "$ref": "#/components/schemas/OrderInsuranceLine"
                         },
                         "description": "Insurance bought with the order; empty when none."
+                    },
+                    "emailStatus": {
+                        "type": "string",
+                        "description": "Outcome of the confirmation e-mail: notAttempted, sent or failed."
                     }
                 }
             },
@@ -4585,6 +4590,8 @@
                     "senderPhone",
                     "senderEmail",
                     "receiverPhone",
+                    "receiverEmail",
+                    "emailStatus",
                     "description",
                     "events",
                     "payments",
@@ -4603,6 +4610,17 @@
                     },
                     "receiverPhone": {
                         "type": "string"
+                    },
+                    "receiverEmail": {
+                        "type": [
+                            "null",
+                            "string"
+                        ],
+                        "description": "The receiver's address when given at checkout; null when not given."
+                    },
+                    "emailStatus": {
+                        "type": "string",
+                        "description": "Outcome of the confirmation e-mail: notAttempted, sent or failed."
                     },
                     "description": {
                         "type": [

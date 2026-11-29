@@ -54,12 +54,16 @@ public sealed record ShipmentListItem(
 /// <param name="Type">PaymentType name: Charge, ExtraCharge or Refund.</param>
 public sealed record ShipmentPayment(string Type, string Status, decimal Amount, string? CardLast4, DateTime CreatedAt);
 
+/// <param name="ReceiverEmail">The receiver's address when given at checkout; null when not given.</param>
+/// <param name="EmailStatus">Outcome of the confirmation e-mail: notAttempted, sent or failed.</param>
 /// <param name="Insurance">Insurance bought with the order; empty when none.</param>
 public sealed record ShipmentDetail(
     ShipmentListItem Shipment,
     string SenderPhone,
     string SenderEmail,
     string ReceiverPhone,
+    string? ReceiverEmail,
+    string EmailStatus,
     string? Description,
     IReadOnlyList<TrackingEvent> Events,
     IReadOnlyList<ShipmentPayment> Payments,
@@ -94,7 +98,11 @@ public sealed class UpdateShipmentStatusRequest
 [ApiController]
 [Route("api/admin/shipments")]
 [Tags("Admin - Shipments")]
-public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUser, IReservationService reservations)
+public sealed class ShipmentsController(
+    AppDbContext db,
+    ICurrentUser currentUser,
+    IReservationService reservations,
+    IOrderCancellationService cancellations)
     : ControllerBase
 {
     [HttpGet]
@@ -447,16 +455,30 @@ public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUse
             return StatusChangeConflict(from, target);
         }
 
+        // Cancellation is the one move the auto-cancel job performs as well, so it lives in the shared
+        // IOrderCancellationService (status claim, capacity release, refund payment, Cancelled event). Delivery,
+        // which only happens here, keeps its own move below. Both must win atomically: a concurrent measure or
+        // status change on the same order loses.
+        if (target == OrderStatus.Cancelled)
+        {
+            if (!await cancellations.CancelAsync(order.Id, from, note: null, ct))
+            {
+                // The claim was lost: the order moved between the read above and the transaction.
+                return StatusChangeConflict(await CurrentStatusAsync(orderId, ct) ?? from, target);
+            }
+
+            return Ok(MapDetail(order));
+        }
+
         ShipmentEvent StatusEvent() => new()
         {
-            Type = target == OrderStatus.Delivered ? ShipmentEventType.Delivered : ShipmentEventType.Cancelled,
-            Station = target == OrderStatus.Delivered ? order.ToStop.Station : order.FromStop.Station,
+            Type = ShipmentEventType.Delivered,
+            Station = order.ToStop.Station,
             OccurredAt = DateTime.UtcNow,
         };
 
-        // The move must win atomically: a concurrent measure or status change on the same order must lose. The SQL
-        // Server provider retries transient failures, which only works with user transactions inside the execution
-        // strategy (see IReservationService remarks).
+        // The SQL Server provider retries transient failures, which only works with user transactions inside the
+        // execution strategy (see IReservationService remarks).
         var strategy = db.Database.CreateExecutionStrategy();
         var claimed = await strategy.ExecuteAsync<bool>(async token =>
         {
@@ -466,14 +488,6 @@ public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUse
             if (!await ClaimStatusAsync(order.Id, from, target, token))
             {
                 return false;
-            }
-
-            // A cancellation frees the order's booked kg/desi on the trip segments via A5, in the same transaction.
-            // It runs after the claim: the tracked order still carries the pre-claim status, so the release is not
-            // mistaken for a no-op (ReleaseAsync skips already-cancelled orders).
-            if (target == OrderStatus.Cancelled)
-            {
-                await reservations.ReleaseAsync(order.Id, token);
             }
 
             order.Status = target;
@@ -589,6 +603,8 @@ public sealed class ShipmentsController(AppDbContext db, ICurrentUser currentUse
             order.Customer.Phone,
             order.Customer.Email,
             order.ReceiverPhone,
+            order.ReceiverEmail,
+            ConfirmationEmailStatusTexts.ToText(order.ConfirmationEmailStatus),
             order.Cargo.Description,
             events,
             payments,

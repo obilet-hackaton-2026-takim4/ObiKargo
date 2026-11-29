@@ -3,19 +3,20 @@
 Bu belge, 28–29 Kasım gecesi canlı ortam ve kod üzerinde yapılan denetimlerde bulunan her eksiği tek yerde toplar: ne bulundu, ne yapıldı, nasıl kanıtlandı, ne kaldı. Tarihli bir dönüm noktasıdır. Güncel açık liste `acik-eksikler.md`'dir; oradan bir madde kapanınca silinir.
 
 Başlangıç durumu: `main @ 09c4d3c`. 29 Kasım düzeltme dalgası `main @ 3a0024e` ile canlıya alındı. Canlı site https://obikargo.co, panel https://admin.obikargo.co. Ayrıntılı işletme kılavuzu: `docs/deploy/canli-ortam.md`.
+Güncelleme: akşam düzeltme dalgası `main @ 21c37fd` (uygulama: `f490909`; migration/sözleşme/karar: `21c37fd`) ile canlıya alındı.
 
 ## Özet
 
 - Denetimlerde toplam **41 eksik** bulundu: ilk listede 17, inceleme sırasında 20, düzeltme dalgasında 2 ve canlı doğrulamada 2 daha.
-- **37'si kapatıldı**; her satırın kanıt sütunu doğrulama biçimini gösterir.
-- **4'ü açık**: ikisi karar bekliyor, ikisi başka kola ait (A ya da B).
+- **41'inin tamamı kapandı**: 40'ı düzeltmeyle, 1'i bilinçli kararla (runner `sudo` / dal koruması demodan sonraya bırakıldı; gerekçe `kararlar.md`'de). Her satırın kanıt sütunu doğrulama biçimini gösterir.
 - Gece zinciri ilk kez otomatik çalıştı: 01:30 UTC'de yedek alındı, 02:41 UTC'de site dışı kopyaya çıktı. `NIGHTLY=1` damgası cron'a kuruldu.
 - Demoyu doğrudan etkileyen açık eksik yok.
 - 29 Kasım düzeltme dalgası: Production Swagger kapatıldı, ödeme seçimi URL'den geri yükleniyor, onay e-postasına düz metin eklendi. Canlı doğrulamada saptanan Cloudflare Analytics ve data-font CSP engelleri de giderildi; açık liste yeniden eşitlendi.
+- 29 Kasım akşam dalgası (`f490909`, `f59db59`): gişeye getirilmeyen `Paid` siparişler artık kalkıştan 60 dakika sonra otomatik iptal ediliyor (iade kaydıyla), alıcının e-postası siparişte saklanıyor, onay e-postasının sonucu siparişte ve panelde görünüyor, site dışı yedeğin geri yükleme tatbikatı yapıldı, imaj etiketleri sabitlendi.
 
 ## Kapatılan eksikler
 
-Kanıt sütunundaki testler `dotnet test api/ObiKargo.slnx` içinde koşar (273 test geçer, 2'si yalnız SQL Server'da koşar ve CI'da çalışır).
+Kanıt sütunundaki testler `dotnet test api/ObiKargo.slnx` içinde koşar (279 test geçer, 4'ü yalnız SQL Server'da koşar ve CI'da çalışır).
 
 ### E-posta
 
@@ -49,6 +50,9 @@ Kanıt sütunundaki testler `dotnet test api/ObiKargo.slnx` içinde koşar (273 
 | A10 | Gişeye getirilmeyen siparişler tek tıkla bulunamıyordu | `notDroppedOff=true` filtresi (API ve panel) | 6 test; canlı sözleşme ve panel paketi | `2f47da2` |
 | A11 | Dış yapay zekâ asistanları için uç yoktu (C14) | `POST /api/public/mcp`: `search_trips`, `track_shipment` | 10 test; canlıda resmî inceleyici araçla | `dd9d190`, `d015502` |
 | A12 | Ölçüm ve manuel durum geçişleri durumu hareketin dışında, `Order`'da eşzamanlılık belirteci olmadan değiştiriyordu; iki eşzamanlı çağrı çift fark ödemesi ve çift olay üretebiliyordu | Transaction'ın ilk adımı olarak koşullu `ExecuteUpdate` ile atomik durum claim'i; kaybeden 409 alır. Şema değişmedi | 272 test; ikinci ölçüm ve ikinci durum değişikliği 409 döner ve hiçbir şey yazmaz | `94001b6` |
+| A13 | Gişeye getirilmeyen `Paid` siparişler sonsuza dek açık kalıyordu | `OrderAutoCancelService`: biniş durağı kalkışından 60 dk sonra otomatik iptal; ortak servis kapasiteyi serbest bırakır, iade kaydı ve olay yazar | Canlıda ilk tur 2 eski siparişi iptal etti (`3418`, `1123`) ve iade kayıtları yazıldı; 279 geçti, 4 SQL Server testi CI'da | `f490909` |
+| A14 | Alıcının e-postası siparişte saklanmıyor, panelde görünmüyordu | `Order.ReceiverEmail` (nullable, 254 karakter); panel detayında alıcı e-postası | Migration; canlı `OBK2611299497` admin detayında alıcı adresi göründü | `f490909` |
+| A15 | E-posta gönderim sonucu siparişte izlenmiyordu | `Order.ConfirmationEmailStatus`; `OrderConfirmation.emailStatus`, `ShipmentDetail.emailStatus`; başarısız gönderimde onay sayfası bildirimi | Testler; canlı sipariş yanıtı ve panel detayı `sent` gösterdi; web/admin lint+build | `f490909` |
 
 ### Panel
 
@@ -83,6 +87,8 @@ Kanıt sütunundaki testler `dotnet test api/ObiKargo.slnx` içinde koşar (273 
 | D10 | Sentry kodu bağlıydı ama DSN boştu; canlıda hata izleme kapalıydı | DSN sunucudaki `.env`'e yazıldı (compose `Sentry__Dsn`'e eşliyor) | Canlı konteynerde `Sentry__Dsn` dolu; Sentry panelden ayrıca doğrulanmadı | — (yapılandırma sunucuda) |
 | D11 | Swagger UI ve OpenAPI Production'da herkese açıktı | Production'da middleware kaydedilmiyor; OpenAPI yalnız dışa aktarım sürecinde `OpenApi__Enabled=true` ile açılıyor | CI ve canlıda `/swagger`, `/openapi/v1.json` 404; `/health` 200 | `882fce4` |
 | D12 | CSP, Cloudflare Analytics beacon'ını ve uygulamanın data URI fontlarını engelliyordu | `static.cloudflareinsights.com` yalnız `script-src`'e, `data:` yalnız `font-src`'e eklendi | Canlı web ve admin konsolunda 0 hata/uyarı; CSP başlıkları mevcut | `3a0024e` |
+| D13 | Site dışı yedeğin geri yüklenebilirliği denenmemişti | KV'den indirilen arşiv ayrı hacimde açılıp geçici SQL Edge ile çalıştırıldı | SHA-256 disk arşiviyle aynı; 81 il, 44 durak ve `OBK2611286472` (Id 2128, tutar ve zaman) canlıyla aynı; kaynaklar temizlendi | `f59db59` |
+| D14 | `cloudflared:latest` ve `nginx:alpine` etiketleri sürümü sabitlemiyordu | `cloudflare/cloudflared:2026.9.3`, `nginx:1.31-alpine` | Sunucudaki çalışan sürümlerle doğrulandı; compose/Docker build gates | `f490909` |
 
 ## Otomatik koşuların ilk gece doğrulaması (29 Kasım)
 
@@ -95,29 +101,22 @@ Kanıt sütunundaki testler `dotnet test api/ObiKargo.slnx` içinde koşar (273 
 
 ## Açık kalan eksikler
 
-### Karar bekleyen
+Kod düzeltmesi veya karar gerektiren açık madde kalmadı. Eski 1, 3 ve 4 numaralı maddeler A13–A15 olarak kapatıldı; runner/dal kararı `kararlar.md`'ye yazıldı.
 
-| # | Eksik | Kanıt | Ne gerekiyor | Sahip |
-| --- | --- | --- | --- | --- |
-| 1 | Gişeye hiç getirilmeyen sipariş `Paid` kalır | Panelde "Gişeye getirilmeyenler" filtresiyle bulunur, iptal elle yapılır | Karar: sefer kalktıktan sonra otomatik iptal mi, olduğu gibi mi | A |
-| 2 | Sunucudaki runner parolasız `sudo` ile çalışıyor; `main` GitHub'da teknik olarak korunmuyor | `docs/deploy/canli-ortam.md` | Karar. Öneri: demodan önce dokunma | Taylan |
+### Bilinçli kabul edilen riskler
 
-### Başka kol gerektiren
+- Runner parolasız `sudo` kullanıyor ve `main` teknik olarak korunmuyor. Demoya kadar değiştirmeme kararı verildi; gerekçe ve demo sonrası hedef `kararlar.md` ile `docs/deploy/canli-ortam.md`'de.
+- Admin belirteci `localStorage`'da. CSP/HSTS mevcut; HttpOnly çerez dönüşümü demo sonrası.
+- Canlı Azure SQL Edge 1.0.7 EOL; ARM uyumlu desteklenen veritabanına geçiş demo sonrası tasarlanacak.
+- CI'da tarayıcı E2E yok. Lint/build ve dağıtım duman testi var; tarayıcı E2E demo sonrası.
 
-| # | Eksik | Kanıt | Ne gerekiyor | Sahip |
-| --- | --- | --- | --- | --- |
-| 3 | Alıcının e-postası siparişte saklanmıyor; panelde görünmüyor | `receiver.email` yalnız gönderim anında kullanılıyor | Şemada alan; şemanın sahibi A | A |
-| 4 | **E-posta gönderilemeyince sipariş üzerinde izi yok.** SMTP'ye verilemeyen posta log'a düşer; Brevo'nun sonradan düşürdüğü posta yalnız Brevo panelinde görünür | `OrderBookingService` yalnız loglar; `OrderConfirmation` yanıtı e-posta taşımaz | Sözleşmeye bir alan ve onay sayfasına kısa bildirim; isteğe bağlı Brevo webhook'u | A + B |
+### Küçük işletim sınırları
 
-### Küçük artıklar
-
-- GitHub `schedule` tetikleyicisi düzensiz çalışıyor; denetim ve site dışı kopya için sunucu cron'u birincil, GitHub iş akışları yedek yol.
-- Çalışma denetimi ve yedek uyarıları tek adrese gider; Cloudflare ücretsiz planında rastgele alıcıya e-posta gönderilemiyor.
-- Admin belirteci hâlâ `localStorage`'da (`admin/src/auth/session.ts`) saklanıyor; CSP başlıkları eklendi ancak XSS'e karşı `HttpOnly` çerez kadar koruma sağlamaz.
-- Canlı sunucu Azure SQL Edge 1.0.7 kullanıyor; bu son sürüm sabitlenmiş olsa da ürün EOL. ARM uyumlu desteklenen veritabanına geçiş ayrıca tasarlanmalı.
-- CI'da gerçek tarayıcı E2E testi yok; kullanıcı akışları derleme/lint ve dağıtım duman testleriyle sınırlı.
-- Site dışı yedek kopyası boyut/sağlama toplamıyla doğrulandı; yalıtılmış bir ortamda tam veritabanı geri yükleme tatbikatı henüz yapılmadı.
-- MCP `McpServer` kategorisi `Critical` düzeyinde: bozuk argüman gürültüsüyle aynı kategorideki gerçek araç yığın izleri de Sentry'ye gitmez; çağıran yine hata sonucu alır.
+- GitHub `schedule` düzensiz; sunucu cron'u birincil, GitHub iş akışları yedek.
+- Çalışma denetimi ve yedek uyarıları tek adrese gider; Cloudflare ücretsiz planı rastgele alıcıya e-posta göndermiyor.
+- Sunucunun tamamı giderse onun cron'u da uyaramaz; bağımsız dış denetçi yok.
+- MCP `McpServer` kategorisi `Critical`: bozuk argüman gürültüsüyle gerçek araç yığın izleri de Sentry'ye gitmez; çağıran yine hata sonucu alır.
+- Hata izleme yalnız API'yi kapsar: web/admin'e Sentry tarayıcı SDK'sı bağlı değildir, önyüz hataları yalnız konsolda görünür (önyüz konsolu denetimlerde temiz). Hız sınırı bölümleri bellekte tutulur; yeniden başlatmada sıfırlanır, demo ölçeğinde sorun değil.
 
 ### Tasarım gereği sınırlar (eksik değil, bilinmeli)
 

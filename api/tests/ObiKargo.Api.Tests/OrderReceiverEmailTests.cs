@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -7,6 +8,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ObiKargo.Api.Common;
 using ObiKargo.Api.Data;
+using ObiKargo.Api.Data.Seed;
+using ObiKargo.Api.Domain;
+using ObiKargo.Api.Features.Admin.Shipments;
+using ObiKargo.Api.Features.Auth;
 using ObiKargo.Api.Features.Orders;
 using ObiKargo.Api.Features.Search;
 using ObiKargo.Api.Infrastructure.Email;
@@ -298,5 +303,66 @@ public class OrderReceiverEmailTests(OrderReceiverEmailTests.Fixture fixture) : 
 
         Assert.True(simulated.Succeeded);
         Assert.Empty(fixture.Email.Sent);
+    }
+
+    private async Task<(HttpClient Client, LoginResponse Login)> SignInAsync(string email, string password)
+    {
+        var client = fixture.CreateClient();
+        var response = await client.PostAsJsonAsync("/api/admin/auth/login",
+            new LoginRequest { Email = email, Password = password });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var login = (await response.Content.ReadFromJsonAsync<LoginResponse>())!;
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
+        return (client, login);
+    }
+
+    /// <summary>The order row, so a test can look past what the HTTP layer shows.</summary>
+    private async Task<Order> StoredOrderAsync(string trackingNumber)
+    {
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.Orders.AsNoTracking().SingleAsync(o => o.TrackingNumber == trackingNumber);
+    }
+
+    [Fact]
+    public async Task The_order_stores_the_receiver_email_and_the_admin_detail_returns_it()
+    {
+        var trip = await TripAsync();
+        ResetMailbox();
+
+        var response = await PostOrderAsync(trip, Receiver(ReceiverEmail));
+        var confirmation = await response.Content.ReadFromJsonAsync<OrderConfirmation>();
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        // The stored row carries the trimmed address and the delivery outcome.
+        var stored = await StoredOrderAsync(confirmation!.TrackingNumber);
+        Assert.Equal(ReceiverEmail, stored.ReceiverEmail);
+        Assert.Equal(ConfirmationEmailStatus.Sent, stored.ConfirmationEmailStatus);
+        Assert.Equal("sent", confirmation.EmailStatus);
+
+        // The admin detail shows both.
+        var (admin, _) = await SignInAsync(DbSeeder.SiteAdminEmail, ApiFactory.SiteAdminPassword);
+        var detail = await admin.GetFromJsonAsync<ShipmentDetail>($"/api/admin/shipments/{confirmation.OrderId}");
+        Assert.Equal(ReceiverEmail, detail!.ReceiverEmail);
+        Assert.Equal("sent", detail.EmailStatus);
+    }
+
+    [Fact]
+    public async Task A_rejected_address_records_the_failed_status()
+    {
+        var trip = await TripAsync();
+        ResetMailbox();
+        fixture.Email.FailingAddresses.Add(SenderEmail);
+        fixture.Email.FailingAddresses.Add(ReceiverEmail);
+
+        var response = await PostOrderAsync(trip, Receiver(ReceiverEmail));
+        var confirmation = await response.Content.ReadFromJsonAsync<OrderConfirmation>();
+
+        // Both copies were tried and both were rejected: the order stands and records the failure.
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal("failed", confirmation!.EmailStatus);
+        var stored = await StoredOrderAsync(confirmation.TrackingNumber);
+        Assert.Equal(ConfirmationEmailStatus.Failed, stored.ConfirmationEmailStatus);
     }
 }

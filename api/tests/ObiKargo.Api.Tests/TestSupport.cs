@@ -47,6 +47,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Database:Seed", "false");
         builder.UseSetting("Simulation:Enabled", "false");
         builder.UseSetting("RateLimit:Enabled", "false");
+        // Same treatment as the simulation: tests drive the engine directly with their own clock.
+        builder.UseSetting("Orders:AutoCancelEnabled", "false");
         builder.UseSetting("Seed:SiteAdminPassword", SiteAdminPassword);
         builder.UseSetting("Seed:CompanyUserPassword", CompanyPassword);
         ExtraWebHostSetup?.Invoke(builder);

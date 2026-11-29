@@ -15,10 +15,14 @@ public static class CoreFeatures
         services.AddScoped<ITripSearchService, TripSearchService>();
         services.AddScoped<IOrderBookingService, OrderBookingService>();
         services.AddScoped<IReservationService, ReservationService>();
+        services.AddScoped<IOrderCancellationService, OrderCancellationService>();
         services.AddScoped<ITrackingService, TrackingService>();
 
         services.AddOptions<SimulationOptions>().BindConfiguration(SimulationOptions.SectionName);
         services.AddScoped<SimulationEngine>();
+
+        services.AddOptions<OrderAutoCancelOptions>().BindConfiguration(OrderAutoCancelOptions.SectionName);
+        services.AddScoped<OrderAutoCancelEngine>();
         return services;
     }
 }

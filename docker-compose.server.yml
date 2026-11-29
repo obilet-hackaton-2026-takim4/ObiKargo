@@ -60,7 +60,7 @@ services:
   # Carries the Cloudflare Tunnel. Which hostname goes to which service is configured in Cloudflare.
   cloudflared:
     profiles: ["full"]
-    image: cloudflare/cloudflared:latest
+    image: cloudflare/cloudflared:2026.9.3
     restart: unless-stopped
     command: tunnel --no-autoupdate --metrics 0.0.0.0:2000 run
     environment:

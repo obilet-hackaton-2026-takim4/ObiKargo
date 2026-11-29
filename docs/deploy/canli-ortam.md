@@ -138,9 +138,21 @@ ssh taylanmakine
 cd ~/ObiKargo
 docker compose stop api db
 docker run --rm -v obikargo_mssql-data:/data -v ~/obikargo-backups:/backup:ro alpine:3.20 \
-  sh -c 'find /data -mindepth 1 -delete && tar -C /data -xzf /backup/obikargo-db-<UTC-tarih-saat>.tar.gz'
+  sh -c 'find /data -mindepth 1 -delete && tar -C /data -xzf /backup/obikargo-db-<UTC-tarih-saat>.tar.gz && chown -R 10001:10001 /data'
 docker compose --profile full up -d
 ```
+
+`chown` gerekli: veritabanı imajı root olarak değil `mssql` kullanıcısıyla (10001) çalışır; arşiv root olarak açıldığı için dosya sahipliği açıkça düzeltilir.
+
+**Geri yükleme tatbikatı (29 Kasım 2026).** Tatbikat canlı veriye dokunmadan yapıldı:
+
+1. Site dışı kopya Cloudflare KV'den (`/backups` ucu) indirildi; `sha256` diskteki arşivle aynı çıktı (`2f1067…ca79`).
+2. Arşiv ayrı bir Docker hacmine (`obikargo_restore_drill`) açıldı: `alpine:3.20` ile `tar -xzf`, ardından `chown -R 10001:10001 /data`.
+3. Hacim, 127.0.0.1:1444'te geçici bir `azure-sql-edge:1.0.7` kapsayıcısına bağlanıp açıldı; canlı `obikargo_mssql-data` hacmine ve canlı kapsayıcılara hiç dokunulmadı.
+4. Doğrulama: 81 il, 44 durak; örnek sipariş `OBK2611286472` (Id 2128, 491,67 ₺, 2026-11-28T16:52:51) tatbikatta canlıyla birebir aynı. Sayım imajda `sqlcmd` olmadığı için makinedeki `sqlcmd` ile SSH tüneli üzerinden yapıldı.
+5. Kapsayıcı, hacim, indirilen dosya ve tünel iş bitiminde silindi.
+
+Bu tatbikat, gecelik yedek zincirinin KV'den indirilerek gerçekten açılabildiğini kanıtlar. Tatbikat sırasında yukarıdaki komuta `chown` eklendi; onsuz kapsayıcı açılışta dosyalara yazamaz.
 
 ## Sınırlar
 
