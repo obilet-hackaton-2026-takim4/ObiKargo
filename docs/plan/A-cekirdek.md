@@ -53,6 +53,7 @@ Sıra önemlidir. A1, A2, A3 bitmeden 1. kontrol noktası geçilmez ve diğer ik
   - Az sayıda sahte sipariş üret (`IsSimulated = true`). A2'deki servisi kullan, kapasite kuralını atlama.
   - Saati gelen seferleri ilerlet: `Scheduled`, `Departed`, `Completed`. Seferdeki kargolar için `DepartedStop`, `ArrivedAtStop`, `ReadyForPickup` olaylarını durak saatlerine uygun yaz ve sipariş durumunu güncelle.
   - Sefer ufkunu tamamla (hazır).
+- Ayrıca her `Simulation:RandomTripSeconds`'ta (varsayılan 300 sn, 0 kapatır) katalogdaki bütün güzergâhlara iki yönde birer ek sefer açılır. Bilerek sınırsız; gerekçesi `kararlar.md`'de.
 - Bir turdaki hata job'u durdurmamalı: yakala, logla, sonraki turda devam et.
 - Kabul: uygulama 10 dakika açık kaldığında aynı aramanın boş kapasitesi değişir ve en az bir gönderi `InTransit` durumuna geçer.
 

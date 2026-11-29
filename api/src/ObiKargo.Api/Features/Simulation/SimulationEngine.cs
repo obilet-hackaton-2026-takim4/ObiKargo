@@ -56,6 +56,12 @@ public sealed class SimulationEngine(
     /// <summary>Orders on trips older than this are left alone, so every query stays inside a bounded window.</summary>
     private static readonly TimeSpan Lookback = TimeSpan.FromDays(14);
 
+    /// <summary>
+    /// Trip ids in one seat-sales query. An ordinary IN list of named parameters this size stays well inside the
+    /// 2,100 parameters SQL Server takes in a request.
+    /// </summary>
+    private const int IdsPerLoad = 1_000;
+
     private readonly Random _random = Random.Shared;
 
     public async Task RunTickAsync(CancellationToken ct = default)
@@ -89,10 +95,14 @@ public sealed class SimulationEngine(
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
-    // ---- Random trip heartbeat (own interval, called by the service on top of the tick) ------------------------------
+    // ---- Route trip heartbeat (own interval, called by the service on top of the tick) ------------------------------
 
-    /// <summary>Creates one trip on a randomly chosen route, company and day (the 5-minute demo heartbeat).</summary>
-    public async Task CreateRandomTripAsync(CancellationToken ct = default)
+    /// <summary>
+    /// Creates one extra trip on every seed route, in both directions, for a random company, bus and day (the
+    /// 5-minute demo heartbeat). Unbounded on purpose: the project runs only a few more days
+    /// (docs/plan/kararlar.md). A round is loaded once and saved once, whatever the number of routes.
+    /// </summary>
+    public async Task CreateRouteTripsAsync(CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
         db.ChangeTracker.Clear();
@@ -107,35 +117,36 @@ public sealed class SimulationEngine(
 
         if (candidates.Count == 0)
         {
-            logger.LogDebug("Random trip skipped: no active company with an active bus");
+            logger.LogDebug("Route trips skipped: no active company with an active bus");
             return;
         }
 
-        var company = candidates[_random.Next(candidates.Count)];
-        var buses = company.Buses.Where(b => b.IsActive).ToList();
-        var bus = buses[_random.Next(buses.Count)];
-        var route = SeedCatalog.Routes[_random.Next(SeedCatalog.Routes.Count)];
-        var reversed = _random.Next(2) == 1;
-
         var stationIds = await seeder.LoadStationIdsAsync(ct);
-        var trip = TripFactory.Create(
-            company.Id,
-            bus,
-            route,
-            reversed,
-            RandomDeparture(now),
-            stationIds,
-            capacityOptions.Value,
-            _random,
-            now);
-        db.Trips.Add(trip);
+
+        var trips = new List<Trip>();
+        foreach (var route in SeedCatalog.Routes)
+        {
+            foreach (var reversed in new[] { false, true })
+            {
+                var company = candidates[_random.Next(candidates.Count)];
+                var buses = company.Buses.Where(b => b.IsActive).ToList();
+                trips.Add(TripFactory.Create(
+                    company.Id,
+                    buses[_random.Next(buses.Count)],
+                    route,
+                    reversed,
+                    RandomDeparture(now),
+                    stationIds,
+                    capacityOptions.Value,
+                    _random,
+                    now));
+            }
+        }
+
+        db.Trips.AddRange(trips);
         await db.SaveChangesAsync(ct);
 
-        logger.LogInformation(
-            "Random trip created on route {RouteKey} for company {CompanyId}, departing {Departure:O}",
-            route.Key,
-            company.Id,
-            trip.DepartureAt);
+        logger.LogInformation("Route trips created: {Count} (every route, both directions)", trips.Count);
     }
 
     /// <summary>
@@ -183,62 +194,101 @@ public sealed class SimulationEngine(
         var until = now + SeatSalesWindow;
         var capacity = capacityOptions.Value;
 
-        var trips = await db.Trips
-            .Include(t => t.Segments)
-            .Include(t => t.Bus).ThenInclude(b => b.BusModel)
+        // Two passes on purpose. Tracking every trip of the window with its bus costs far more than the seat
+        // increments a tick writes, and most trips in the window are already at their target. So a flat, untracked
+        // scan names the trips that can still sell a seat, and only those are loaded for the update.
+        var window = await db.Trips
+            .AsNoTracking()
             .Where(t => t.Status == TripStatus.Scheduled && t.DepartureAt > now && t.DepartureAt <= until)
+            .Select(t => new
+            {
+                t.Id,
+                t.DepartureAt,
+                SeatCount = t.Bus.BusModel.SeatCount,
+                LuggageKg = t.Bus.BusModel.LuggageCapacityKg,
+                LuggageDesi = t.Bus.BusModel.LuggageCapacityDesi,
+                Segments = t.Segments.Select(s => new { s.SoldSeats, s.CargoKg, s.CargoDesi }).ToList(),
+            })
             .ToListAsync(ct);
 
-        var sold = 0;
-        foreach (var trip in trips)
+        var toSell = window
+            .Where(t => t.Segments.Any(s =>
+                s.SoldSeats < TargetSeats(t.Id, t.DepartureAt, t.SeatCount, now)
+                && CanSellOneSeat(s.SoldSeats, s.CargoKg, s.CargoDesi, t.SeatCount, t.LuggageKg, t.LuggageDesi, capacity)))
+            .Select(t => t.Id)
+            .ToList();
+        if (toSell.Count == 0)
         {
-            var model = trip.Bus.BusModel;
-            var targetSeats = TargetSeats(trip, model.SeatCount, now);
-            var tripSold = 0;
+            return;
+        }
 
-            foreach (var segment in trip.Segments)
+        var sold = 0;
+        var sellingTrips = 0;
+
+        // In chunks, so the query stays an ordinary IN list of named parameters and the change tracker holds one
+        // chunk at a time: a pause of a few hours leaves every trip of the window behind its target.
+        foreach (var chunk in toSell.Chunk(IdsPerLoad))
+        {
+            var trips = await db.Trips
+                .Include(t => t.Segments)
+                .Include(t => t.Bus).ThenInclude(b => b.BusModel)
+                .Where(t => chunk.Contains(t.Id))
+                .ToListAsync(ct);
+
+            foreach (var trip in trips)
             {
-                if (segment.SoldSeats >= targetSeats)
+                var model = trip.Bus.BusModel;
+                var targetSeats = TargetSeats(trip.Id, trip.DepartureAt, model.SeatCount, now);
+                var tripSold = 0;
+
+                foreach (var segment in trip.Segments)
+                {
+                    if (segment.SoldSeats >= targetSeats)
+                    {
+                        continue;
+                    }
+
+                    var wanted = Math.Min(_random.Next(0, 3), targetSeats - segment.SoldSeats);
+                    for (var i = 0; i < wanted && CanSellOneSeat(segment, model, capacity); i++)
+                    {
+                        segment.SoldSeats++;
+                        tripSold++;
+                    }
+                }
+
+                if (tripSold == 0)
                 {
                     continue;
                 }
 
-                var wanted = Math.Min(_random.Next(0, 3), targetSeats - segment.SoldSeats);
-                for (var i = 0; i < wanted && CanSellOneSeat(segment, model, capacity); i++)
+                try
                 {
-                    segment.SoldSeats++;
-                    tripSold++;
+                    await db.SaveChangesAsync(ct);
+                    sold += tripSold;
+                    sellingTrips++;
+                    // Search results are cached for a few seconds with the segment loads they were built with.
+                    searchCache.InvalidateTrip(trip.Id);
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    // The booking flow changed a segment of this trip meanwhile. Drop our change and try again next tick.
+                    // Only this trip's segments are pending (we save per trip), so detaching them leaves the others intact.
+                    foreach (var entry in db.ChangeTracker.Entries<TripSegment>().Where(e => e.State == EntityState.Modified).ToList())
+                    {
+                        entry.State = EntityState.Detached;
+                    }
+
+                    logger.LogDebug("Seat sales skipped trip {TripId} after a concurrent segment update", trip.Id);
                 }
             }
 
-            if (tripSold == 0)
-            {
-                continue;
-            }
-
-            try
-            {
-                await db.SaveChangesAsync(ct);
-                sold += tripSold;
-                // Search results are cached for a few seconds with the segment loads they were built with.
-                searchCache.InvalidateTrip(trip.Id);
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                // The booking flow changed a segment of this trip meanwhile. Drop our change and try again next tick.
-                // Only this trip's segments are pending (we save per trip), so detaching them leaves the others intact.
-                foreach (var entry in db.ChangeTracker.Entries<TripSegment>().Where(e => e.State == EntityState.Modified).ToList())
-                {
-                    entry.State = EntityState.Detached;
-                }
-
-                logger.LogDebug("Seat sales skipped trip {TripId} after a concurrent segment update", trip.Id);
-            }
+            // Nothing is pending here: every trip was saved or its change dropped.
+            db.ChangeTracker.Clear();
         }
 
         if (sold > 0)
         {
-            logger.LogDebug("Simulation sold {Seats} seats on {Trips} upcoming trips", sold, trips.Count);
+            logger.LogDebug("Simulation sold {Seats} seats on {Trips} trips", sold, sellingTrips);
         }
     }
 
@@ -246,27 +296,34 @@ public sealed class SimulationEngine(
     /// Occupancy grows as departure approaches: from 60% of the trip's final level 72 hours out to the full level at
     /// departure. The final level (65%..97%) is fixed per trip, so the target never jumps between ticks.
     /// </summary>
-    private static int TargetSeats(Trip trip, int seatCount, DateTime now)
+    private static int TargetSeats(int tripId, DateTime departureAt, int seatCount, DateTime now)
     {
-        var finalOccupancy = 0.65 + new Random(trip.Id).NextDouble() * 0.32;
-        var hoursLeft = Math.Clamp((trip.DepartureAt - now).TotalHours, 0, SeatSalesWindow.TotalHours);
+        var finalOccupancy = 0.65 + new Random(tripId).NextDouble() * 0.32;
+        var hoursLeft = Math.Clamp((departureAt - now).TotalHours, 0, SeatSalesWindow.TotalHours);
         var occupancy = finalOccupancy * (1 - 0.4 * hoursLeft / SeatSalesWindow.TotalHours);
         return Math.Min(seatCount, (int)Math.Round(seatCount * occupancy));
     }
 
     /// <summary>One more seat fits when the bus has a free seat and the hold still has room for one passenger's luggage.</summary>
-    private static bool CanSellOneSeat(TripSegment segment, BusModel model, CapacityOptions capacity)
+    private static bool CanSellOneSeat(TripSegment segment, BusModel model, CapacityOptions capacity) =>
+        CanSellOneSeat(segment.SoldSeats, segment.CargoKg, segment.CargoDesi,
+            model.SeatCount, model.LuggageCapacityKg, model.LuggageCapacityDesi, capacity);
+
+    private static bool CanSellOneSeat(
+        int soldSeats,
+        decimal cargoKg,
+        decimal cargoDesi,
+        int seatCount,
+        decimal luggageKg,
+        decimal luggageDesi,
+        CapacityOptions capacity)
     {
-        if (segment.SoldSeats >= model.SeatCount)
+        if (soldSeats >= seatCount)
         {
             return false;
         }
 
-        var free = CapacityCalculator.FreeOnSegment(
-            model.LuggageCapacityKg,
-            model.LuggageCapacityDesi,
-            new SegmentLoad(segment.SoldSeats, segment.CargoKg, segment.CargoDesi),
-            capacity);
+        var free = CapacityCalculator.FreeOnSegment(luggageKg, luggageDesi, new SegmentLoad(soldSeats, cargoKg, cargoDesi), capacity);
         return free.CanFit(capacity.PassengerLuggageKg, capacity.PassengerLuggageDesi);
     }
 

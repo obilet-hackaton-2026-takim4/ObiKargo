@@ -4,10 +4,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using ObiKargo.Api.Data;
+using ObiKargo.Api.Data.Seed;
 using ObiKargo.Api.Domain;
 using ObiKargo.Api.Domain.Capacity;
 using ObiKargo.Api.Features.Orders;
 using ObiKargo.Api.Features.Search;
+using ObiKargo.Api.Features.Simulation;
 
 namespace ObiKargo.Api.Tests;
 
@@ -97,9 +99,9 @@ public sealed class SqlServerFactory(string connectionString, SaveChangesGate ga
 }
 
 /// <summary>
-/// The booking flow on the real engine. Every other test runs on SQLite with the rowversion token switched off
-/// (TestSupport), so "two orders cannot take the last place" is only proven here, where
-/// <c>TripSegment.RowVersion</c> is a real rowversion. Opt-in: <see cref="SqlServerFactAttribute"/>.
+/// The booking flow, and further down the simulation, on the real engine. Every other test runs on SQLite with the
+/// rowversion token switched off (TestSupport), so "two orders cannot take the last place" is only proven here,
+/// where <c>TripSegment.RowVersion</c> is a real rowversion. Opt-in: <see cref="SqlServerFactAttribute"/>.
 /// </summary>
 [Trait("Category", "SqlServer")]
 public sealed class SqlServerBookingConcurrencyTests(SqlServerBookingConcurrencyTests.Fixture fixture)
@@ -178,6 +180,91 @@ public sealed class SqlServerBookingConcurrencyTests(SqlServerBookingConcurrency
     [SqlServerFact]
     public async Task A_number_taken_by_a_concurrent_booking_is_retried_with_a_new_one() =>
         await BookingTestHelpers.AssertTakenNumberIsRetriedAsync(Factory.Services, fixture.Collision);
+
+    /// <summary>
+    /// The simulation shares this database and host: a second SQL Server fixture would race this one while it
+    /// creates and seeds the database. The seat-sales step is the part worth proving here, because it scans the
+    /// window with a nested projection that SQLite accepts whatever SQL Server makes of it.
+    /// <see cref="SimulationEngine.RunTickAsync"/> logs a failing step and carries on, so the seats are what prove
+    /// the scan ran.
+    /// </summary>
+    [SqlServerFact]
+    public async Task A_tick_sells_seats_and_a_route_trip_round_saves_every_trip_on_sql_server()
+    {
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        // A trip a day out with every seat set free: below its target, so the scan has work to find.
+        var now = DateTime.UtcNow;
+        var tripId = await db.Trips
+            .Where(t => t.Status == TripStatus.Scheduled && t.DepartureAt > now.AddHours(24) && t.DepartureAt <= now.AddHours(48))
+            .OrderBy(t => t.DepartureAt)
+            .Select(t => t.Id)
+            .FirstAsync();
+        await db.TripSegments.Where(s => s.TripId == tripId)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.SoldSeats, 0));
+
+        var engine = scope.ServiceProvider.GetRequiredService<SimulationEngine>();
+        for (var i = 0; i < 10; i++)
+        {
+            await engine.RunTickAsync();
+        }
+
+        // Counted after the ticks: the first one tops up the timetable when the Istanbul day has turned since seeding.
+        var tripsBefore = await db.Trips.CountAsync();
+        await engine.CreateRouteTripsAsync();
+
+        Assert.True(await db.TripSegments.AnyAsync(s => s.TripId == tripId && s.SoldSeats > 0), "The seat-sales scan sold nothing.");
+        Assert.Equal(tripsBefore + SeedCatalog.Routes.Count * 2, await db.Trips.CountAsync());
+    }
+
+    /// <summary>
+    /// More trips behind their target than SQL Server takes parameters in one request (2,100): what a pause of a
+    /// few hours leaves behind once the network is large. A failed seat-sales step is logged and carries on, so
+    /// seats on these trips are what prove every one of them was reached.
+    /// </summary>
+    [SqlServerFact]
+    public async Task Seat_sales_reach_more_trips_than_one_request_may_list()
+    {
+        const int bulk = 2_200;
+
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        // Bare two-stop trips a day out with no seat sold: below their target, so each one is work for the scan.
+        var now = DateTime.UtcNow;
+        var departure = now.AddHours(30);
+        // A distance no seeded trip and no earlier run carries: it tells this run's trips apart on a kept database.
+        var marker = Random.Shared.Next(100_000, 1_000_000);
+        var companyId = await db.Companies.AsNoTracking().Select(c => c.Id).FirstAsync();
+        var busId = await db.Buses.AsNoTracking().OrderBy(b => b.Id).Select(b => b.Id).FirstAsync();
+        var stations = await db.Stations.AsNoTracking().OrderBy(s => s.Id).Take(2).Select(s => s.Id).ToListAsync();
+        for (var i = 0; i < bulk; i++)
+        {
+            var first = new TripStop { Sequence = 0, StationId = stations[0], DepartureAt = departure };
+            var second = new TripStop { Sequence = 1, StationId = stations[1], ArrivalAt = departure.AddHours(2), DistanceFromStartKm = marker };
+            db.Trips.Add(new Trip
+            {
+                CompanyId = companyId,
+                BusId = busId,
+                DepartureAt = departure,
+                ArrivalAt = departure.AddHours(2),
+                Status = TripStatus.Scheduled,
+                IsSimulated = true,
+                CreatedAt = now,
+                Stops = [first, second],
+                Segments = [new TripSegment { Sequence = 0, FromStop = first, ToStop = second }],
+            });
+        }
+
+        await db.SaveChangesAsync();
+        await scope.ServiceProvider.GetRequiredService<SimulationEngine>().RunTickAsync();
+
+        // Each trip sells with probability two thirds, so a scan that stopped at its first chunk stays far below this.
+        var reached = await db.TripSegments.AsNoTracking()
+            .CountAsync(s => s.SoldSeats > 0 && s.Trip.Stops.Any(stop => stop.Sequence == 1 && stop.DistanceFromStartKm == marker));
+        Assert.True(reached > bulk / 2, $"Seats were sold on {reached} of {bulk} trips that all had room for them.");
+    }
 
     /// <summary>
     /// Puts cargo on the journey's segments until exactly one test parcel fits on each of them: both bookings pass

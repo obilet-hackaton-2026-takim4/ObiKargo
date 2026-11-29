@@ -8,14 +8,14 @@ public sealed class SimulationOptions
     public int IntervalSeconds { get; set; } = 60;
     /// <summary>How many simulated orders the job tries to book per tick (a failed booking is normal).</summary>
     public int OrdersPerTick { get; set; } = 2;
-    /// <summary>One extra trip on a random route is created at most this often; 0 disables it.</summary>
+    /// <summary>One extra trip on every route, in both directions, is created at most this often; 0 disables it.</summary>
     public int RandomTripSeconds { get; set; } = 300;
 }
 
 /// <summary>
 /// Keeps the dummy world moving so the product feels live (A4). Only the timer lives here; each tick runs
 /// <see cref="SimulationEngine.RunTickAsync"/> in a fresh DI scope, and every
-/// <see cref="SimulationOptions.RandomTripSeconds"/> one extra trip is created on a random route.
+/// <see cref="SimulationOptions.RandomTripSeconds"/> one extra trip is created on every route, in both directions.
 /// </summary>
 public sealed class SimulationService(
     IServiceScopeFactory scopes,
@@ -51,27 +51,27 @@ public sealed class SimulationService(
                 logger.LogError(ex, "Simulation tick failed");
             }
 
-            // Demo heartbeat: one extra trip on a random route, no more often than RandomTripSeconds.
+            // Demo heartbeat: one extra trip on every route, no more often than RandomTripSeconds.
             if (randomTripEvery > TimeSpan.Zero && DateTime.UtcNow - _lastRandomTrip >= randomTripEvery)
             {
-                await TryCreateRandomTripAsync(stoppingToken);
+                await TryCreateRouteTripsAsync(stoppingToken);
             }
         }
     }
 
-    /// <summary>One extra trip on a random route; wrapped so a failure is logged but never stops the job.</summary>
-    private async Task TryCreateRandomTripAsync(CancellationToken stoppingToken)
+    /// <summary>One extra trip on every route; wrapped so a failure is logged but never stops the job.</summary>
+    private async Task TryCreateRouteTripsAsync(CancellationToken stoppingToken)
     {
         try
         {
             await using var scope = scopes.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<SimulationEngine>().CreateRandomTripAsync(stoppingToken);
+            await scope.ServiceProvider.GetRequiredService<SimulationEngine>().CreateRouteTripsAsync(stoppingToken);
             // Only a successful call moves the interval forward; a failed one retries on the next tick.
             _lastRandomTrip = DateTime.UtcNow;
         }
         catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
         {
-            logger.LogError(ex, "Random trip creation failed");
+            logger.LogError(ex, "Route trips creation failed");
         }
     }
 }

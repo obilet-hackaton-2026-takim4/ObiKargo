@@ -433,52 +433,80 @@ public class SimulationTests(SimulationTests.Fixture fixture) : IClassFixture<Si
     }
 
     [Fact]
-    public async Task CreateRandomTrip_creates_one_extra_scheduled_trip_on_a_random_route()
+    public async Task CreateRouteTrips_creates_one_trip_per_route_in_both_directions()
     {
         var knownIds = await WithDbAsync(db => db.Trips.Select(t => t.Id).ToListAsync());
 
         await using var scope = fixture.Factory.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<SimulationEngine>().CreateRandomTripAsync();
+        await scope.ServiceProvider.GetRequiredService<SimulationEngine>().CreateRouteTripsAsync();
 
-        Assert.Equal(knownIds.Count + 1, await WithDbAsync(db => db.Trips.CountAsync()));
-
-        var trip = await WithDbAsync(db => db.Trips.AsNoTracking()
+        var created = await WithDbAsync(db => db.Trips.AsNoTracking()
             .Include(t => t.Stops)
             .Include(t => t.Segments)
-            .SingleAsync(t => !knownIds.Contains(t.Id)));
+            .Where(t => !knownIds.Contains(t.Id))
+            .ToListAsync());
+        Assert.Equal(SeedCatalog.Routes.Count * 2, created.Count);
 
-        Assert.True(trip.IsSimulated);
-        Assert.Equal(TripStatus.Scheduled, trip.Status);
-        Assert.True(trip.DepartureAt > Clock.UtcNow, $"Departure {trip.DepartureAt:O} is not after now {Clock.UtcNow:O}");
+        var activeCompanyIds = await WithDbAsync(db => db.Companies.AsNoTracking()
+            .Where(c => c.IsActive)
+            .Select(c => c.Id)
+            .ToListAsync());
+        var stationIdsByKey = await StationIdsByKeyAsync();
 
-        // The stops walk one seed route, forward or reversed, with one segment per leg.
-        var stationIdsByKey = await WithDbAsync(async db =>
+        // Every trip is a sound scheduled trip: one segment per leg, an active company, leaving after now.
+        foreach (var trip in created)
         {
-            var stations = await db.Stations.AsNoTracking()
-                .Select(s => new { s.Id, s.Name, District = s.District.Name, City = s.District.City.Name })
-                .ToListAsync();
-            return SeedCatalog.Stations.ToDictionary(
-                seed => seed.Key,
-                seed => stations.Single(s => s.City == seed.City && s.District == seed.District && s.Name == seed.Name).Id);
-        });
+            Assert.True(trip.IsSimulated);
+            Assert.Equal(TripStatus.Scheduled, trip.Status);
+            Assert.True(trip.DepartureAt > Clock.UtcNow, $"Departure {trip.DepartureAt:O} is not after now {Clock.UtcNow:O}");
+            Assert.Equal(trip.Stops.Count - 1, trip.Segments.Count);
+            Assert.Contains(trip.CompanyId, activeCompanyIds);
+        }
+
+        // Every seed route gets exactly one trip in each direction.
+        var expected = SeedCatalog.Routes
+            .SelectMany(route => new[] { (Route: route.Key, Reversed: false), (Route: route.Key, Reversed: true) })
+            .OrderBy(d => d.Route).ThenBy(d => d.Reversed);
+        var actual = created
+            .Select(trip => DirectionOf(trip, stationIdsByKey))
+            .OrderBy(d => d.Route).ThenBy(d => d.Reversed);
+        Assert.Equal(expected, actual);
+    }
+
+    /// <summary>Station id of every <see cref="SeedCatalog.Stations"/> key, read from the database.</summary>
+    private Task<Dictionary<string, int>> StationIdsByKeyAsync() => WithDbAsync(async db =>
+    {
+        var stations = await db.Stations.AsNoTracking()
+            .Select(s => new { s.Id, s.Name, District = s.District.Name, City = s.District.City.Name })
+            .ToListAsync();
+        return SeedCatalog.Stations.ToDictionary(
+            seed => seed.Key,
+            seed => stations.Single(s => s.City == seed.City && s.District == seed.District && s.Name == seed.Name).Id);
+    });
+
+    /// <summary>The seed route and direction a trip's stops walk, forward or reversed.</summary>
+    private static (string Route, bool Reversed) DirectionOf(Trip trip, IReadOnlyDictionary<string, int> stationIdsByKey)
+    {
         var stopIds = trip.Stops.OrderBy(s => s.Sequence).Select(s => s.StationId).ToList();
-        var route = Assert.Single(SeedCatalog.Routes, r =>
+        foreach (var route in SeedCatalog.Routes)
         {
-            var ids = r.Stops.Select(s => stationIdsByKey[s.StationKey]).ToList();
-            return ids.SequenceEqual(stopIds) || ids.AsEnumerable().Reverse().SequenceEqual(stopIds);
-        });
-        Assert.Equal(route.Stops.Count, trip.Stops.Count);
-        Assert.Equal(trip.Stops.Count - 1, trip.Segments.Count);
+            var forward = route.Stops.Select(s => stationIdsByKey[s.StationKey]).ToList();
+            if (forward.SequenceEqual(stopIds))
+            {
+                return (route.Key, false);
+            }
 
-        var companyActive = await WithDbAsync(db => db.Companies.AsNoTracking()
-            .Where(c => c.Id == trip.CompanyId)
-            .Select(c => c.IsActive)
-            .SingleAsync());
-        Assert.True(companyActive);
+            if (Enumerable.Reverse(forward).SequenceEqual(stopIds))
+            {
+                return (route.Key, true);
+            }
+        }
+
+        throw new InvalidOperationException($"Trip {trip.Id} walks no seed route.");
     }
 
     [Fact]
-    public async Task CreateRandomTrip_with_no_active_company_creates_nothing()
+    public async Task CreateRouteTrips_with_no_active_company_creates_nothing()
     {
         var before = await WithDbAsync(db => db.Trips.CountAsync());
 
@@ -488,7 +516,7 @@ public class SimulationTests(SimulationTests.Fixture fixture) : IClassFixture<Si
         try
         {
             await using var scope = fixture.Factory.Services.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<SimulationEngine>().CreateRandomTripAsync();
+            await scope.ServiceProvider.GetRequiredService<SimulationEngine>().CreateRouteTripsAsync();
 
             Assert.Equal(before, await WithDbAsync(db => db.Trips.CountAsync()));
         }
