@@ -1,4 +1,4 @@
-import { Headset, MessageCircle, PackageSearch, SendHorizontal, Ticket, X } from 'lucide-react'
+import { Headset, MessageCircleQuestionMark, PackageSearch, SendHorizontal, Ticket, X } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { useSupportChat } from '../api/queries'
@@ -220,19 +220,21 @@ export default function SupportWidget() {
       ) : null}
 
       <button
+        id="support-launcher"
         type="button"
         onClick={() => setIsOpen((open) => !open)}
         aria-expanded={isOpen}
         aria-controls="support-panel"
         aria-label={isOpen ? 'Destek sohbetini kapat' : 'Destek sohbetini aç'}
-        className={`focus-ring fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 h-14 items-center gap-2 rounded-full bg-brand-700 px-5 text-sm font-bold text-white shadow-float transition-[background-color,transform] duration-150 hover:bg-brand-800 active:scale-95 sm:right-5 sm:bottom-5 ${isOpen ? 'hidden sm:inline-flex' : 'inline-flex'}`}
+        // bottom also adds --checkout-bar-h, a CSS var a page sets to the height of its own fixed bottom
+        // bar (e.g. the checkout summary bar), so this floating button never overlaps it. 0px elsewhere.
+        className={`focus-ring fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(1rem+env(safe-area-inset-bottom)+var(--checkout-bar-h,0px))] z-40 size-14 items-center justify-center rounded-full bg-brand-700 text-white shadow-float transition-[background-color,transform] duration-150 hover:bg-brand-800 active:scale-95 sm:right-5 sm:bottom-[calc(1.25rem+var(--checkout-bar-h,0px))] ${isOpen ? 'hidden sm:inline-flex' : 'inline-flex'}`}
       >
         {isOpen ? (
-          <X className="size-5" aria-hidden="true" />
+          <X className="size-6" aria-hidden="true" />
         ) : (
-          <MessageCircle className="size-5" aria-hidden="true" />
+          <MessageCircleQuestionMark className="size-6" aria-hidden="true" />
         )}
-        <span aria-hidden="true">{isOpen ? 'Kapat' : 'Destek'}</span>
       </button>
     </>
   )

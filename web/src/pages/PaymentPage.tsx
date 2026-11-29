@@ -1,4 +1,5 @@
 import {
+  ChevronUp,
   CreditCard,
   FileCheck2,
   Lock,
@@ -7,13 +8,14 @@ import {
   ShieldCheck,
   User,
   UserRoundCheck,
+  X,
   type LucideIcon,
 } from 'lucide-react'
-import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useCreateOrder, useInsuranceOptions } from '../api/queries'
 import { ApiError } from '../api/client'
-import type { CreateOrderRequest } from '../api/types'
+import type { CreateOrderRequest, InsuranceOption, TripSearchResult } from '../api/types'
 import CheckoutSteps from '../components/CheckoutSteps'
 import CompanyAvatar from '../components/CompanyAvatar'
 import InsurancePicker from '../components/InsurancePicker'
@@ -27,6 +29,92 @@ import { isCheckoutState, parseCheckoutQuery, type OrderConfirmationState } from
 import { getErrorMessage } from '../lib/errors'
 import { formatDateTime, formatDuration, formatNumber, formatPrice, formatTime } from '../lib/format'
 import { newTabHref, paths } from '../lib/paths'
+
+/** The id shared by the payment form and the submit buttons outside of it (the mobile fixed bar). */
+const PAYMENT_FORM_ID = 'payment-form'
+
+/** Company, stop timeline and price breakdown, shared by the desktop sidebar and the mobile action sheet. */
+function OrderSummaryDetails({
+  trip,
+  kg,
+  desi,
+  chosenInsurance,
+  totalPrice,
+}: {
+  trip: TripSearchResult
+  kg: number
+  desi: number
+  chosenInsurance: InsuranceOption[]
+  totalPrice: number
+}) {
+  return (
+    <>
+      <div className="mt-4 flex items-center gap-3">
+        <CompanyAvatar name={trip.company.name} size="sm" />
+        <div className="min-w-0">
+          <p className="truncate font-bold text-slate-900">{trip.company.name}</p>
+          <p className="truncate text-xs text-slate-500">
+            {trip.bus.brand} {trip.bus.model}
+          </p>
+        </div>
+      </div>
+
+      <ol className="mt-4 space-y-3 border-l-2 border-dashed border-slate-200 pl-4 text-sm">
+        <li className="relative">
+          <span aria-hidden="true" className="absolute top-1.5 -left-[23px] size-3 rounded-full bg-brand-600 ring-4 ring-white" />
+          <p className="text-xs font-semibold text-slate-500">Teslim noktası (kalkış)</p>
+          <p className="font-semibold text-slate-900">
+            {formatTime(trip.fromStop.departureAt)} · {trip.fromStop.stationName}
+          </p>
+          <p className="text-slate-500">
+            {trip.fromStop.districtName}, {trip.fromStop.cityName} · {formatDateTime(trip.fromStop.departureAt)}
+          </p>
+        </li>
+        <li className="text-xs text-slate-500">{formatDuration(trip.durationMinutes)} yolculuk</li>
+        <li className="relative">
+          <span aria-hidden="true" className="absolute top-1.5 -left-[23px] size-3 rounded-full border-2 border-brand-600 bg-white ring-4 ring-white" />
+          <p className="text-xs font-semibold text-slate-500">Varış noktası (tahmini)</p>
+          <p className="font-semibold text-slate-900">
+            {formatTime(trip.toStop.arrivalAt)} · {trip.toStop.stationName}
+          </p>
+          <p className="text-slate-500">
+            {trip.toStop.districtName}, {trip.toStop.cityName} · {formatDateTime(trip.toStop.arrivalAt)}
+          </p>
+        </li>
+      </ol>
+
+      <dl className="mt-5 space-y-2 border-t border-slate-100 pt-4 text-sm">
+        <div className="flex justify-between gap-4">
+          <dt className="text-slate-500">Kargo (beyan)</dt>
+          <dd className="font-semibold">
+            {formatNumber(kg)} kg · {formatNumber(desi)} desi
+          </dd>
+        </div>
+        <div className="flex justify-between gap-4">
+          <dt className="text-slate-500">Kargo ücreti</dt>
+          <dd className="font-semibold tabular-nums">{formatPrice(trip.price, trip.currency)}</dd>
+        </div>
+        {chosenInsurance.map((option) => (
+          <div key={option.code} className="flex justify-between gap-4">
+            <dt className="flex min-w-0 items-center gap-1.5 text-slate-500">
+              <ShieldCheck className="size-4 shrink-0 text-emerald-600" aria-hidden="true" />
+              {option.name}
+            </dt>
+            <dd className="font-semibold whitespace-nowrap tabular-nums">
+              +{formatPrice(option.fee, option.currency)}
+            </dd>
+          </div>
+        ))}
+        <div className="flex items-baseline justify-between gap-4 border-t border-slate-100 pt-3">
+          <dt className="font-semibold text-slate-900">Toplam</dt>
+          <dd className="text-2xl font-extrabold text-slate-900 tabular-nums">
+            {formatPrice(totalPrice, trip.currency)}
+          </dd>
+        </div>
+      </dl>
+    </>
+  )
+}
 
 /** Reads a text field from submitted form data. */
 function text(data: FormData, name: string): string {
@@ -44,6 +132,13 @@ function formatCardNumberInput(event: ChangeEvent<HTMLInputElement>) {
 function formatExpiryInput(event: ChangeEvent<HTMLInputElement>) {
   const digits = event.target.value.replace(/\D/g, '').slice(0, 4)
   event.target.value = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits
+}
+
+/** "05551234567" -> "0555 123 45 67" while typing (Turkish mobile format, matches the field's placeholder). */
+function formatPhoneInput(event: ChangeEvent<HTMLInputElement>) {
+  const digits = event.target.value.replace(/\D/g, '').slice(0, 11)
+  const groups = [digits.slice(0, 4), digits.slice(4, 7), digits.slice(7, 9), digits.slice(9, 11)].filter(Boolean)
+  event.target.value = groups.join(' ')
 }
 
 function digitsOnly(event: ChangeEvent<HTMLInputElement>) {
@@ -125,6 +220,47 @@ export default function PaymentPage() {
   const createOrder = useCreateOrder()
   const insuranceOptions = useInsuranceOptions()
   const [selectedInsurance, setSelectedInsurance] = useState<string[]>([])
+  // On small screens the order summary lives in a fixed bottom bar; tapping it opens
+  // this action sheet instead of the always-visible sidebar shown at lg and up.
+  const [isSummarySheetOpen, setIsSummarySheetOpen] = useState(false)
+  const [barHeight, setBarHeight] = useState(0)
+  const barRef = useRef<HTMLDivElement>(null)
+
+  // Measures the fixed bottom bar so the action sheet stops right above it (never covering
+  // it) and the floating support button (--checkout-bar-h, read in SupportWidget) clears it too.
+  useEffect(() => {
+    const bar = barRef.current
+    if (!bar) return
+    const root = document.documentElement
+    function sync() {
+      const height = bar?.offsetHeight ?? 0
+      setBarHeight(height)
+      root.style.setProperty('--checkout-bar-h', `${height}px`)
+    }
+    sync()
+    const observer = new ResizeObserver(sync)
+    observer.observe(bar)
+    return () => {
+      observer.disconnect()
+      root.style.removeProperty('--checkout-bar-h')
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!isSummarySheetOpen) return
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') setIsSummarySheetOpen(false)
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [isSummarySheetOpen])
+
+  // Hides the floating support launcher (see index.css) while the sheet is open, and brings it
+  // back as soon as it closes or this page is left with the sheet still open.
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-hide-support-launcher', isSummarySheetOpen)
+    return () => document.documentElement.removeAttribute('data-hide-support-launcher')
+  }, [isSummarySheetOpen])
 
   // The selected trip arrives via router state from /seferler (the fast path); the same
   // selection is mirrored into the URL, which keeps it on a direct visit or a refresh.
@@ -260,75 +396,13 @@ export default function PaymentPage() {
       </PageHeader>
 
       <div className="grid items-start gap-6 lg:grid-cols-3 [&>*]:min-w-0">
-        <aside aria-labelledby="order-summary" className="card lg:sticky lg:top-24 lg:order-last">
+        {/* At lg and up the summary is an always-visible sticky sidebar; below that it moves into the fixed bottom bar + action sheet. */}
+        <aside aria-labelledby="order-summary" className="card hidden lg:order-last lg:sticky lg:top-24 lg:block">
           <h2 id="order-summary" className="section-title">
             <Receipt className="size-5 text-brand-700" aria-hidden="true" />
             Sipariş özeti
           </h2>
-
-          <div className="mt-4 flex items-center gap-3">
-            <CompanyAvatar name={trip.company.name} size="sm" />
-            <div className="min-w-0">
-              <p className="truncate font-bold text-slate-900">{trip.company.name}</p>
-              <p className="truncate text-xs text-slate-500">
-                {trip.bus.brand} {trip.bus.model}
-              </p>
-            </div>
-          </div>
-
-          <ol className="mt-4 space-y-3 border-l-2 border-dashed border-slate-200 pl-4 text-sm">
-            <li className="relative">
-              <span aria-hidden="true" className="absolute top-1.5 -left-[23px] size-3 rounded-full bg-brand-600 ring-4 ring-white" />
-              <p className="text-xs font-semibold text-slate-500">Teslim noktası (kalkış)</p>
-              <p className="font-semibold text-slate-900">
-                {formatTime(trip.fromStop.departureAt)} · {trip.fromStop.stationName}
-              </p>
-              <p className="text-slate-500">
-                {trip.fromStop.districtName}, {trip.fromStop.cityName} · {formatDateTime(trip.fromStop.departureAt)}
-              </p>
-            </li>
-            <li className="text-xs text-slate-500">{formatDuration(trip.durationMinutes)} yolculuk</li>
-            <li className="relative">
-              <span aria-hidden="true" className="absolute top-1.5 -left-[23px] size-3 rounded-full border-2 border-brand-600 bg-white ring-4 ring-white" />
-              <p className="text-xs font-semibold text-slate-500">Varış noktası (tahmini)</p>
-              <p className="font-semibold text-slate-900">
-                {formatTime(trip.toStop.arrivalAt)} · {trip.toStop.stationName}
-              </p>
-              <p className="text-slate-500">
-                {trip.toStop.districtName}, {trip.toStop.cityName} · {formatDateTime(trip.toStop.arrivalAt)}
-              </p>
-            </li>
-          </ol>
-
-          <dl className="mt-5 space-y-2 border-t border-slate-100 pt-4 text-sm">
-            <div className="flex justify-between gap-4">
-              <dt className="text-slate-500">Kargo (beyan)</dt>
-              <dd className="font-semibold">
-                {formatNumber(kg)} kg · {formatNumber(desi)} desi
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-slate-500">Kargo ücreti</dt>
-              <dd className="font-semibold tabular-nums">{formatPrice(trip.price, trip.currency)}</dd>
-            </div>
-            {chosenInsurance.map((option) => (
-              <div key={option.code} className="flex justify-between gap-4">
-                <dt className="flex min-w-0 items-center gap-1.5 text-slate-500">
-                  <ShieldCheck className="size-4 shrink-0 text-emerald-600" aria-hidden="true" />
-                  {option.name}
-                </dt>
-                <dd className="font-semibold whitespace-nowrap tabular-nums">
-                  +{formatPrice(option.fee, option.currency)}
-                </dd>
-              </div>
-            ))}
-            <div className="flex items-baseline justify-between gap-4 border-t border-slate-100 pt-3">
-              <dt className="font-semibold text-slate-900">Toplam</dt>
-              <dd className="text-2xl font-extrabold text-slate-900 tabular-nums">
-                {formatPrice(totalPrice, trip.currency)}
-              </dd>
-            </div>
-          </dl>
+          <OrderSummaryDetails trip={trip} kg={kg} desi={desi} chosenInsurance={chosenInsurance} totalPrice={totalPrice} />
           <p className="mt-3 text-xs text-slate-500">
             Seferi değiştirmek için{' '}
             <button type="button" className="link" onClick={() => navigate(-1)}>
@@ -338,7 +412,7 @@ export default function PaymentPage() {
           </p>
         </aside>
 
-        <form onSubmit={handleSubmit} className="space-y-5 lg:col-span-2">
+        <form id={PAYMENT_FORM_ID} onSubmit={handleSubmit} className="space-y-5 lg:col-span-2">
           <FormSection icon={User} title="Gönderici bilgileri">
             <div className="sm:col-span-2">
               <label htmlFor="senderFullName" className="field-label">
@@ -355,11 +429,13 @@ export default function PaymentPage() {
                 id="senderPhone"
                 name="senderPhone"
                 type="tel"
+                inputMode="numeric"
                 className="field-input"
                 autoComplete="tel"
                 placeholder="05xx xxx xx xx"
-                maxLength={32}
+                maxLength={14}
                 required
+                onChange={formatPhoneInput}
                 {...invalidProps('senderPhone')}
               />
               <FieldError field="senderPhone" message={fieldError('senderPhone')} />
@@ -401,11 +477,13 @@ export default function PaymentPage() {
                 id="receiverPhone"
                 name="receiverPhone"
                 type="tel"
+                inputMode="numeric"
                 className="field-input"
                 autoComplete="off"
                 placeholder="05xx xxx xx xx"
-                maxLength={32}
+                maxLength={14}
                 required
+                onChange={formatPhoneInput}
                 {...invalidProps('receiverPhone')}
               />
               <FieldError field="receiverPhone" message={fieldError('receiverPhone')} />
@@ -500,45 +578,48 @@ export default function PaymentPage() {
               </div>
               <FieldError field="cardNumber" message={fieldError('cardNumber')} />
             </div>
-            <div>
-              <label htmlFor="cardExpiry" className="field-label">
-                Son kullanma (AA/YY)
-              </label>
-              <input
-                id="cardExpiry"
-                name="cardExpiry"
-                className="field-input tabular-nums"
-                inputMode="numeric"
-                autoComplete="off"
-                placeholder="AA/YY"
-                pattern="(0[1-9]|1[0-2])/[0-9]{2}"
-                title="Ay/Yıl biçiminde girin, örn. 12/28"
-                maxLength={5}
-                onChange={formatExpiryInput}
-                required
-                {...invalidProps('cardExpiry')}
-              />
-              <FieldError field="cardExpiry" message={fieldError('cardExpiry')} />
-            </div>
-            <div>
-              <label htmlFor="cardCvv" className="field-label">
-                CVV
-              </label>
-              <input
-                id="cardCvv"
-                name="cardCvv"
-                className="field-input tabular-nums"
-                inputMode="numeric"
-                autoComplete="off"
-                placeholder="000"
-                pattern="[0-9]{3,4}"
-                title="Kartın arkasındaki 3 ya da 4 haneli kod"
-                maxLength={4}
-                onChange={digitsOnly}
-                required
-                {...invalidProps('cardCvv')}
-              />
-              <FieldError field="cardCvv" message={fieldError('cardCvv')} />
+            {/* Wrapped together so the two short fields sit side by side even below sm, instead of stacking. */}
+            <div className="grid grid-cols-2 gap-4 sm:col-span-2">
+              <div>
+                <label htmlFor="cardExpiry" className="field-label">
+                  Son kullanma (AA/YY)
+                </label>
+                <input
+                  id="cardExpiry"
+                  name="cardExpiry"
+                  className="field-input tabular-nums"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder="AA/YY"
+                  pattern="(0[1-9]|1[0-2])/[0-9]{2}"
+                  title="Ay/Yıl biçiminde girin, örn. 12/28"
+                  maxLength={5}
+                  onChange={formatExpiryInput}
+                  required
+                  {...invalidProps('cardExpiry')}
+                />
+                <FieldError field="cardExpiry" message={fieldError('cardExpiry')} />
+              </div>
+              <div>
+                <label htmlFor="cardCvv" className="field-label">
+                  CVV
+                </label>
+                <input
+                  id="cardCvv"
+                  name="cardCvv"
+                  className="field-input tabular-nums"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder="000"
+                  pattern="[0-9]{3,4}"
+                  title="Kartın arkasındaki 3 ya da 4 haneli kod"
+                  maxLength={4}
+                  onChange={digitsOnly}
+                  required
+                  {...invalidProps('cardCvv')}
+                />
+                <FieldError field="cardCvv" message={fieldError('cardCvv')} />
+              </div>
             </div>
           </FormSection>
 
@@ -594,7 +675,8 @@ export default function PaymentPage() {
             </StatusMessage>
           ) : null}
 
-          <div>
+          {/* Below lg the same submit button lives in the fixed bottom bar instead, right under the summary. */}
+          <div className="hidden lg:block">
             <button
               type="submit"
               className="btn btn-accent btn-lg w-full text-lg"
@@ -608,6 +690,97 @@ export default function PaymentPage() {
           </div>
         </form>
       </div>
+
+      {/* Mobile/tablet: a collapsed order summary fixed to the bottom, pay button right under it. Tapping the
+          summary row opens the full breakdown as an action sheet instead of the always-visible lg sidebar. */}
+      <div ref={barRef} className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white shadow-float lg:hidden">
+        <button
+          type="button"
+          onClick={() => setIsSummarySheetOpen((open) => !open)}
+          aria-haspopup="dialog"
+          aria-expanded={isSummarySheetOpen}
+          aria-controls="order-summary-sheet"
+          className="focus-ring flex min-h-11 w-full items-center justify-between gap-3 px-4 py-2.5 text-left"
+        >
+          <span className="min-w-0">
+            <span className="block text-xs font-semibold text-slate-500">Gönderi detayları</span>
+            <span className="block truncate text-sm font-semibold text-slate-900">
+              {trip.company.name} · {formatNumber(kg)} kg / {formatNumber(desi)} desi
+            </span>
+          </span>
+          <span className="flex shrink-0 items-center gap-1.5">
+            <span className="text-lg font-extrabold text-slate-900 tabular-nums">
+              {formatPrice(totalPrice, trip.currency)}
+            </span>
+            <ChevronUp className="size-5 text-slate-400" aria-hidden="true" />
+          </span>
+        </button>
+
+        <div className="border-t border-slate-100 px-4 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <button
+            type="submit"
+            form={PAYMENT_FORM_ID}
+            className="btn btn-accent btn-lg w-full text-lg"
+            disabled={createOrder.isPending}
+          >
+            <Lock className="size-5" aria-hidden="true" />
+            {createOrder.isPending
+              ? 'Sipariş oluşturuluyor…'
+              : `${formatPrice(totalPrice, trip.currency)} öde ve siparişi tamamla`}
+          </button>
+        </div>
+      </div>
+
+      {isSummarySheetOpen ? (
+        // Bounded to the space above the bar (z-30, below the bar's z-40) so it opens behind
+        // the bar and pay button instead of covering them; both stay visible and usable.
+        <div className="fixed inset-x-0 top-0 z-30 flex items-end justify-center lg:hidden" style={{ bottom: barHeight }}>
+          <button
+            type="button"
+            aria-label="Gönderi detaylarını kapat"
+            className="animate-fade-in absolute inset-0 bg-slate-900/50"
+            onClick={() => setIsSummarySheetOpen(false)}
+          />
+          <section
+            id="order-summary-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="order-summary-sheet-title"
+            className="animate-slide-up relative max-h-full w-full overflow-y-auto rounded-t-3xl bg-white p-4 shadow-float"
+          >
+            <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-slate-200" aria-hidden="true" />
+            <div className="mb-1 flex items-center justify-between gap-3">
+              <h2 id="order-summary-sheet-title" className="section-title">
+                <Receipt className="size-5 text-brand-700" aria-hidden="true" />
+                Gönderi detayları
+              </h2>
+              <button
+                type="button"
+                onClick={() => setIsSummarySheetOpen(false)}
+                aria-label="Kapat"
+                className="icon-btn text-slate-500 hover:bg-slate-100"
+              >
+                <X className="size-5" aria-hidden="true" />
+              </button>
+            </div>
+            <OrderSummaryDetails trip={trip} kg={kg} desi={desi} chosenInsurance={chosenInsurance} totalPrice={totalPrice} />
+            <p className="mt-3 text-xs text-slate-500">
+              Seferi değiştirmek için{' '}
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  setIsSummarySheetOpen(false)
+                  navigate(-1)
+                }}
+              >
+                sonuçlara dönün
+              </button>
+              .
+            </p>
+          </section>
+        </div>
+      ) : null}
     </div>
   )
 }

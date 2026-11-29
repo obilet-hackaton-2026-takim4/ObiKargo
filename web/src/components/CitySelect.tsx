@@ -13,6 +13,11 @@ interface CitySelectProps {
   className?: string
   /** Called right after a city is picked (click or Enter), so callers can move focus onward. */
   onSelected?: () => void
+  /** City id to hide from the list entirely, e.g. the other endpoint's current selection, so the
+   *  two fields can never end up with the same city. */
+  excludeCityId?: string
+  /** City names to pin to the top of the list, in this order, ahead of everything else. */
+  priorityNames?: string[]
 }
 
 function normalize(text: string) {
@@ -37,6 +42,8 @@ export default function CitySelect({
   disabled,
   className,
   onSelected,
+  excludeCityId,
+  priorityNames,
 }: CitySelectProps) {
   // `draft` holds what the user is currently typing; while it is `null` the input shows the
   // selected city's name (derived during render, so no effect is needed to keep them in sync
@@ -50,10 +57,16 @@ export default function CitySelect({
   const selectedName = cities?.find((city) => String(city.id) === value)?.name ?? ''
   const query = draft ?? selectedName
 
-  const filtered =
-    query === ''
-      ? (cities ?? [])
-      : (cities ?? []).filter((city) => normalize(city.name).includes(normalize(query)))
+  const available = (cities ?? []).filter((city) => String(city.id) !== excludeCityId)
+  const matched =
+    query === '' ? available : available.filter((city) => normalize(city.name).includes(normalize(query)))
+  // Priority cities bubble to the top, in the given order; the rest keep their original (API)
+  // order, relying on the sort being stable.
+  const priorityIndex = new Map((priorityNames ?? []).map((name, index) => [name, index]))
+  const filtered = [...matched].sort((a, b) => {
+    const diff = (priorityIndex.get(a.name) ?? Infinity) - (priorityIndex.get(b.name) ?? Infinity)
+    return diff
+  })
 
   function selectCity(city: City) {
     onChange(String(city.id))

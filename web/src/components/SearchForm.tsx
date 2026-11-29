@@ -41,14 +41,34 @@ export default function SearchForm({ initial, onSearch }: SearchFormProps) {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    // The city fields are a custom combobox, not a native <select>, so required/equality
-    // checks live here instead of relying on native validation for them.
-    if (!fromCityId || !toCityId) {
-      setFormError('Çıkış ve varış şehrini seçin.')
+    // Validated here, in submission order, instead of relying on native required/min: the city
+    // fields are a custom combobox with no native constraint, so letting the browser's own
+    // validation run first (noValidate off) would jump straight to kg/desi and skip the city
+    // check whenever they are both still filled in from a previous search.
+    if (!fromCityId) {
+      setFormError('Çıkış şehrini seçin.')
+      document.getElementById('search-from')?.focus()
+      return
+    }
+    if (!toCityId) {
+      setFormError('Varış şehrini seçin.')
+      document.getElementById('search-to')?.focus()
       return
     }
     if (fromCityId === toCityId) {
       setFormError('Çıkış ve varış şehri aynı olamaz.')
+      return
+    }
+    const kgValue = Number(kg)
+    if (!kg || !(kgValue > 0)) {
+      setFormError('Geçerli bir ağırlık girin.')
+      document.getElementById('search-kg')?.focus()
+      return
+    }
+    const desiValue = Number(desi)
+    if (!desi || !(desiValue > 0)) {
+      setFormError('Geçerli bir hacim (desi) girin.')
+      document.getElementById('search-desi')?.focus()
       return
     }
     setFormError(null)
@@ -57,8 +77,8 @@ export default function SearchForm({ initial, onSearch }: SearchFormProps) {
       fromCityId: Number(fromCityId),
       toCityId: Number(toCityId),
       date,
-      kg: Number(kg),
-      desi: Number(desi),
+      kg: kgValue,
+      desi: desiValue,
     }
     navigate(`${paths.trips}?${buildTripSearchQuery(params)}`)
     onSearch?.()
@@ -70,6 +90,8 @@ export default function SearchForm({ initial, onSearch }: SearchFormProps) {
   }
 
   const cityPlaceholder = cities.isPending ? 'Yükleniyor…' : 'Şehir ara…'
+  // Shown first in both city dropdowns, ahead of the rest of the list.
+  const priorityCityNames = ['İstanbul', 'Ankara', 'İzmir', 'Bursa', 'Antalya']
 
   const quickDates = [
     { label: 'Bugün', value: today },
@@ -77,7 +99,7 @@ export default function SearchForm({ initial, onSearch }: SearchFormProps) {
   ]
 
   return (
-    <form onSubmit={handleSubmit} className="grid gap-3 lg:grid-cols-12" noValidate={false}>
+    <form onSubmit={handleSubmit} className="grid gap-3 lg:grid-cols-12" noValidate>
       {/* Origin / destination with a swap button sitting on the seam between the two boxes. */}
       <div className="relative grid gap-3 sm:grid-cols-2 lg:col-span-8">
         <div className="field-box">
@@ -94,6 +116,8 @@ export default function SearchForm({ initial, onSearch }: SearchFormProps) {
             onChange={setFromCityId}
             placeholder={cityPlaceholder}
             onSelected={() => document.getElementById('search-to')?.focus()}
+            excludeCityId={toCityId}
+            priorityNames={priorityCityNames}
           />
         </div>
 
@@ -122,6 +146,8 @@ export default function SearchForm({ initial, onSearch }: SearchFormProps) {
             onChange={setToCityId}
             placeholder={cityPlaceholder}
             onSelected={() => document.getElementById('search-date')?.focus()}
+            excludeCityId={fromCityId}
+            priorityNames={priorityCityNames}
           />
         </div>
       </div>

@@ -15,7 +15,7 @@ export default function Logo({ tone = 'dark', className = '' }: LogoProps) {
         <path d="m12 10.25 8 4.5" className="stroke-accent-500" strokeWidth="2.2" />
       </svg>
       <span
-        className={`text-xl font-extrabold tracking-tight ${tone === 'light' ? 'text-white' : 'text-brand-900'}`}
+        className={`text-xl font-extrabold tracking-tight ${tone === 'light' ? 'text-white' : 'text-brand-700'}`}
       >
         Obi<span className={tone === 'light' ? 'text-accent-400' : 'text-accent-600'}>Kargo</span>
       </span>
