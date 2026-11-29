@@ -56,3 +56,16 @@ else
   echo "PDF FAILED" >&2
   exit 1
 fi
+
+# Cue card (timings, lines, demo steps) for the speaker: PNG for a phone, PDF of the same size for printing.
+"$CHROME" --headless=new --screenshot="$DIST/kursu-karti.png" --window-size=1200,1800 \
+  --force-device-scale-factor=1 --hide-scrollbars --virtual-time-budget=4000 \
+  "file://$DECK_DIR/cue-card.html" >/dev/null 2>&1 || true
+"$CHROME" --headless=new --print-to-pdf="$DIST/kursu-karti.pdf" --no-pdf-header-footer \
+  --virtual-time-budget=4000 "file://$DECK_DIR/cue-card.html" >/dev/null 2>&1 || true
+if [ -s "$DIST/kursu-karti.png" ] && [ -s "$DIST/kursu-karti.pdf" ]; then
+  echo "kursu-karti.png + .pdf  $(sips -g pixelWidth -g pixelHeight "$DIST/kursu-karti.png" | awk '/pixel/ {printf "%s ", $2}')"
+else
+  echo "cue card FAILED" >&2
+  exit 1
+fi
