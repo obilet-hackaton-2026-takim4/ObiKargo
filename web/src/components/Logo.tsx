@@ -17,7 +17,7 @@ export default function Logo({ tone = 'dark', className = '' }: LogoProps) {
       <span
         className={`text-xl font-extrabold tracking-tight ${tone === 'light' ? 'text-white' : 'text-brand-700'}`}
       >
-        Obi<span className={tone === 'light' ? 'text-accent-400' : 'text-accent-600'}>Kargo</span>
+        Obi<span className={tone === 'light' ? 'text-accent-400' : 'text-accent-500'}>Kargo</span>
       </span>
     </span>
   )

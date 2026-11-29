@@ -4,19 +4,23 @@
 /*
  * ObiKargo design tokens.
  *
- * - `brand-*` (deep blue) carries trust: header accents, links, primary buttons, focus rings.
- * - `accent-*` (delivery orange) is reserved for the one main call to action per screen
+ * - `brand-*` carries trust: header accents, links, primary buttons, focus rings.
+ * - `accent-*` is reserved for the one main call to action per screen
  *   ("Sefer Ara", "Seç", "Öde") so the eye always finds the next step.
  * - Neutrals come from Tailwind's `slate`.
  *
- * Contrast: white text passes WCAG AA (4.5:1) on brand-600+ and on accent-600+.
- * Re-theme the whole app by editing only this block.
+ * Contrast: white text passes WCAG AA (4.5:1) on brand-600+. (accent-500 is used for the
+ * logo wordmark and `.btn-accent`; some theme presets below do not reach AA for white text
+ * on accent-500 — re-check with a contrast checker before shipping a new preset.)
+ * Re-theme the whole app by editing only this block, or pick a preset — see the
+ * "Theme presets" section further down and `data-theme` in index.html.
  */
 @theme {
   --font-sans:
     'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
     sans-serif;
 
+  /* Default preset: deep blue (brand) + delivery orange (accent). */
   --color-brand-50: #eff5ff;
   --color-brand-100: #dbe8fe;
   --color-brand-200: #bfd5fe;
@@ -77,6 +81,68 @@
       transform: none;
     }
   }
+}
+
+/*
+ * Theme presets.
+ *
+ * Each block below overrides the same `--color-brand-*` / `--color-accent-*` custom
+ * properties declared in `@theme` above. Tailwind's generated utilities (`bg-brand-600`,
+ * `text-accent-500`, ...) read these properties at paint time via `var(...)`, so swapping
+ * the active preset needs no rebuild — just change the `data-theme` attribute on `<html>`
+ * in index.html, e.g. `<html lang="tr" data-theme="spotify">`. Leave the attribute off (or
+ * set it to "default") to use the `@theme` colors above.
+ *
+ * These rules are intentionally unlayered: unlayered CSS always wins over `@layer theme`
+ * (where Tailwind puts `@theme`'s output), regardless of selector specificity, so a preset
+ * here always overrides the default without `!important`.
+ */
+[data-theme='ups'] {
+  /* Near-black navy (brand) + golden amber (accent), UPS-inspired. */
+  --color-brand-50: #eef1f6;
+  --color-brand-100: #dde2ec;
+  --color-brand-200: #c3cbdb;
+  --color-brand-300: #9fabc2;
+  --color-brand-400: #7784a3;
+  --color-brand-500: #576285;
+  --color-brand-600: #3e4766;
+  --color-brand-700: #2c3350;
+  --color-brand-800: #1d2238;
+  --color-brand-900: #131726;
+  --color-brand-950: #0b0d17;
+
+  --color-accent-50: #fff7e6;
+  --color-accent-100: #ffe9bf;
+  --color-accent-200: #ffd27a;
+  --color-accent-300: #ffb636;
+  --color-accent-400: #ffa100;
+  --color-accent-500: #f29100;
+  --color-accent-600: #996b00;
+  --color-accent-700: #6b4a00;
+}
+
+[data-theme='spotify'] {
+  /* Neutral near-black (brand) + Spotify green (accent). */
+  --color-brand-50: #f2f2f2;
+  --color-brand-100: #e3e3e3;
+  --color-brand-200: #c6c6c6;
+  --color-brand-300: #a3a3a3;
+  --color-brand-400: #7a7a7a;
+  --color-brand-500: #545454;
+  --color-brand-600: #3a3a3a;
+  --color-brand-700: #282828;
+  --color-brand-800: #1a1a1a;
+  --color-brand-900: #121212;
+  --color-brand-950: #090909;
+
+  --color-accent-50: #e8f9ee;
+  --color-accent-100: #c8f0d6;
+  --color-accent-200: #96e3b1;
+  --color-accent-300: #5ed387;
+  --color-accent-400: #1ed760;
+  --color-accent-500: #1db954;
+  --color-accent-600: #13793a;
+  --color-accent-700: #0e5c2a;
 }
 
 @layer base {
@@ -161,7 +227,7 @@ html[data-hide-support-launcher] #support-launcher {
 
   /* The main call to action of a screen. Use once per view. */
   .btn-accent {
-    @apply bg-accent-600 text-white shadow-card hover:bg-accent-700 focus-visible:outline-accent-600;
+    @apply bg-accent-500 text-white shadow-card hover:bg-accent-600 focus-visible:outline-accent-500;
   }
 
   .btn-secondary {
