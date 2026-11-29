@@ -17,6 +17,16 @@ if [ "${1:-}" != "--offline" ]; then
   (cd "$DECK_DIR" && node fetch-live.mjs)
 fi
 
+# Slide 1 is the intro video: its poster (the video's first frame) must exist before slide 1 is rendered.
+VIDEO="$DECK_DIR/../dist/obikargo-intro.mp4"
+if [ -f "$VIDEO" ]; then
+  ffmpeg -y -v error -i "$VIDEO" -frames:v 1 "$DIST/poster.png"
+elif [ -f "$DECK_DIR/poster.html" ]; then
+  "$CHROME" --headless=new --screenshot="$DIST/poster.png" --window-size=1520,855 \
+    --hide-scrollbars --virtual-time-budget=3000 "file://$DECK_DIR/poster.html" >/dev/null 2>&1 || true
+fi
+[ -s "$DIST/poster.png" ] || { echo "poster.png FAILED (no intro video, no poster.html)" >&2; exit 1; }
+
 SLIDES=(1 2 3 4 5 6 A1 A2 A3 A4 A5)
 for id in "${SLIDES[@]}"; do
   "$CHROME" --headless=new \
@@ -33,12 +43,6 @@ for id in "${SLIDES[@]}"; do
     exit 1
   fi
 done
-
-# Poster frame for the slide-1 video box (used by build-pptx.mjs as the media cover).
-if [ -f "$DECK_DIR/poster.html" ]; then
-  "$CHROME" --headless=new --screenshot="$DIST/poster.png" --window-size=1520,855 \
-    --hide-scrollbars --virtual-time-budget=3000 "file://$DECK_DIR/poster.html" >/dev/null 2>&1 || true
-fi
 
 rm -f "$PDF"
 "$CHROME" --headless=new \

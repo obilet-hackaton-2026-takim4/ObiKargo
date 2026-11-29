@@ -1,7 +1,8 @@
 // Builds docs/sunum/dist/deck/obikargo-sunum.pptx from the rendered slide PNGs: 16:9, one full-bleed image per
 // slide, speaker notes for the six main slides taken from docs/sunum/senaryo.md section 1, and the Q&A answers
-// from section 4 on the matching appendix slides. When dist/obikargo-intro.mp4 exists it is embedded on slide 1
-// (autoplay); otherwise the script prints a notice so it can simply be re-run once the video exists.
+// from section 4 on the matching appendix slides. When dist/obikargo-intro.mp4 exists it is embedded on slide 1,
+// full-slide and autoplaying, so the deck opens on the video; otherwise the script prints a notice so it can simply
+// be re-run once the video exists.
 //
 //   node build-pptx.mjs                       # uses ../dist/deck/png/*.png (run render.sh first)
 //   OBIKARGO_VIDEO=/path/intro.mp4 node build-pptx.mjs   # test the video path with another file
@@ -121,11 +122,10 @@ for (const id of SLIDES) {
   slides[id] = slide
 }
 
-// Slide 1 reserves the right-hand slot of the canvas (x 880–1800 px, y 287–793 px at 1920×1080) for the intro
-// video; the logo and slogan stay readable on the left. Slot in inches: 880/144, 287/144, 900/144, 506/144.
+// Slide 1 is the intro video itself: the media shape covers the whole slide (the talk starts on slide 2).
 const hasVideo = fs.existsSync(VIDEO)
 if (hasVideo) {
-  const media = { type: 'video', path: VIDEO, x: 6.111, y: 1.993, w: 6.25, h: 3.514 }
+  const media = { type: 'video', path: VIDEO, x: 0, y: 0, w: W, h: H }
   // pptxgenjs wants the cover as a base64 data URI.
   if (fs.existsSync(POSTER)) media.cover = `data:image/png;base64,${fs.readFileSync(POSTER).toString('base64')}`
   slides['1'].addMedia(media)

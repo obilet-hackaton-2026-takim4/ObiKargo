@@ -54,7 +54,7 @@ Soru-cevap için muhtemel konular (kit): maliyet, ölçeklenme, güvenlik ve KVK
 ### 3.2 Açılış videosu ve slayt hakkında kaynak tavsiyeleri
 
 - **Dur-izle videosu risk.** Yatırım sunumu kaynakları (Y Combinator, StartupValley) dur-izle videosuna karşı. Zorunlu canlı demolu bu formatta aktarılabilir ders: kurulum saniyeleri 5 dakikadan gider. Video isteniyorsa 30 saniyenin altında ve sessiz, konuşanın arkasında.
-- **Karar:** 10 saniyelik video korunur (kullanıcının isteği), ama sessiz izletilmez. Konuşan video çalarken 0:02'de kullanıcı hikâyesine başlar.
+- **Karar (ekip, 29 Kasım):** 10 saniyelik video destenin ilk sayfasıdır, tam ekranda izlenir; konuşma videodan sonra başlar.
 - **Video dayanıklılığı:** MP4 desteye gömülür, bağlantı verilmez. Yanında ayrı MP4, GIF ve ekran görüntüsü taşınır.
 - **Demo yedeği:** Bir gece önce temiz demo kaydı alınır ve yerelde saklanır; ağ 30. saniyede ölebilir.
 - **Slayt:** Kawasaki 10/20/30; slayt başına tek fikir; jüri aynı anda okuyup dinleyemez.
@@ -245,7 +245,7 @@ Stil sayfası, her prompt'un başına aynen yazılır (İngilizce): gece laciver
 | 6,5–8,3 | Türkiye haritasında güzergâh çizgileri sırayla yanar | SVG animasyon | Yükselen ton |
 | 8,3–10,0 | Logo ve "Kargonuz otobüsle yola çıksın." | HTML'den PNG, ffmpeg | Soft vuruş, müzik bitişi |
 
-**Kullanım:** Video destenin ilk slaydına gömülüdür ve otomatik başlar. Konuşan 0:02'de kullanıcı hikâyesine başlar; video sessiz izlenmez.
+**Kullanım:** Video destenin ilk slaydıdır: PPTX'te tam slaydı kaplar ve otomatik başlar; konuşma videodan sonra başlar. PDF ve PNG'de slayt 1, videonun ilk karesi ve küçük logodur.
 
 **Reçete (ajan, Higgsfield CLI):**
 
@@ -266,7 +266,7 @@ Kitin kuralı: en çok 6 ana slayt, her slayt tek mesaj. Soru-cevap için ek sla
 
 | # | Slayt | Tek mesaj | Görüntü modeli üretir | Görüntü modeli üretmez |
 | --- | --- | --- | --- | --- |
-| 1 | Kapak | "Kargonuz otobüsle yola çıksın." | K6 arka planı | Logo, metin; video gömülü |
+| 1 | Açılış videosu | (Konuşmasız; izlenir) | — | Tam ekran video; PDF'de ilk kare + logo |
 | 2 | Problem | Tek kullanıcı hikâyesi + tek rakam | K3 | Metin, rakam |
 | 3 | Çözüm | Tek cümle + üç adım | — | HTML diyagramı |
 | 4 | AI ile nasıl yaptık | 2–3 somut örnek + doğrulama | — | Metin, kanıt (test sayısı, CI) |
@@ -300,8 +300,8 @@ Demo slaytı yok: 1:00–3:30 arasında ekranda ürün vardır.
 
 | Zaman | Bölüm | Ekranda |
 | --- | --- | --- |
-| 0:00–0:10 | Açılış videosu çalar; konuşan 0:02'de başlar | Slayt 1 (video) |
-| 0:00–0:40 | Problem: kullanıcı hikâyesi + tek rakam | Slayt 2 (0:10'dan itibaren) |
+| 0:00–0:10 | Açılış videosu, tam ekran, izlenir | Slayt 1 (video) |
+| 0:10–0:40 | Problem: kullanıcı hikâyesi + tek rakam | Slayt 2 |
 | 0:40–1:00 | Çözüm: tek cümle, üç adım | Slayt 3 |
 | 1:00–3:30 | Canlı demo: tek akış, hazır veri | Ürün |
 | 3:30–4:20 | AI ile nasıl yaptık: 2–3 örnek + doğrulama | Slayt 4 |
