@@ -6,15 +6,16 @@ Durum: `main @ 09c4d3c`, canlı site https://obikargo.co, panel https://admin.ob
 
 ## Özet
 
-- Denetimlerde toplam **34 eksik** bulundu: ilk listede 17, çalışma sırasında 17 daha.
-- **28'i kapatıldı** ve hepsi canlıda doğrulandı.
+- Denetimlerde toplam **37 eksik** bulundu: ilk listede 17, çalışma sırasında 20 daha.
+- **31'i kapatıldı**; her satırın kanıt sütunu doğrulama biçimini gösterir (çoğu canlıda).
 - **6'sı açık**: üçü karar bekliyor, üçü başka kola ait (A ya da B).
 - Gece zinciri ilk kez otomatik çalıştı: 01:30 UTC'de yedek alındı, 02:41 UTC'de site dışı kopyaya çıktı.
 - Demoyu doğrudan etkileyen açık eksik yok. En yakın olanı, ödeme sayfası yenilenince seçilen seferin kaybolması.
+- 30 Kasım eki: rapora, yazıldıktan sonra gözden kaçıldıkları görülen üç kapanmış madde (A12, D9, D10) ve dört küçük artık eklendi.
 
 ## Kapatılan eksikler
 
-Kanıt sütunundaki testler `dotnet test api/ObiKargo.slnx` içinde koşar (271 test geçer, 2'si yalnız SQL Server'da koşar ve CI'da çalışır).
+Kanıt sütunundaki testler `dotnet test api/ObiKargo.slnx` içinde koşar (272 test geçer, 2'si yalnız SQL Server'da koşar ve CI'da çalışır).
 
 ### E-posta
 
@@ -46,6 +47,7 @@ Kanıt sütunundaki testler `dotnet test api/ObiKargo.slnx` içinde koşar (271 
 | A9 | Yakalanan çakışmalar hata düzeyinde loglanıyordu (Sentry'de görünüyordu) | `Microsoft.EntityFrameworkCore.Update` kategorisi için Critical eşiği | 3 test | `24849b2` |
 | A10 | Gişeye getirilmeyen siparişler tek tıkla bulunamıyordu | `notDroppedOff=true` filtresi (API ve panel) | 6 test; canlı sözleşme ve panel paketi | `2f47da2` |
 | A11 | Dış yapay zekâ asistanları için uç yoktu (C14) | `POST /api/public/mcp`: `search_trips`, `track_shipment` | 10 test; canlıda resmî inceleyici araçla | `dd9d190`, `d015502` |
+| A12 | Ölçüm ve manuel durum geçişleri durumu hareketin dışında, `Order`'da eşzamanlılık belirteci olmadan değiştiriyordu; iki eşzamanlı çağrı çift fark ödemesi ve çift olay üretebiliyordu | Transaction'ın ilk adımı olarak koşullu `ExecuteUpdate` ile atomik durum claim'i; kaybeden 409 alır. Şema değişmedi | 272 test; ikinci ölçüm ve ikinci durum değişikliği 409 döner ve hiçbir şey yazmaz | `94001b6` |
 
 ### Panel
 
@@ -75,6 +77,8 @@ Kanıt sütunundaki testler `dotnet test api/ObiKargo.slnx` içinde koşar (271 
 | D6 | CI push başına 10 dakika tutuyordu; yalnız belge içeren push'lar da canlıyı yeniden başlatıyordu | Beş iş; belge push'ları CI'ı tetiklemiyor | Push başına 8–9 dakika; belge push'unda koşu yok | `8cffd8f`, `208d98b` |
 | D7 | Denetim, dağıtım sırasında yanlış alarm veriyordu | Dağıtım sürerken kendini atlıyor | Elle koşuda atladı | `44b3e72` |
 | D8 | Tarayıcı oturumlarının anlık görüntüleri `git add -A` ile commit'lenebiliyordu | `.gitignore` | — | `cdd2a1d` |
+| D9 | Düz http adresleri 200 dönüyordu; Cloudflare "Always Use HTTPS" kapalı ve panele erişim yok | nginx'te `CF-Visitor` başlığına göre 301 https | Canlıda `http://obikargo.co`, `http://admin.obikargo.co` ve `http://obikargo.co/api/*` → 301 https; https uçları 200 | `d96084a` |
+| D10 | Sentry kodu bağlıydı ama DSN boştu; canlıda hata izleme kapalıydı | DSN sunucudaki `.env`'e yazıldı (compose `Sentry__Dsn`'e eşliyor) | Canlı konteynerde `Sentry__Dsn` dolu; Sentry panelden ayrıca doğrulanmadı | — (yapılandırma sunucuda) |
 
 ## Otomatik koşuların ilk gece doğrulaması (29 Kasım)
 
@@ -114,6 +118,10 @@ Kanıt sütunundaki testler `dotnet test api/ObiKargo.slnx` içinde koşar (271 
 - `scripts/uptime-check.sh` bash 5.2 ve sonrasında HTML kaçışını yanlış üretir; sunucu 5.1.16'dadır.
 - Onay postasının düz metin sürümü yok; yalnız HTML gönderiliyor.
 - `web/README.md`'nin ilk paragrafı projeyi hâlâ "iskelet" diye tanıtıyor.
+- Panel oturum belirteci `localStorage`'da tutuluyor (`admin/src/auth/session.ts`); hiçbir adreste `Content-Security-Policy` başlığı yok.
+- Canlı sunucuda ve CI'da SQL Server imajı `mcr.microsoft.com/mssql/server:2022-latest` kayan etiketiyle çekiliyor; sürüm sabit değil.
+- `docs/plan/00-ortak.md` sözleşme tablosunda 8 uç hâlâ "Örnek veri" diyor; uçlar gerçekte gerçek veriye bağlı. Plan dosyalarındaki "Hazır olanlar" bölümleri de bayatladı.
+- CI'da gerçek tarayıcı E2E testi yok; kullanıcı arayüzü akışları yalnızca dağıtım sonrası duman testiyle örtülüyor.
 
 ### Tasarım gereği sınırlar (eksik değil, bilinmeli)
 
@@ -135,7 +143,7 @@ curl -s https://obikargo.co/health                                  # {"status":
 curl -s -o /dev/null -w '%{http_code}\n' https://obikargo.co/api/public/cities   # 200
 dig +tcp +short TXT obikargo.co                                    # brevo-code:… kaydı
 dig +tcp +short CNAME brevo1._domainkey.obikargo.co                # b1.obikargo-co.dkim.brevo.com.
-dotnet test api/ObiKargo.slnx                                      # 271 geçer, 2 atlanır
+dotnet test api/ObiKargo.slnx                                      # 272 geçer, 2 atlanır
 cd ops/email-worker && npm test                                    # 28 geçer
 ```
 
