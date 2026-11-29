@@ -5,9 +5,12 @@
 #   0.0-3.5  shot A   3.5-6.5  shot B   6.5-8.3 map   8.3-10.0 logo
 #
 # Usage: assemble.sh <shotA> <shotB>
-#   A shot is either a path to a clip (mp4) or the word "still", which uses a
-#   slow push-in on stills/K1.png (shot A) or stills/K2.png (shot B).
-#   Default when called without arguments: both shots from stills.
+#   A shot is one of:
+#     clip:<path>        a rendered clip (mp4); or a bare path
+#     still              stills/K1.png (shot A) or stills/K2.png (shot B)
+#     still:<path>       any still image; a slow push-in is applied
+#   Default when called without arguments: both shots from stills/K1.png and K2.png.
+#   Zero-credit fallback: assemble.sh still:dist/cards/card-title.png still:dist/cards/card-steps.png
 set -euo pipefail
 
 DIST="$(cd "$(dirname "$0")/.." && pwd)/dist"
@@ -24,8 +27,16 @@ inputs=()
 filters=""
 
 # Shot A: 3.5 s (105 frames)
-if [ "$A" = "still" ]; then
-  inputs+=(-loop 1 -framerate 30 -t 3.5 -i "$DIST/stills/K1.png")
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
+A="${A#clip:}"
+case "$A" in
+still) A_IMG="$DIST/stills/K1.png" ;;
+still:*) A_IMG="${A#still:}" ;;
+*) A_IMG="" ;;
+esac
+if [ -n "$A_IMG" ]; then
+  [ -f "$A_IMG" ] || A_IMG="$ROOT/$A_IMG"
+  inputs+=(-loop 1 -framerate 30 -t 3.5 -i "$A_IMG")
   filters+="[0:v]scale=3840:2160:force_original_aspect_ratio=increase,crop=3840:2160,"
   filters+="zoompan=z='min(1+0.06*on/105,1.06)':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1920x1080:fps=30,"
   filters+="trim=0:3.5,setpts=PTS-STARTPTS,fps=30,format=yuv420p,settb=AVTB[a];"
@@ -35,8 +46,15 @@ else
 fi
 
 # Shot B: 3.0 s (90 frames)
-if [ "$B" = "still" ]; then
-  inputs+=(-loop 1 -framerate 30 -t 3.0 -i "$DIST/stills/K2.png")
+B="${B#clip:}"
+case "$B" in
+still) B_IMG="$DIST/stills/K2.png" ;;
+still:*) B_IMG="${B#still:}" ;;
+*) B_IMG="" ;;
+esac
+if [ -n "$B_IMG" ]; then
+  [ -f "$B_IMG" ] || B_IMG="$ROOT/$B_IMG"
+  inputs+=(-loop 1 -framerate 30 -t 3.0 -i "$B_IMG")
   filters+="[1:v]scale=3840:2160:force_original_aspect_ratio=increase,crop=3840:2160,"
   filters+="zoompan=z='min(1+0.06*on/90,1.06)':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1920x1080:fps=30,"
   filters+="trim=0:3.0,setpts=PTS-STARTPTS,fps=30,format=yuv420p,settb=AVTB[b];"

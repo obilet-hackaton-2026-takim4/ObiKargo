@@ -1,0 +1,5 @@
+# Generated pages (they embed the fonts as base64); rebuild with the scripts next to them
+video/*.html
+
+# Local dependencies of the deck and PPTX build
+deck/node_modules/
