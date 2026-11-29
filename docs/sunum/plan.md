@@ -401,3 +401,19 @@ Kitin dört kalesi:
 - Y Combinator, Demo Day sunumları: <https://www.ycombinator.com/blog/guide-to-demo-day-pitches/>
 - StartupValley sunum rehberi: <https://startupvalley.club/blog/pitch-guide>
 - xAI, Grok video modelleri: <https://docs.x.ai/developers/model-capabilities/video/overview>
+
+## 7. Gerçekleşme notu (29 Kasım 2026, 12:15)
+
+Üretim sırasında planın değişen yerleri. Bu bölüm yukarıdaki tasarımdan yeni.
+
+- **Deneme planı 100 kredi değil 10 kredi verdi** (hesap "ultra" plan, 10 kredi). Kredi planı buna göre sıkıştırıldı.
+- **Denemede CLI yolu kapalı.** Sunucu `only_mcp_usage_on_trial_is_available` döndürüyor; CLI'nin kendi belirteci MCP ucuna da kabul edilmiyor. Çözüm: MCP sunucusunun OAuth akışı (dinamik istemci kaydı + PKCE, `docs/sunum/video/hfmcp.py`). Token `docs/sunum/dist/.hf-mcp-token.json` altında, git dışı.
+- **Harcanan kredi (10 / 10):** K1 kare 2, K2 kare 2, K3 kare 2, Klip A 4 (Seedance 2.0 Mini, 4 sn, 720p, ilk kare K1). Fiyatlar MCP `estimate_*_cost` ile üretimden önce soruldu.
+- **Filigran yok:** üç kare ve klip karelerinde görünebilir filigran çıkmadı.
+- **Final kurgu:** 0,0–3,5 Klip A (720p'den 1080p'ye ölçekli) · 3,5–6,5 K2'de yavaş yakınlaşma · 6,5–8,3 harita · 8,3–10,0 logo. İkinci klip (K2'den) kredi olmadığı için kareyle çözüldü.
+- **Grok Imagine bu oturumda çalışmıyor:** iki deneme de "Invalid credential" verdi.
+- **K4 yapay zekâdan gelmedi:** harita gerçek geometriden vektör olarak çizildi (`docs/sunum/video/build.py`).
+- **Slayt 2'deki sayı canlıdan:** `deck/fetch-live.mjs` her renderda arama uçundan bir seferin boş kg değerini alır; slaytta "demo verisi" notuyla.
+- **Teslim kalemleri:** ekip kitin dört kaleminin bağlayıcı olmadığını bildirdi; yalnız video ve deste üretildi.
+- **Çıktılar:** `docs/sunum/dist/obikargo-intro.mp4` (10,000 sn, 1920×1080, 30 fps, H.264 High + AAC, −14,6 LUFS, tepe −1,6 dBTP), sessiz sürüm, GIF; `docs/sunum/dist/deck/` altında PDF (11 sayfa), PPTX (11 slayt, video 1. slayda gömülü, otomatik başlar) ve slayt başına PNG.
+- **Doğrulanmayan:** PPTX'in PowerPoint veya Keynote'da video oynatması; salon bilgisayarında denenecek.

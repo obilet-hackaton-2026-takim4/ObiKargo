@@ -38,11 +38,11 @@ if [ -n "$A_IMG" ]; then
   [ -f "$A_IMG" ] || A_IMG="$ROOT/$A_IMG"
   inputs+=(-loop 1 -framerate 30 -t 3.5 -i "$A_IMG")
   filters+="[0:v]scale=3840:2160:force_original_aspect_ratio=increase,crop=3840:2160,"
-  filters+="zoompan=z='min(1+0.06*on/105,1.06)':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1920x1080:fps=30,"
+  filters+="zoompan=z='min(1+0.06*on/105,1.06)':d=1:x='1920-1920/zoom':y='1080-1080/zoom':s=1920x1080:fps=30,"
   filters+="trim=0:3.5,setpts=PTS-STARTPTS,fps=30,format=yuv420p,settb=AVTB[a];"
 else
   inputs+=(-i "$A")
-  filters+="[0:v]trim=0:3.5,setpts=PTS-STARTPTS,fps=30,scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,format=yuv420p,settb=AVTB[a];"
+  filters+="[0:v]trim=0:3.5,setpts=PTS-STARTPTS,fps=30,scale=1920:1080:force_original_aspect_ratio=increase:flags=lanczos,crop=1920:1080,unsharp=5:5:0.35:5:5:0.0,format=yuv420p,settb=AVTB[a];"
 fi
 
 # Shot B: 3.0 s (90 frames)
@@ -56,11 +56,11 @@ if [ -n "$B_IMG" ]; then
   [ -f "$B_IMG" ] || B_IMG="$ROOT/$B_IMG"
   inputs+=(-loop 1 -framerate 30 -t 3.0 -i "$B_IMG")
   filters+="[1:v]scale=3840:2160:force_original_aspect_ratio=increase,crop=3840:2160,"
-  filters+="zoompan=z='min(1+0.06*on/90,1.06)':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1920x1080:fps=30,"
+  filters+="zoompan=z='min(1+0.06*on/90,1.06)':d=1:x='1920-1920/zoom':y='1080-1080/zoom':s=1920x1080:fps=30,"
   filters+="trim=0:3.0,setpts=PTS-STARTPTS,fps=30,format=yuv420p,settb=AVTB[b];"
 else
   inputs+=(-i "$B")
-  filters+="[1:v]trim=0:3.0,setpts=PTS-STARTPTS,fps=30,scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,format=yuv420p,settb=AVTB[b];"
+  filters+="[1:v]trim=0:3.0,setpts=PTS-STARTPTS,fps=30,scale=1920:1080:force_original_aspect_ratio=increase:flags=lanczos,crop=1920:1080,unsharp=5:5:0.35:5:5:0.0,format=yuv420p,settb=AVTB[b];"
 fi
 
 # Map: 1.8 s (54 frames)

@@ -3,3 +3,6 @@ video/*.html
 
 # Local dependencies of the deck and PPTX build
 deck/node_modules/
+
+# Python bytecode of the helper scripts
+__pycache__/
