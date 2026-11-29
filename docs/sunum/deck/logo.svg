@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="512" height="512" fill="none" role="img" aria-label="ObiKargo">
+<g>
+  <rect width="32" height="32" rx="9" fill="#1d42d8"/>
+  <path d="M8 12.5 16 8l8 4.5v7L16 24l-8-4.5v-7Z" fill="#ffffff"/>
+  <path d="m8 12.5 8 4.5 8-4.5M16 17v7" stroke="#1d42d8" stroke-width="1.6"/>
+  <path d="m12 10.25 8 4.5" stroke="#f26a14" stroke-width="2.2"/>
+</g>
+</svg>

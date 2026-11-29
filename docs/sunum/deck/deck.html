@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ObiKargo — sunum destesi</title>
+<!--
+  ObiKargo pitch deck. One 1920x1080 canvas per slide, addressed with #slide-N (render.sh screenshots each
+  fragment and prints the whole file to PDF). Fonts are bundled locally; nothing is fetched at render time.
+  Texts follow docs/sunum/senaryo.md section 2 verbatim.
+-->
+<style>
+@font-face{font-family:'Plus Jakarta Sans Variable';font-style:normal;font-weight:200 800;font-display:block;
+  src:url('fonts/plus-jakarta-sans-latin-ext-wght-normal.woff2') format('woff2-variations');
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Plus Jakarta Sans Variable';font-style:normal;font-weight:200 800;font-display:block;
+  src:url('fonts/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'JetBrains Mono Variable';font-style:normal;font-weight:100 800;font-display:block;
+  src:url('fonts/jetbrains-mono-latin-ext-wght-normal.woff2') format('woff2-variations');
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'JetBrains Mono Variable';font-style:normal;font-weight:100 800;font-display:block;
+  src:url('fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+:root{
+  --navy-950:#121d4a; --navy-900:#1b2f7d; --brand-700:#1d42d8; --brand-600:#2554eb;
+  --brand-300:#93b8fd; --brand-100:#dbe8fe;
+  --accent:#f26a14; --accent-400:#fb8a3c; --accent-600:#cf4a0e;
+  --font:'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono:'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#000}
+body{font-family:var(--font);font-feature-settings:'cv11','ss01';-webkit-font-smoothing:antialiased;color:#fff}
+
+/* ---- canvas + layers ------------------------------------------------------ */
+.slide{position:relative;width:1920px;height:1080px;overflow:hidden;display:none;color:#fff;
+  background:linear-gradient(135deg,var(--navy-950) 0%,var(--navy-900) 52%,var(--brand-600) 100%)}
+.slide:target{display:block}
+.bg,.veil,.pattern,.glow{position:absolute;inset:0;pointer-events:none}
+.glow{background:radial-gradient(55% 65% at 84% 80%,rgba(242,106,20,.30),rgba(242,106,20,0) 70%)}
+.bg img{width:100%;height:100%;object-fit:cover;object-position:72% 50%}
+.veil{opacity:0;background:
+  linear-gradient(90deg,#121d4a 0%,#121d4a 26%,rgba(18,29,74,.9) 40%,rgba(18,29,74,.45) 58%,rgba(18,29,74,.2) 100%),
+  linear-gradient(0deg,rgba(18,29,74,.6) 0%,rgba(18,29,74,0) 32%)}
+.bg:not(.noimg)~.veil{opacity:1}
+.pattern{opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent 26%,#000 62%);mask-image:linear-gradient(90deg,transparent 26%,#000 62%)}
+.bg:not(.noimg)~.pattern{opacity:.12}
+
+/* ---- shared content ------------------------------------------------------- */
+.text{position:absolute;left:120px;top:96px;width:820px;bottom:140px;display:flex;flex-direction:column}
+.text.wide{width:900px}
+.text.full{width:1680px;bottom:auto}
+.visual{position:absolute;left:1040px;top:96px;width:760px;bottom:140px}
+.visual.narrow{left:1120px;width:680px}
+.visual.xwide{left:820px;width:980px}
+
+.eyebrow{display:flex;align-items:center;gap:20px;font-size:32px;font-weight:700;letter-spacing:.08em;color:var(--accent-400);margin:0 0 28px}
+.eyebrow::before{content:'';width:56px;height:6px;border-radius:3px;background:var(--accent)}
+.eyebrow .code{color:#fff;font-weight:800}
+.title{font-size:84px;line-height:1.08;font-weight:800;letter-spacing:-.025em;margin:0}
+.title.long{font-size:72px;line-height:1.1}
+.lead{font-size:52px;line-height:1.32;font-weight:600;margin:40px 0 0}
+.lead.small{font-size:48px}
+.caption{font-size:32px;line-height:1.3;font-weight:600}
+
+.bullets{list-style:none;margin:auto 0 0;padding:0 0 0 64px;position:relative;display:flex;flex-direction:column;gap:30px}
+.bullets.flow{margin:56px 0 0}
+.bullets::before{content:'';position:absolute;left:15px;top:34px;bottom:34px;border-left:3px dashed rgba(255,255,255,.4)}
+.bullets li{position:relative;font-size:52px;line-height:1.3;font-weight:600}
+.bullets li::before{content:'';position:absolute;left:-64px;top:22px;width:32px;height:32px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 7px rgba(242,106,20,.25)}
+
+footer{position:absolute;left:120px;right:120px;bottom:44px;display:flex;justify-content:space-between;align-items:center}
+footer img{height:56px;display:block;opacity:.9}
+.pageno{font-size:32px;font-weight:600;color:rgba(255,255,255,.72);letter-spacing:.06em}
+
+/* ---- cover / closing ------------------------------------------------------ */
+.cover .content{position:absolute;left:120px;top:0;bottom:0;width:1060px;display:flex;flex-direction:column;justify-content:center}
+.cover .wordmark{height:120px;margin:0 0 56px}
+.cover h1{font-size:104px;line-height:1.06;font-weight:800;letter-spacing:-.03em;margin:0;max-width:1060px}
+.cover h1 em{font-style:normal;color:var(--accent-400)}
+.cover .sub{font-size:48px;line-height:1.3;font-weight:600;color:var(--brand-100);margin:40px 0 0}
+.cover .mark{position:absolute;right:150px;top:50%;width:640px;height:640px;margin-top:-320px;opacity:.14}
+/* Slide 1 reserves the right-hand slot for the intro video (PPTX): x 880–1800, y 287–793 on the canvas. */
+.intro .content{width:700px}
+.intro h1{font-size:88px;line-height:1.08;max-width:700px}
+.intro .sub{margin-top:36px;white-space:nowrap}
+.intro .mark{left:1077px;right:auto;top:287px;width:506px;height:506px;margin:0}
+.closing h1{font-size:120px;line-height:1.05;font-weight:800;letter-spacing:-.03em;margin:0 0 32px}
+.closing .site{font-size:88px;line-height:1.1;font-weight:800;letter-spacing:-.02em;color:var(--accent-400);margin:0}
+.closing .team{margin:56px 0 0;display:flex;flex-direction:column;gap:14px}
+.closing .team .names{font-size:52px;line-height:1.3;font-weight:700;margin:0}
+.closing .version{margin:28px 0 0;color:rgba(255,255,255,.7)}
+
+/* ---- slide 2: big number -------------------------------------------------- */
+.big-number{position:absolute;left:940px;right:120px;top:330px;text-align:right}
+.big-number .value{display:flex;justify-content:flex-end;align-items:baseline;gap:22px;line-height:1;font-weight:800;letter-spacing:-.045em}
+.big-number .num{font-size:280px;font-variant-numeric:tabular-nums}
+.big-number .unit{font-size:112px;color:var(--accent-400);letter-spacing:-.02em}
+.big-number .caption{margin:28px 0 0;font-size:38px;font-weight:600;color:var(--brand-100)}
+.big-number .caption::before{content:'';display:inline-block;width:56px;height:6px;border-radius:3px;background:var(--accent);margin:0 20px 12px 0}
+
+/* ---- steps (slide 3) ------------------------------------------------------ */
+.steps{list-style:none;margin:52px 0 0;padding:0;display:flex;flex-direction:column;gap:30px}
+.steps li{position:relative;display:flex;align-items:center;gap:32px}
+.steps li:not(:last-child)::after{content:'';position:absolute;left:41px;top:88px;height:26px;border-left:3px dashed rgba(255,255,255,.45)}
+.steps .n{width:86px;height:86px;border-radius:50%;background:var(--accent);color:#fff;font-size:44px;font-weight:800;display:grid;place-items:center;flex:none;box-shadow:0 12px 32px -10px rgba(242,106,20,.9)}
+.steps .t{font-size:56px;line-height:1.2;font-weight:700}
+
+/* ---- device frame --------------------------------------------------------- */
+.device{background:#fff;border-radius:28px;overflow:hidden;box-shadow:0 50px 90px -30px rgba(0,0,0,.7),0 0 0 2px rgba(255,255,255,.22)}
+.device-bar{height:64px;background:#e6eaf2;display:flex;align-items:center;gap:14px;padding:0 26px}
+.device-bar i{width:18px;height:18px;border-radius:50%;display:block;background:#ff5f57}
+.device-bar i:nth-child(2){background:#febc2e}
+.device-bar i:nth-child(3){background:#28c840}
+.device-bar .url{flex:1;margin:0 28px;background:#fff;border-radius:999px;text-align:center;font-size:32px;line-height:46px;font-weight:600;color:#475569}
+.device img{display:block;width:100%;height:auto}
+.device.crop img{height:437px;object-fit:cover;object-position:top}
+
+/* ---- lanes (slide 4) ------------------------------------------------------ */
+.lanes{display:flex;flex-direction:column;gap:34px;padding-top:24px}
+.lane{display:flex;align-items:center;gap:28px}
+.who,.ai{width:100px;height:100px;border-radius:50%;display:grid;place-items:center;flex:none}
+.who{background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.4)}
+.ai{background:rgba(242,106,20,.2);border:2px solid var(--accent-400);color:var(--accent-400)}
+.work{flex:1;height:30px;border-radius:15px;background:rgba(255,255,255,.16);position:relative;overflow:hidden}
+.work::after{content:'';position:absolute;left:0;top:0;bottom:0;width:var(--p,60%);background:linear-gradient(90deg,var(--accent-600),var(--accent-400));border-radius:15px}
+.merge{display:grid;place-items:center;color:var(--accent-400);margin:-6px 0}
+.ci{height:112px;border-radius:28px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);display:flex;align-items:center;gap:22px;padding:0 40px;font-size:44px;font-weight:800;line-height:1}
+.ci svg{color:var(--accent-400);flex:none}
+.ci .sep{width:2px;height:44px;background:rgba(255,255,255,.3)}
+.ci .num{color:var(--accent-400)}
+
+/* ---- map + transition card (slide 5) -------------------------------------- */
+.map{position:absolute;right:-140px;top:150px;width:1180px;opacity:.6;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 42%);mask-image:linear-gradient(90deg,transparent 0%,#000 42%)}
+.card{position:absolute;left:1000px;right:120px;top:590px;background:rgba(18,29,74,.8);border:1px solid rgba(255,255,255,.2);border-radius:32px;padding:40px 44px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 40px 80px -30px rgba(0,0,0,.6)}
+.card .card-title{margin:0 0 24px;font-size:36px;line-height:1.2;font-weight:800;letter-spacing:.02em;color:var(--accent-400)}
+.chain{display:flex;flex-direction:column;align-items:flex-start;gap:14px}
+.chain .row{display:flex;align-items:center;gap:12px}
+.chain .chip{font-size:36px;line-height:1.2;font-weight:700;padding:14px 22px;border-radius:16px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);white-space:nowrap}
+.chain .arrow{width:44px;height:32px;flex:none;color:var(--accent-400)}
+
+/* ---- A1 architecture ------------------------------------------------------ */
+.arch{position:absolute;left:120px;right:120px;top:470px;height:470px}
+.node{position:absolute;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:0 28px;border-radius:24px;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.3);text-align:center}
+.node .n-title{font-size:36px;line-height:1.2;font-weight:800;white-space:nowrap}
+.node .n-sub{font-size:32px;line-height:1.2;font-weight:600;color:var(--brand-100);margin-top:6px;white-space:nowrap}
+.node.hub{background:rgba(242,106,20,.16);border-color:var(--accent-400)}
+.node.hub .n-sub{color:var(--accent-400)}
+.node.store{background:rgba(18,29,74,.6)}
+.arch svg.wires{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.arch .tag{position:absolute;font-size:32px;line-height:1;font-weight:800;color:var(--accent-400);letter-spacing:.04em}
+.cicd{position:absolute;left:0;right:0;bottom:0;height:80px;border-radius:20px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;gap:22px;font-size:36px;font-weight:800}
+.cicd svg{color:var(--accent-400)}
+
+/* ---- A2 formulas ---------------------------------------------------------- */
+.formulas{position:absolute;left:120px;right:120px;top:300px;display:flex;flex-direction:column;gap:20px}
+.formula{border-radius:32px;background:rgba(18,29,74,.62);border:1px solid rgba(255,255,255,.18);padding:28px 48px;border-left:10px solid var(--accent)}
+.formula .eq{margin:0;font-size:52px;line-height:1.3;font-weight:700;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:18px;row-gap:2px}
+.formula .lhs{color:var(--accent-400);font-weight:800;white-space:nowrap}
+.formula .op{color:var(--accent-400);font-weight:800}
+.formula .term{white-space:nowrap}
+.formula .grp{display:inline-flex;align-items:baseline;gap:18px;white-space:nowrap}
+.capbar{display:flex;height:60px;border-radius:16px;overflow:hidden;margin-top:22px;font-size:32px;line-height:60px;font-weight:700;text-align:center;color:#fff}
+.capbar span{overflow:hidden;white-space:nowrap}
+.capbar .seats{width:40%;background:rgba(255,255,255,.22)}
+.capbar .cargo{width:22%;background:rgba(255,255,255,.5);color:var(--navy-950)}
+.capbar .free{width:38%;background:var(--accent)}
+
+/* ---- A4 stats ------------------------------------------------------------- */
+.stats{position:absolute;left:120px;right:120px;top:320px;display:grid;grid-template-columns:repeat(3,1fr);gap:32px}
+.stat{min-height:290px;border-radius:32px;background:rgba(18,29,74,.62);border:1px solid rgba(255,255,255,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:16px 36px;text-align:center}
+.stat .num{font-size:150px;line-height:1;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.stat .word{font-size:40px;line-height:1.2;font-weight:700;color:var(--brand-100)}
+.stat .num.koy{color:var(--accent-400)}
+
+/* ---- A5 tool cards -------------------------------------------------------- */
+.tools{display:flex;flex-direction:column;gap:32px}
+.tool{border-radius:28px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);padding:40px 44px;box-shadow:0 30px 60px -40px rgba(0,0,0,.6)}
+.tool-head{display:flex;align-items:center;gap:16px}
+.tool-head svg{color:var(--accent-400);flex:none}
+.tool-head code{font-family:var(--mono);font-size:42px;line-height:1.2;font-weight:600;letter-spacing:-.01em}
+.tool .badge{margin-left:auto;font-size:32px;line-height:1.2;font-weight:800;letter-spacing:.02em;color:var(--accent-400);border:2px solid rgba(251,138,60,.6);border-radius:999px;padding:6px 14px;white-space:nowrap}
+.tool-params{display:flex;flex-wrap:wrap;gap:14px 14px;margin-top:28px}
+.tool-params code{font-family:var(--mono);font-size:34px;line-height:1.2;font-weight:500;color:var(--brand-100);background:rgba(255,255,255,.1);border-radius:12px;padding:10px 16px}
+.tool-params .ret{color:var(--accent-400)}
+
+@page{size:13.333in 7.5in;margin:0}
+@media print{
+  html,body{background:#121d4a}
+  .slide{display:block!important;zoom:0.6666667;break-after:page;page-break-after:always}
+  .slide:last-child{break-after:auto;page-break-after:auto}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+
+<!-- ============================== 1 · Kapak ============================== -->
+<section class="slide cover intro" id="slide-1">
+  <div class="bg"><img src="../dist/stills/K6.png" alt="" onerror="this.parentNode.classList.add('noimg');this.remove()"></div>
+  <div class="veil"></div>
+  <div class="glow"></div>
+  <svg class="pattern" viewBox="0 0 1920 1080" fill="none" aria-hidden="true">
+    <path d="M-64 308 C 224 411, 480 154, 832 283 S 1376 668, 1984 591" stroke="white" stroke-width="2.4" stroke-dasharray="2 19" stroke-linecap="round"/>
+    <path d="M-32 848 C 288 643, 416 925, 688 720 S 1120 309, 1408 488 S 1792 771, 1984 309" stroke="white" stroke-width="3.2" stroke-dasharray="3 16" stroke-linecap="round"/>
+    <circle cx="688" cy="720" r="8" fill="white"/><circle cx="1408" cy="488" r="8" fill="white"/>
+    <circle cx="832" cy="283" r="8" fill="white"/><circle cx="1728" cy="617" r="8" fill="white"/>
+  </svg>
+  <img class="mark" src="logo.svg" alt="">
+  <div class="content">
+    <img class="wordmark" src="logo-wordmark.svg" alt="ObiKargo">
+    <h1>Kargonuz<br><em>otobüsle</em><br>yola çıksın.</h1>
+    <p class="sub">oBilet Hackathon 2026 · Takım 4</p>
+  </div>
+</section>
+
+<!-- ============================== 2 · Problem ============================== -->
+<section class="slide" id="slide-2">
+  <div class="bg"><img src="../dist/stills/K3.png" alt="" onerror="this.parentNode.classList.add('noimg');this.remove()"></div>
+  <div class="veil"></div>
+  <div class="glow"></div>
+  <svg class="pattern" viewBox="0 0 1920 1080" fill="none" aria-hidden="true">
+    <path d="M-64 308 C 224 411, 480 154, 832 283 S 1376 668, 1984 591" stroke="white" stroke-width="2.4" stroke-dasharray="2 19" stroke-linecap="round"/>
+    <path d="M-32 848 C 288 643, 416 925, 688 720 S 1120 309, 1408 488 S 1792 771, 1984 309" stroke="white" stroke-width="3.2" stroke-dasharray="3 16" stroke-linecap="round"/>
+    <circle cx="688" cy="720" r="8" fill="white"/><circle cx="1408" cy="488" r="8" fill="white"/>
+    <circle cx="832" cy="283" r="8" fill="white"/><circle cx="1728" cy="617" r="8" fill="white"/>
+  </svg>
+  <div class="text">
+    <p class="eyebrow"><span class="code">02</span></p>
+    <h2 class="title">Boş bagaj,<br>pahalı kargo</h2>
+    <ul class="bullets">
+      <li>Küçük paket: pahalı ya da yavaş</li>
+      <li>Her gece yüzlerce otobüs boş bagajla yola çıkıyor</li>
+    </ul>
+  </div>
+  <div class="big-number">
+    <div class="value"><span class="num" id="live-kg">1.220</span><span class="unit">kg</span></div>
+    <p class="caption">tek seferin boş bagajı · demo verisi</p>
+  </div>
+  <footer><img src="logo-wordmark.svg" alt="ObiKargo"><span class="pageno">02 / 06</span></footer>
+</section>
+
+<!-- ============================== 3 · Çözüm ============================== -->
+<section class="slide" id="slide-3">
+  <div class="veil"></div>
+  <div class="glow"></div>
+  <svg class="pattern" viewBox="0 0 1920 1080" fill="none" aria-hidden="true">
+    <path d="M-64 308 C 224 411, 480 154, 832 283 S 1376 668, 1984 591" stroke="white" stroke-width="2.4" stroke-dasharray="2 19" stroke-linecap="round"/>
+    <path d="M-32 848 C 288 643, 416 925, 688 720 S 1120 309, 1408 488 S 1792 771, 1984 309" stroke="white" stroke-width="3.2" stroke-dasharray="3 16" stroke-linecap="round"/>
+    <circle cx="688" cy="720" r="8" fill="white"/><circle cx="1408" cy="488" r="8" fill="white"/>
+    <circle cx="832" cy="283" r="8" fill="white"/><circle cx="1728" cy="617" r="8" fill="white"/>
+  </svg>
+  <div class="text" style="width:840px">
+    <p class="eyebrow"><span class="code">03</span></p>
+    <h2 class="title long">Otobüsün boş bagajı, göndericinin kargo ağı</h2>
+    <ol class="steps">
+      <li><span class="n">1</span><span class="t">Sefer bul</span></li>
+      <li><span class="n">2</span><span class="t">Öde, istasyona bırak</span></li>
+      <li><span class="n">3</span><span class="t">Takip et</span></li>
+    </ol>
+  </div>
+  <div class="visual" style="left:960px;top:350px;width:840px;bottom:auto">
+    <figure class="device crop" style="margin:0">
+      <div class="device-bar"><i></i><i></i><i></i><span class="url">obikargo.co</span></div>
+      <img src="../dist/shots/search-today-1024.png" alt="obikargo.co sefer arama sonuçları, İstanbul → Ankara">
+    </figure>
+  </div>
+  <footer><img src="logo-wordmark.svg" alt="ObiKargo"><span class="pageno">03 / 06</span></footer>
+</section>
+
+<!-- ============================== 4 · AI ile nasıl yaptık ============================== -->
+<section class="slide" id="slide-4">
+  <div class="veil"></div>
+  <div class="glow"></div>
+  <svg class="pattern" viewBox="0 0 1920 1080" fill="none" aria-hidden="true">
+    <path d="M-64 308 C 224 411, 480 154, 832 283 S 1376 668, 1984 591" stroke="white" stroke-width="2.4" stroke-dasharray="2 19" stroke-linecap="round"/>
+    <path d="M-32 848 C 288 643, 416 925, 688 720 S 1120 309, 1408 488 S 1792 771, 1984 309" stroke="white" stroke-width="3.2" stroke-dasharray="3 16" stroke-linecap="round"/>
+    <circle cx="688" cy="720" r="8" fill="white"/><circle cx="1408" cy="488" r="8" fill="white"/>
+    <circle cx="832" cy="283" r="8" fill="white"/><circle cx="1728" cy="617" r="8" fill="white"/>
+  </svg>
+  <div class="text">
+    <p class="eyebrow"><span class="code">04</span></p>
+    <h2 class="title">AI ile nasıl yaptık</h2>
+    <ul class="bullets flow">
+      <li>3 kişi × 3 AI asistanı, paralel</li>
+      <li>Sözleşme önce, test önce</li>
+      <li>245 test, her push'ta CI, canlıda doğrulandı</li>
+    </ul>
+  </div>
+  <div class="visual">
+    <div class="lanes" style="margin-top:150px">
+      <div class="lane"><span class="who"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span><span class="work" style="--p:68%"></span><span class="ai"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/></svg></span></div>
+      <div class="lane"><span class="who"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span><span class="work" style="--p:52%"></span><span class="ai"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/></svg></span></div>
+      <div class="lane"><span class="who"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span><span class="work" style="--p:80%"></span><span class="ai"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/></svg></span></div>
+      <div class="merge"><svg width="56" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16"/><path d="m6 14 6 6 6-6"/></svg></div>
+      <div class="ci"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>CI</span><span class="sep"></span><span>her push'ta</span><span class="sep"></span><span><span class="num">245</span> test</span></div>
+    </div>
+  </div>
+  <footer><img src="logo-wordmark.svg" alt="ObiKargo"><span class="pageno">04 / 06</span></footer>
+</section>
+
+<!-- ============================== 5 · Etki ve sonraki adım ============================== -->
+<section class="slide" id="slide-5">
+  <div class="bg"><img src="../dist/stills/K4.png" alt="" onerror="this.parentNode.classList.add('noimg');this.remove()"></div>
+  <div class="veil"></div>
+  <div class="glow"></div>
+  <img class="map" src="assets/turkey-routes.svg" alt="">
+  <svg class="pattern" viewBox="0 0 1920 1080" fill="none" aria-hidden="true">
+    <path d="M-64 308 C 224 411, 480 154, 832 283 S 1376 668, 1984 591" stroke="white" stroke-width="2.4" stroke-dasharray="2 19" stroke-linecap="round"/>
+    <path d="M-32 848 C 288 643, 416 925, 688 720 S 1120 309, 1408 488 S 1792 771, 1984 309" stroke="white" stroke-width="3.2" stroke-dasharray="3 16" stroke-linecap="round"/>
+    <circle cx="688" cy="720" r="8" fill="white"/><circle cx="1408" cy="488" r="8" fill="white"/>
+    <circle cx="832" cy="283" r="8" fill="white"/><circle cx="1728" cy="617" r="8" fill="white"/>
+  </svg>
+  <div class="text">
+    <p class="eyebrow"><span class="code">05</span></p>
+    <h2 class="title long">oBilet için: sıfır yeni araç, sefer başına ek gelir</h2>
+    <ul class="bullets">
+      <li>Mevcut seferler ve istasyonlar</li>
+      <li>Göndericiye tek gecede teslim</li>
+      <li>Firmaya sefer başına ek gelir</li>
+    </ul>
+  </div>
+  <div class="card">
+    <p class="card-title">Üretime geçiş:</p>
+    <div class="chain">
+      <div class="row"><span class="chip">gerçek veri</span>
+        <svg class="arrow" viewBox="0 0 52 36" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18h42"/><path d="m32 6 12 12-12 12"/></svg>
+      <span class="chip">gerçek ödeme</span></div>
+      <div class="row">
+        <svg class="arrow" viewBox="0 0 52 36" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18h42"/><path d="m32 6 12 12-12 12"/></svg>
+        <span class="chip">panel bağlantısı</span>
+      </div>
+    </div>
+  </div>
+  <footer><img src="logo-wordmark.svg" alt="ObiKargo"><span class="pageno">05 / 06</span></footer>
+</section>
+
+<!-- ============================== 6 · Kapanış ============================== -->
+<section class="slide cover closing" id="slide-6">
+  <div class="bg"><img src="../dist/stills/K6.png" alt="" onerror="this.parentNode.classList.add('noimg');this.remove()"></div>
+  <div class="veil"></div>
+  <div class="glow"></div>
+  <svg class="pattern" viewBox="0 0 1920 1080" fill="none" aria-hidden="true">
+    <path d="M-64 308 C 224 411, 480 154, 832 283 S 1376 668, 1984 591" stroke="white" stroke-width="2.4" stroke-dasharray="2 19" stroke-linecap="round"/>
+    <path d="M-32 848 C 288 643, 416 925, 688 720 S 1120 309, 1408 488 S 1792 771, 1984 309" stroke="white" stroke-width="3.2" stroke-dasharray="3 16" stroke-linecap="round"/>
+    <circle cx="688" cy="720" r="8" fill="white"/><circle cx="1408" cy="488" r="8" fill="white"/>
+    <circle cx="832" cy="283" r="8" fill="white"/><circle cx="1728" cy="617" r="8" fill="white"/>
+  </svg>
+  <img class="mark" src="logo.svg" alt="">
+  <div class="content">
+    <img class="wordmark" src="logo-wordmark.svg" alt="ObiKargo">
+    <h1>Teşekkürler</h1>
+    <p class="site">obikargo.co</p>
+    <div class="team">
+      <p class="caption" style="margin:0;color:var(--brand-100)">Ekip</p>
+      <p class="names">Tufan · Hakan · Taylan</p>
+      <p class="caption version" style="margin:14px 0 0">Sürüm · <span id="version">main</span></p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== A1 · Teknoloji ============================== -->
+<section class="slide" id="slide-A1">
+  <div class="veil"></div>
+  <div class="glow"></div>
+  <svg class="pattern" viewBox="0 0 1920 1080" fill="none" aria-hidden="true">
+    <path d="M-64 308 C 224 411, 480 154, 832 283 S 1376 668, 1984 591" stroke="white" stroke-width="2.4" stroke-dasharray="2 19" stroke-linecap="round"/>
+    <path d="M-32 848 C 288 643, 416 925, 688 720 S 1120 309, 1408 488 S 1792 771, 1984 309" stroke="white" stroke-width="3.2" stroke-dasharray="3 16" stroke-linecap="round"/>
+    <circle cx="688" cy="720" r="8" fill="white"/><circle cx="1408" cy="488" r="8" fill="white"/>
+    <circle cx="832" cy="283" r="8" fill="white"/><circle cx="1728" cy="617" r="8" fill="white"/>
+  </svg>
+  <div class="text full">
+    <p class="eyebrow"><span class="code">A1</span><span style="color:rgba(255,255,255,.7);letter-spacing:.06em">Ek slayt</span></p>
+    <h2 class="title">Teknoloji</h2>
+    <p class="lead small">.NET 10 API · React müşteri sitesi ve panel · SQL Server · MCP ucu · CI/CD</p>
+  </div>
+  <div class="arch">
+    <svg class="wires" viewBox="0 0 1680 470" fill="none" preserveAspectRatio="none" aria-hidden="true">
+      <g stroke="rgba(255,255,255,.6)" stroke-width="4" stroke-linecap="round" fill="none">
+        <path d="M520 48 C 640 48, 640 200, 726 200"/>
+        <path d="M520 168 C 640 168, 640 200, 726 200"/>
+      </g>
+      <path d="M520 288 C 640 288, 640 200, 726 200" stroke="#fb8a3c" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 12" fill="none"/>
+      <path d="M1160 200 H 1226" stroke="rgba(255,255,255,.6)" stroke-width="4" stroke-linecap="round"/>
+      <g fill="rgba(255,255,255,.8)"><path d="M740 200l-18-10v20z"/><path d="M1240 200l-18-10v20z"/></g>
+    </svg>
+    <div class="node" style="left:0;top:0;width:520px;height:96px"><span class="n-title">Müşteri sitesi</span><span class="n-sub">React</span></div>
+    <div class="node" style="left:0;top:120px;width:520px;height:96px"><span class="n-title">Yönetim paneli</span><span class="n-sub">React</span></div>
+    <div class="node" style="left:0;top:240px;width:520px;height:96px"><span class="n-title">Dış asistanlar</span><span class="n-sub">ChatGPT · Claude</span></div>
+    <span class="tag" style="left:600px;top:228px">MCP</span>
+    <div class="node hub" style="left:740px;top:120px;width:420px;height:160px"><span class="n-title" style="font-size:44px">.NET 10 API</span><span class="n-sub">MCP ucu</span></div>
+    <div class="node store" style="left:1240px;top:120px;width:440px;height:160px"><span class="n-title" style="font-size:44px">SQL Server</span></div>
+    <div class="cicd"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>CI/CD · her push'ta</div>
+  </div>
+  <footer><img src="logo-wordmark.svg" alt="ObiKargo"><span class="pageno">A1 · 7 / 11</span></footer>
+</section>
+
+<!-- ============================== A2 · Kapasite ve fiyat ============================== -->
+<section class="slide" id="slide-A2">
+  <div class="veil"></div>
+  <div class="glow"></div>
+  <svg class="pattern" viewBox="0 0 1920 1080" fill="none" aria-hidden="true">
+    <path d="M-64 308 C 224 411, 480 154, 832 283 S 1376 668, 1984 591" stroke="white" stroke-width="2.4" stroke-dasharray="2 19" stroke-linecap="round"/>
+    <path d="M-32 848 C 288 643, 416 925, 688 720 S 1120 309, 1408 488 S 1792 771, 1984 309" stroke="white" stroke-width="3.2" stroke-dasharray="3 16" stroke-linecap="round"/>
+    <circle cx="688" cy="720" r="8" fill="white"/><circle cx="1408" cy="488" r="8" fill="white"/>
+    <circle cx="832" cy="283" r="8" fill="white"/><circle cx="1728" cy="617" r="8" fill="white"/>
+  </svg>
+  <div class="text full">
+    <p class="eyebrow"><span class="code">A2</span><span style="color:rgba(255,255,255,.7);letter-spacing:.06em">Ek slayt</span></p>
+    <h2 class="title">Kapasite ve fiyat</h2>
+  </div>
+  <div class="formulas">
+    <div class="formula">
+      <p class="eq"><span class="lhs">boş =</span><span class="grp"><span class="term">bagaj kapasitesi</span></span><span class="op">−</span><span class="grp"><span class="term">satılan koltuk</span><span class="op">×</span><span class="term">25 kg</span></span><span class="op">−</span><span class="grp"><span class="term">segmentteki kargo</span></span></p>
+      <div class="capbar"><span class="seats">satılan koltuk × 25 kg</span><span class="cargo">segmentteki kargo</span><span class="free">boş</span></div>
+    </div>
+    <div class="formula">
+      <p class="eq"><span class="lhs">fiyat =</span><span class="grp"><span class="term">taban ücret</span></span><span class="op">+</span><span class="grp"><span class="term">birim</span><span class="op">×</span><span class="term">birim fiyatı</span></span><span class="op">+</span><span class="grp"><span class="term">birim</span><span class="op">×</span><span class="term">mesafe</span><span class="op">×</span><span class="term">km fiyatı</span></span></p>
+    </div>
+    <div class="formula">
+      <p class="eq"><span class="lhs">birim =</span><span class="term">max(kg, desi)</span></p>
+    </div>
+  </div>
+  <footer><img src="logo-wordmark.svg" alt="ObiKargo"><span class="pageno">A2 · 8 / 11</span></footer>
+</section>
+
+<!-- ============================== A3 · Firma tarafı ============================== -->
+<section class="slide" id="slide-A3">
+  <div class="bg"><img src="../dist/stills/K5.png" alt="" onerror="this.parentNode.classList.add('noimg');this.remove()"></div>
+  <div class="veil"></div>
+  <div class="glow"></div>
+  <svg class="pattern" viewBox="0 0 1920 1080" fill="none" aria-hidden="true">
+    <path d="M-64 308 C 224 411, 480 154, 832 283 S 1376 668, 1984 591" stroke="white" stroke-width="2.4" stroke-dasharray="2 19" stroke-linecap="round"/>
+    <path d="M-32 848 C 288 643, 416 925, 688 720 S 1120 309, 1408 488 S 1792 771, 1984 309" stroke="white" stroke-width="3.2" stroke-dasharray="3 16" stroke-linecap="round"/>
+    <circle cx="688" cy="720" r="8" fill="white"/><circle cx="1408" cy="488" r="8" fill="white"/>
+    <circle cx="832" cy="283" r="8" fill="white"/><circle cx="1728" cy="617" r="8" fill="white"/>
+  </svg>
+  <div class="text" style="width:640px">
+    <p class="eyebrow"><span class="code">A3</span><span style="color:rgba(255,255,255,.7);letter-spacing:.06em">Ek slayt</span></p>
+    <h2 class="title">Firma tarafı</h2>
+    <p class="lead">Tart, ölç, farkı otomatik çöz: ek ücret ya da iade</p>
+  </div>
+  <div class="visual xwide">
+    <figure class="device" style="margin:40px 0 0">
+      <div class="device-bar"><i></i><i></i><i></i><span class="url">obikargo.co</span></div>
+      <img src="../dist/shots/tracking.png" alt="obikargo.co gönderi sorgula sayfası: teslim edilmiş bir gönderi, beyan edilen ve ölçülen ağırlık">
+    </figure>
+  </div>
+  <footer><img src="logo-wordmark.svg" alt="ObiKargo"><span class="pageno">A3 · 9 / 11</span></footer>
+</section>
+
+<!-- ============================== A4 · Rakamlarla ============================== -->
+<section class="slide" id="slide-A4">
+  <div class="veil"></div>
+  <div class="glow"></div>
+  <svg class="pattern" viewBox="0 0 1920 1080" fill="none" aria-hidden="true">
+    <path d="M-64 308 C 224 411, 480 154, 832 283 S 1376 668, 1984 591" stroke="white" stroke-width="2.4" stroke-dasharray="2 19" stroke-linecap="round"/>
+    <path d="M-32 848 C 288 643, 416 925, 688 720 S 1120 309, 1408 488 S 1792 771, 1984 309" stroke="white" stroke-width="3.2" stroke-dasharray="3 16" stroke-linecap="round"/>
+    <circle cx="688" cy="720" r="8" fill="white"/><circle cx="1408" cy="488" r="8" fill="white"/>
+    <circle cx="832" cy="283" r="8" fill="white"/><circle cx="1728" cy="617" r="8" fill="white"/>
+  </svg>
+  <div class="text full">
+    <p class="eyebrow"><span class="code">A4</span><span style="color:rgba(255,255,255,.7);letter-spacing:.06em">Ek slayt</span></p>
+    <h2 class="title">Rakamlarla</h2>
+  </div>
+  <div class="stats">
+    <div class="stat"><span class="num">81</span><span class="word">il</span></div>
+    <div class="stat"><span class="num">973</span><span class="word">ilçe</span></div>
+    <div class="stat"><span class="num">10</span><span class="word">firma (kurgusal)</span></div>
+    <div class="stat"><span class="word">günde</span><span class="num">240</span><span class="word">sefer</span></div>
+    <div class="stat"><span class="num">42</span><span class="word">uç</span></div>
+    <div class="stat"><span class="num koy">245</span><span class="word">test</span></div>
+  </div>
+  <footer><img src="logo-wordmark.svg" alt="ObiKargo"><span class="pageno">A4 · 10 / 11</span></footer>
+</section>
+
+<!-- ============================== A5 · Dış asistanlar ve canlı destek ============================== -->
+<section class="slide" id="slide-A5">
+  <div class="veil"></div>
+  <div class="glow"></div>
+  <svg class="pattern" viewBox="0 0 1920 1080" fill="none" aria-hidden="true">
+    <path d="M-64 308 C 224 411, 480 154, 832 283 S 1376 668, 1984 591" stroke="white" stroke-width="2.4" stroke-dasharray="2 19" stroke-linecap="round"/>
+    <path d="M-32 848 C 288 643, 416 925, 688 720 S 1120 309, 1408 488 S 1792 771, 1984 309" stroke="white" stroke-width="3.2" stroke-dasharray="3 16" stroke-linecap="round"/>
+    <circle cx="688" cy="720" r="8" fill="white"/><circle cx="1408" cy="488" r="8" fill="white"/>
+    <circle cx="832" cy="283" r="8" fill="white"/><circle cx="1728" cy="617" r="8" fill="white"/>
+  </svg>
+  <div class="text">
+    <p class="eyebrow"><span class="code">A5</span><span style="color:rgba(255,255,255,.7);letter-spacing:.06em">Ek slayt</span></p>
+    <h2 class="title long">Dış asistanlar ve canlı destek</h2>
+    <p class="lead small" style="margin-top:44px">ChatGPT ya da Claude ObiKargo'yu sorabilir: search_trips, track_shipment (salt okunur MCP ucu)</p>
+    <p class="lead small">Canlı destek gönderiyi okuyup yanıt verir; cevap yoksa talep açar</p>
+  </div>
+  <div class="visual">
+    <div class="tools" style="margin-top:140px">
+      <div class="tool">
+        <div class="tool-head">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <code>search_trips</code>
+          <span class="badge">salt okunur</span>
+        </div>
+        <div class="tool-params"><code>fromCity</code><code>toCity</code><code>date</code><code>kg</code><code>desi</code><code class="ret"><svg width="30" height="22" viewBox="0 0 30 22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M3 11h23"/><path d="m19 4 7 7-7 7"/></svg> seferler, fiyat, boş kg</code></div>
+      </div>
+      <div class="tool">
+        <div class="tool-head">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>
+          <code>track_shipment</code>
+          <span class="badge">salt okunur</span>
+        </div>
+        <div class="tool-params"><code>trackingNumber</code><code class="ret"><svg width="30" height="22" viewBox="0 0 30 22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M3 11h23"/><path d="m19 4 7 7-7 7"/></svg> durum, güzergâh, olaylar</code></div>
+      </div>
+    </div>
+  </div>
+  <footer><img src="logo-wordmark.svg" alt="ObiKargo"><span class="pageno">A5 · 11 / 11</span></footer>
+</section>
+
+<script src="data/live.js"></script>
+<script>
+  // Live values (slide 2 number, version caption) come from data/live.js, written by fetch-live.mjs.
+  (function () {
+    var live = window.OBI_LIVE
+    if (live) {
+      var kg = document.getElementById('live-kg')
+      if (kg && live.kgText) kg.textContent = live.kgText
+      var ver = document.getElementById('version')
+      if (ver && live.version) ver.textContent = live.version
+    }
+    if (!location.hash) location.replace('#slide-1')
+  })()
+</script>
+</body>
+</html>
