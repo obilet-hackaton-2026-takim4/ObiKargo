@@ -1,6 +1,6 @@
 # B kolu: web ve mobil (Hakan)
 
-> Durum (2026-11-29 sabahı, denetim): B1–B10 büyük ölçüde tamam ve canlıda. C kolunda kapatılanlar: SEO dosyalarında gerçek alan adı, dört yasal metin, ödeme sayfasında dördüncü onay kutusu ve alıcı e-posta alanı, TypeScript `strict`, sayfa başına canonical etiketi. Açık: ödeme sayfası yenilenince seçilen seferin kaybolması (aşağıdaki "Bilinen eksik" satırı; `acik-eksikler.md`). Aşağıdaki metin başlangıçtaki plandır.
+> Durum (2026-11-29 sabahı, denetim): B1–B10 büyük ölçüde tamam ve canlıda. C kolunda kapatılanlar: SEO dosyalarında gerçek alan adı, dört yasal metin, ödeme sayfasında dördüncü onay kutusu ve alıcı e-posta alanı, TypeScript `strict`, sayfa başına canonical etiketi. Ödeme seçimi artık URL parametreleriyle de korunur; düzeltme dalgasının dağıtımı bekleniyor. Aşağıdaki metin başlangıçtaki plandır.
 
 Önce `00-ortak.md` dosyasını oku. Bu kol müşterinin gördüğü her şeyin sahibidir: tasarım, akış, metinler, responsive davranış.
 
@@ -14,12 +14,12 @@ API'ye, şemaya ve `admin/` klasörüne dokunmazsın. Bir alan ya da uç eksikse
 ## Hazır olanlar
 
 - Vite + React + TypeScript + Tailwind + React Router + TanStack Query iskeleti. `npm run dev` ile 5173 portunda açılır, `/api` isteklerini 8080'deki API'ye iletir.
-- Tüm sayfaların rotaları ve yer tutucu içerikleri: `/`, `/seferler`, `/odeme`, `/siparis/:trackingNumber`, `/gonderi-sorgula`, `/hakkimizda`, `/iletisim`, `/kvkk`, `/mesafeli-satis-sozlesmesi`, `/tasima-kosullari`, `/cerez-politikasi`.
+- Müşteri akışının rotaları ve ekranları tamamlandı: ana sayfa, sefer arama/listeleme, ödeme, sipariş sonucu, gönderi sorgulama, kurumsal ve yasal sayfalar. Ödeme seçimi URL parametreleriyle korunur.
 - `src/api/schema.d.ts` sözleşmeden üretilir. `src/api/types.ts` oradan takma ad verir. Tel tiplerini elle yazma.
-- Sağ altta canlı destek penceresi iskeleti (`SupportWidget`).
-- `robots.txt`, `sitemap.xml`, `llms.txt` ve JSON-LD taslakları.
+- Canlı destek penceresi (`SupportWidget`) API üzerinden mesaj gönderir ve destek talebi açar.
+- `robots.txt`, `sitemap.xml`, `llms.txt` ve JSON-LD canlı alan adı ve tamamlanmış sayfalarla yapılandırıldı.
 
-API şu an arama, sipariş ve takip için örnek veri döndürür (takip için `OBK2611280001`). Şekil kesindir: Tufan gerçek veriye bağladığında senin kodun değişmez.
+API arama, sipariş ve takip uçlarında gerçek veritabanı kullanır; `OBK2611280001` yalnız seed/test verisidir, çalışma zamanı örnek yanıtı değildir.
 
 ## İşler
 

@@ -116,21 +116,21 @@ Demo kullanıcıları (seed). Parolalar yalnızca geliştirme içindir, sunucuda
 
 ## Sözleşme
 
-Tek kaynak `docs/api/openapi.json`. Çalışan API'de Swagger: yerelde `http://localhost:8080/swagger`, canlıda `https://obikargo.co/swagger`.
+Tek kaynak `docs/api/openapi.json`. Swagger yerelde `http://localhost:8080/swagger` ve test ortamında açıktır; canlı Production'da kapalıdır. Sözleşme dışa aktarımı `./scripts/export-openapi.sh` içinde yalnız o süreç için `OpenApi__Enabled=true` ayarıyla yapılır.
 
 | Uç | Sahip | Şu an |
 | --- | --- | --- |
 | `GET /api/public/cities`, `/cities/{id}/districts`, `/stations` | A | Gerçek |
-| `GET /api/public/trips/search` | A | Örnek veri |
-| `POST /api/public/orders` | A | Örnek veri (doğrulama gerçek) |
-| `GET /api/public/tracking/{trackingNumber}` | A | Örnek veri, yalnızca `OBK2611280001` |
-| `POST /api/public/support/chat`, `/support/tickets` | C | Örnek veri |
+| `GET /api/public/trips/search` | A | Gerçek |
+| `POST /api/public/orders` | A | Gerçek |
+| `GET /api/public/tracking/{trackingNumber}` | A | Gerçek |
+| `POST /api/public/support/chat`, `/support/tickets` | C | Gerçek |
 | `POST /api/admin/auth/login`, `GET /api/admin/auth/me` | C | Gerçek |
-| `/api/admin/trips`, `buses`, `bus-models`, `tariffs` | C | Örnek veri (yetki gerçek) |
-| `/api/admin/shipments`, `/shipments/{id}/measure`, `/shipments/{id}/status` | C | Örnek veri (yetki gerçek) |
-| `/api/admin/reports/daily`, `companies`, `users`, `roles`, `tickets` | C | Örnek veri (yetki gerçek) |
+| `/api/admin/trips`, `buses`, `bus-models`, `tariffs` | C | Gerçek |
+| `/api/admin/shipments`, `/shipments/{id}/measure`, `/shipments/{id}/status` | C | Gerçek |
+| `/api/admin/reports/daily`, `companies`, `users`, `roles`, `tickets` | C | Gerçek |
 
-"Örnek veri" dönen uçlar `Features/Shared/SampleData.cs` dosyasını kullanır ve kodda `TODO(A)` ya da `TODO(C)` ile işaretlidir. Şekil sözleşmedir: örnek veriyi gerçeğiyle değiştirirken yanıtın şeklini değiştirme.
+"Örnek veri" etiketleri kaldırıldı: bu tablodaki uçlar gerçek veriyle çalışır; `SampleData` ve `TODO(A/C)` eski plan notlarıdır ve artık özelliklerin durumunu göstermez.
 
 Sözleşmeyi değiştirmen gerekirse: DTO'yu değiştir, `./scripts/export-openapi.sh` çalıştır, `web` ve `admin` derleniyor mu bak, hepsini aynı PR'a koy.
 
@@ -155,7 +155,7 @@ Sözleşmeyi değiştirmen gerekirse: DTO'yu değiştir, `./scripts/export-opena
 | Admin (Vite) | `http://localhost:5174`, `/api` isteklerini API'ye iletir |
 | SQL Server | `localhost,1433`, kullanıcı `sa`, veritabanı `ObiKargo` |
 | Tam yığın | `docker compose --profile full up -d --build`: web 8081, admin 8082 |
-| Canlı ortam | `https://obikargo.co` (müşteri sitesi), `https://admin.obikargo.co` (panel), `https://obikargo.co/health`, API dokümantasyonu `https://obikargo.co/swagger`. `main`'e her push'ta otomatik dağıtılır. Bkz. `docs/deploy/canli-ortam.md` |
+| Canlı ortam | `https://obikargo.co` (müşteri sitesi), `https://admin.obikargo.co` (panel), `https://obikargo.co/health`; API dokümantasyonu Production'da kapalı. `main`'e her push'ta otomatik dağıtılır. Bkz. `docs/deploy/canli-ortam.md` |
 
 Ayar anahtarları (ortam değişkeninde `:` yerine `__`): `ConnectionStrings:Default`, `Database:AutoMigrate`, `Database:Seed`, `Jwt:SigningKey`, `Capacity:*`, `Search:CacheSeconds` (30, 0 kapatır), `Simulation:Enabled`, `Simulation:IntervalSeconds`, `Simulation:OrdersPerTick`, `Simulation:RandomTripSeconds` (300, 0 kapatır), `Seed:SiteAdminPassword`, `Seed:CompanyUserPassword`, `Llm:BaseUrl`, `Llm:ApiKey`, `Llm:Model`, `Smtp:*`, `Sentry:Dsn`, `Cors:AllowedOrigins`, `RateLimit:Enabled`, `RateLimit:GeneralPerMinute`, `RateLimit:LoginPerMinute`, `RateLimit:SupportPerMinute`.
 

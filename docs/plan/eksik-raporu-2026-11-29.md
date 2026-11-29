@@ -7,15 +7,15 @@ Durum: `main @ 09c4d3c`, canlı site https://obikargo.co, panel https://admin.ob
 ## Özet
 
 - Denetimlerde toplam **37 eksik** bulundu: ilk listede 17, çalışma sırasında 20 daha.
-- **31'i kapatıldı**; her satırın kanıt sütunu doğrulama biçimini gösterir (çoğu canlıda).
-- **6'sı açık**: üçü karar bekliyor, üçü başka kola ait (A ya da B).
+- **33'ü kapatıldı**; her satırın kanıt sütunu doğrulama biçimini gösterir (çoğu canlıda).
+- **4'ü açık**: ikisi karar bekliyor, ikisi başka kola ait (A ya da B).
 - Gece zinciri ilk kez otomatik çalıştı: 01:30 UTC'de yedek alındı, 02:41 UTC'de site dışı kopyaya çıktı.
-- Demoyu doğrudan etkileyen açık eksik yok. En yakın olanı, ödeme sayfası yenilenince seçilen seferin kaybolması.
-- 30 Kasım eki: rapora, yazıldıktan sonra gözden kaçıldıkları görülen üç kapanmış madde (A12, D9, D10) ve dört küçük artık eklendi.
+- Demoyu doğrudan etkileyen açık eksik yok.
+- 29 Kasım güncellemesi: raporda atlanan geçmiş kapanışlar eklendi; bu dalgada Production Swagger ve ödeme seçimi maddeleri de kapatıldı, açık liste yeniden eşitlendi.
 
 ## Kapatılan eksikler
 
-Kanıt sütunundaki testler `dotnet test api/ObiKargo.slnx` içinde koşar (272 test geçer, 2'si yalnız SQL Server'da koşar ve CI'da çalışır).
+Kanıt sütunundaki testler `dotnet test api/ObiKargo.slnx` içinde koşar (273 test geçer, 2'si yalnız SQL Server'da koşar ve CI'da çalışır).
 
 ### E-posta
 
@@ -64,6 +64,7 @@ Kanıt sütunundaki testler `dotnet test api/ObiKargo.slnx` içinde koşar (272 
 | W2 | Yasal metinler örnekti | Dört tam metin (500–750 sözcük) | Lint ve derleme | `7468c5e`, `0a084a7`, `ef4d8ae`, `dfc161d`, `298985c` |
 | W3 | TypeScript `strict` kapalıydı | Açıldı | 0 type hatası | `31c4725` |
 | W4 | Sayfa bazında canonical adres yoktu | `useDocumentMeta` canonical ve `og:url` yazıyor | Canlı paket | `ffa34d0` |
+| W5 | Ödeme seçimi yalnız `location.state`'teydi; durum yokken/URL doğrudan açılınca sefer kayboluyordu | Sefer, duraklar ve kg/desi URL sorgu parametrelerine taşındı; state varsa hızlı yol olarak korunuyor | URL'den seçim oluşturuluyor; web lint/build | `—` |
 
 ### Altyapı ve işletme
 
@@ -79,6 +80,7 @@ Kanıt sütunundaki testler `dotnet test api/ObiKargo.slnx` içinde koşar (272 
 | D8 | Tarayıcı oturumlarının anlık görüntüleri `git add -A` ile commit'lenebiliyordu | `.gitignore` | — | `cdd2a1d` |
 | D9 | Düz http adresleri 200 dönüyordu; Cloudflare "Always Use HTTPS" kapalı ve panele erişim yok | nginx'te `CF-Visitor` başlığına göre 301 https | Canlıda `http://obikargo.co`, `http://admin.obikargo.co` ve `http://obikargo.co/api/*` → 301 https; https uçları 200 | `d96084a` |
 | D10 | Sentry kodu bağlıydı ama DSN boştu; canlıda hata izleme kapalıydı | DSN sunucudaki `.env`'e yazıldı (compose `Sentry__Dsn`'e eşliyor) | Canlı konteynerde `Sentry__Dsn` dolu; Sentry panelden ayrıca doğrulanmadı | — (yapılandırma sunucuda) |
+| D11 | Swagger UI ve OpenAPI Production'da herkese açıktı | Production'da middleware kaydedilmiyor; OpenAPI yalnız dışa aktarım sürecinde `OpenApi__Enabled=true` ile açılıyor | Deploy duman testi `/swagger` ve `/openapi/v1.json` için 404 bekliyor; canlıda ayrıca doğrulanacak | `—` |
 
 ## Otomatik koşuların ilk gece doğrulaması (29 Kasım)
 
@@ -97,31 +99,24 @@ Kanıt sütunundaki testler `dotnet test api/ObiKargo.slnx` içinde koşar (272 
 | --- | --- | --- | --- | --- |
 | 1 | Gişeye hiç getirilmeyen sipariş `Paid` kalır | Panelde "Gişeye getirilmeyenler" filtresiyle bulunur, iptal elle yapılır | Karar: sefer kalktıktan sonra otomatik iptal mi, olduğu gibi mi | A |
 | 2 | Sunucudaki runner parolasız `sudo` ile çalışıyor; `main` GitHub'da teknik olarak korunmuyor | `docs/deploy/canli-ortam.md` | Karar. Öneri: demodan önce dokunma | Taylan |
-| 3 | Swagger arayüzü ve OpenAPI belgesi canlıda herkese açık | `https://obikargo.co/swagger/index.html` 200 dönüyor; C13 "canlıda kapalı ya da korumalı" derdi | Karar: kapatılsın mı, koruma altına alınsın mı, açık mı kalsın | C |
 
 ### Başka kol gerektiren
 
 | # | Eksik | Kanıt | Ne gerekiyor | Sahip |
 | --- | --- | --- | --- | --- |
-| 4 | Ödeme sayfası yenilenince seçilen sefer kayboluyor | `PaymentPage.tsx` seçimi `location.state` ile alıyor; B planındaki "Bilinen eksik" satırı hâlâ geçerli | Seferi ve arama parametrelerini adres çubuğuna taşıma | B |
-| 5 | Alıcının e-postası siparişte saklanmıyor; panelde görünmüyor | `receiver.email` yalnız gönderim anında kullanılıyor | Şemada alan; şemanın sahibi A | A |
-| 6 | E-posta gönderilemeyince sipariş üzerinde iz kalmıyor | SMTP'ye verilemeyen posta log'a düşer; Brevo'nun sonradan düşürdüğü posta yalnız Brevo panelinde görünür | Sözleşmeye bir alan, onay sayfasına tek cümle; isteğe bağlı Brevo webhook'u | A + B |
+| 3 | Alıcının e-postası siparişte saklanmıyor; panelde görünmüyor | `receiver.email` yalnız gönderim anında kullanılıyor | Şemada alan; şemanın sahibi A | A |
+| 4 | **E-posta gönderilemeyince sipariş üzerinde izi yok.** SMTP'ye verilemeyen posta log'a düşer; Brevo'nun sonradan düşürdüğü posta yalnız Brevo panelinde görünür | `OrderBookingService` yalnız loglar; `OrderConfirmation` yanıtı e-posta taşımaz | Sözleşmeye bir alan ve onay sayfasına kısa bildirim; isteğe bağlı Brevo webhook'u | A + B |
 
 ### Küçük artıklar
 
-- Hata ekranı (`RouteErrorFallback`) canonical etiketi yazmıyor; JavaScript çalıştırmayan tarayıcılar hiçbir sayfada görmüyor.
-- MCP'ye bozuk argüman gelince SDK bunu Error düzeyinde logluyor; Sentry'de görünür.
-- Takip numarası çakışmasında `Microsoft.EntityFrameworkCore.Database.Command` altında bir Error satırı kalıyor (nadir).
-- El ile alınan bir yedek, gece yedeğinin alınmadığını 24 saate kadar gizleyebilir.
-- GitHub'ın `schedule` tetikleyicisi bu depoda düzensiz çalışıyor: ilk kendiliğinden koşusu 29 Kasım 01:25 UTC'de geldi, önceki dört saatlik yuva hiç koşmadı. Bu yüzden birincil denetim ve yedek sunucunun cron'unda.
-- Çalışma denetimi ve yedek uyarıları yalnız tek bir adrese gider.
-- `scripts/uptime-check.sh` bash 5.2 ve sonrasında HTML kaçışını yanlış üretir; sunucu 5.1.16'dadır.
-- Onay postasının düz metin sürümü yok; yalnız HTML gönderiliyor.
-- `web/README.md`'nin ilk paragrafı projeyi hâlâ "iskelet" diye tanıtıyor.
-- Panel oturum belirteci `localStorage`'da tutuluyor (`admin/src/auth/session.ts`); hiçbir adreste `Content-Security-Policy` başlığı yok.
-- Canlı sunucuda ve CI'da SQL Server imajı `mcr.microsoft.com/mssql/server:2022-latest` kayan etiketiyle çekiliyor; sürüm sabit değil.
-- `docs/plan/00-ortak.md` sözleşme tablosunda 8 uç hâlâ "Örnek veri" diyor; uçlar gerçekte gerçek veriye bağlı. Plan dosyalarındaki "Hazır olanlar" bölümleri de bayatladı.
-- CI'da gerçek tarayıcı E2E testi yok; kullanıcı arayüzü akışları yalnızca dağıtım sonrası duman testiyle örtülüyor.
+- GitHub `schedule` tetikleyicisi düzensiz çalışıyor; denetim ve site dışı kopya için sunucu cron'u birincil, GitHub iş akışları yedek yol.
+- Çalışma denetimi ve yedek uyarıları tek adrese gider; Cloudflare ücretsiz planında rastgele alıcıya e-posta gönderilemiyor.
+- Sunucunun tamamı giderse onun cron'u da uyaramaz; dışarıdan bakan bağımsız bir denetçi yok.
+- Admin belirteci hâlâ `localStorage`'da (`admin/src/auth/session.ts`) saklanıyor; CSP başlıkları eklendi ancak XSS'e karşı `HttpOnly` çerez kadar koruma sağlamaz.
+- Canlı sunucu Azure SQL Edge 1.0.7 kullanıyor; bu son sürüm sabitlenmiş olsa da ürün EOL. ARM uyumlu desteklenen veritabanına geçiş ayrıca tasarlanmalı.
+- CI'da gerçek tarayıcı E2E testi yok; kullanıcı akışları derleme/lint ve dağıtım duman testleriyle sınırlı.
+- Site dışı yedek kopyası boyut/sağlama toplamıyla doğrulandı; yalıtılmış bir ortamda tam veritabanı geri yükleme tatbikatı henüz yapılmadı.
+- MCP `McpServer` kategorisi `Critical` düzeyinde: bozuk argüman gürültüsüyle aynı kategorideki gerçek araç yığın izleri de Sentry'ye gitmez; çağıran yine hata sonucu alır.
 
 ### Tasarım gereği sınırlar (eksik değil, bilinmeli)
 
@@ -143,8 +138,8 @@ curl -s https://obikargo.co/health                                  # {"status":
 curl -s -o /dev/null -w '%{http_code}\n' https://obikargo.co/api/public/cities   # 200
 dig +tcp +short TXT obikargo.co                                    # brevo-code:… kaydı
 dig +tcp +short CNAME brevo1._domainkey.obikargo.co                # b1.obikargo-co.dkim.brevo.com.
-dotnet test api/ObiKargo.slnx                                      # 272 geçer, 2 atlanır
-cd ops/email-worker && npm test                                    # 28 geçer
+dotnet test api/ObiKargo.slnx                                      # 273 geçer, 2 atlanır
+cd ops/email-worker && npm test                                    # 29 geçer
 ```
 
 Sunucuda (`docs/deploy/canli-ortam.md`'deki erişimle):

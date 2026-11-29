@@ -17,8 +17,8 @@
 - 21 tablo, ilk migration, seed (iller, ilçeler, istasyonlar, firmalar, otobüsler, tarifeler, 14 günlük sefer).
 - `CapacityCalculator` ve `PriceCalculator`, testleriyle.
 - `Lookups` uçları gerçek veriyle çalışıyor.
-- `Search`, `Orders`, `Tracking` uçları doğru şekilde ama `SampleData` döndürüyor.
-- `SimulationService` yalnızca sefer ufkunu 14 gün ileride tutuyor.
+- `Search`, `Orders`, `Tracking` uçları gerçek veritabanı ve iş kurallarıyla çalışır; örnek veri kullanmaz.
+- `SimulationService` sefer ufkunu 14 gün ileride tutar; ayrıca beş dakikada bir rastgele rotada demo seferi üretir.
 
 ## İşler
 

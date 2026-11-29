@@ -14,7 +14,7 @@ Entity ve migration'a dokunmazsın. Alan gerekiyorsa Tufan'dan iste.
 
 Canlı ortam ayakta ve her push'ta dağıtılıyor; ayrıntı ve müdahale: `docs/deploy/canli-ortam.md`.
 
-- C1–C13 tamam: canlı ortam, kargo hareketleri, ölçüm (kaydetmeden fark önizleme ucu dahil), durum güncelleme, sefer/otobüs/tarife, canlı destek (z.ai, araçlar, yedek yol), destek talepleri (detay ucu dahil), Sentry, e-posta (kodu tamam; canlıda müşteriye gitmiyor, `acik-eksikler.md` 1), rapor, firma/kullanıcı (rol değiştirme ve parola sıfırlama uçları dahil), otomatik dağıtım (dağıtım sonrası duman testi ve CI'da imaj derlemesi dahil), hız sınırı, güvenlik başlıkları (HSTS dahil), günlük yedek, saatlik çalışma denetimi (`uptime.yml`).
+- C1–C13 tamam: canlı ortam, kargo hareketleri, ölçüm (kaydetmeden fark önizleme ucu dahil), durum güncelleme, sefer/otobüs/tarife, canlı destek (z.ai, araçlar, yedek yol), destek talepleri (detay ucu dahil), Sentry, e-posta (Brevo SMTP ile müşteriye ve alıcıya gönderim), rapor, firma/kullanıcı (rol değiştirme ve parola sıfırlama uçları dahil), otomatik dağıtım (dağıtım sonrası duman testi ve CI'da imaj derlemesi dahil), hız sınırı, güvenlik başlıkları (HSTS/CSP dahil, Swagger Production'da kapalı), günlük yedek ve 15 dakikalık çalışma denetimi.
 - C14 (MCP) tamam: `POST /api/public/mcp` iki salt okunır araçla (`search_trips`, `track_shipment`) API içinde; kimliksiz, genel hız sınırında, canlı destek bu ucu kullanmaz. Ayrıntı: `docs/api/mcp.md`. Açık olan her şey `acik-eksikler.md` içinde.
 
 Planla değişen üç varsayım (geçerli olan kararlar):
@@ -75,9 +75,9 @@ Planla değişen üç varsayım (geçerli olan kararlar):
 
 ### Cila
 
-**C12. Otomatik dağıtım.** `deploy.yml`: `main`'e birleşince sunucuya SSH ile bağlan, çek, `docker compose --profile full up -d --build`. Sunucudaki self-hosted runner üzerinde; CI başarılıysa çalışır. iOS için Actions işi eklenmez.
+**C12. Otomatik dağıtım.** `deploy.yml`: `main`'e push'tan sonra başarılı CI koşumunu sunucudaki self-hosted runner izler ve `docker compose --profile full up -d --build` çalıştırır. Hosted runner SSH ile sunucuya bağlanmaz. iOS için Actions işi eklenmez.
 
-**C13. Sağlamlaştırma.** Genel hız sınırı, güvenlik başlıkları, `/swagger` canlıda kapalı ya da korumalı, veritabanı için günlük yedek betiği.
+**C13. Sağlamlaştırma — tamamlandı.** Genel hız sınırı, HSTS/CSP güvenlik başlıkları, Production'da Swagger/OpenAPI'nin kapatılması, gecelik yedek ve 15 dakikalık çalışma denetimi.
 
 ### Zaman kalırsa
 
