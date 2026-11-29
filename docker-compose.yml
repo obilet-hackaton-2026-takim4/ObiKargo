@@ -10,7 +10,8 @@ name: obikargo
 
 services:
   db:
-    image: mcr.microsoft.com/mssql/server:2022-latest
+    # Pinned 2026-11-29 to the newest 2022 CU, registry-verified as the digest 2022-latest served that day; a floating tag silently swaps the engine under dev and CI.
+    image: mcr.microsoft.com/mssql/server:2022-CU28-ubuntu-22.04
     # SQL Server'ın arm64 imajı yok; Apple Silicon'da emülasyonla çalışsın diye sabitlendi.
     platform: linux/amd64
     restart: unless-stopped

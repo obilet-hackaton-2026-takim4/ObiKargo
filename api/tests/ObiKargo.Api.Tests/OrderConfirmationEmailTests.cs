@@ -113,6 +113,38 @@ public class OrderConfirmationEmailTests
     }
 
     [Fact]
+    public void The_plain_text_alternative_carries_the_same_facts_as_wrapped_plain_lines()
+    {
+        var text = OrderConfirmationEmail.Build(SampleOrder()).TextBody;
+
+        // The same facts the HTML card shows: the number, the tracking URL, the route, both stations, both
+        // names, the declared weight and the price.
+        Assert.Contains(TrackingNumber, text);
+        Assert.Contains($"https://obikargo.co/gonderi-sorgula/{TrackingNumber}", text);
+        Assert.Contains("Güzergâh: İstanbul → Ankara", text);
+        Assert.Contains("Esenler Otogar, Bayrampaşa / İstanbul", text);
+        Assert.Contains("Ankara Otogarı (AŞTİ), Yenimahalle / Ankara", text);
+        Assert.Contains("Merhaba Elif <Yılmaz>,", text);
+        Assert.Contains("Firma: Kuzey Yolculuk", text);
+        Assert.Contains("Alıcı: Can Öztürk", text);
+        Assert.Contains("5 kg, 10 desi", text);
+        Assert.Contains("Ödenen tutar: 159,00 TL", text);
+        Assert.Contains("06:30", text);
+        Assert.Contains("13:15", text);
+        Assert.Contains("Perşembe, 3 Aralık 2026", text);
+        Assert.Contains("destek@obikargo.co", text);
+
+        // Plain text: names arrive decoded (no entities) and nothing of the card's markup leaks in.
+        Assert.DoesNotContain("&lt;", text);
+        Assert.DoesNotContain("&gt;", text);
+        Assert.DoesNotContain("style=", text);
+        Assert.DoesNotContain("<td", text);
+
+        // Every line stays inside the 78 columns that survive the wire untouched.
+        Assert.All(text.Split('\n'), line => Assert.True(line.Length <= 78, line));
+    }
+
+    [Fact]
     public void Times_are_Turkey_time_with_Turkish_date_words()
     {
         var text = Text(OrderConfirmationEmail.Build(SampleOrder()));

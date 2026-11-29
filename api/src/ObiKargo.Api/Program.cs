@@ -228,13 +228,18 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseBaselineRateLimiting();
 
-// The contract is public on purpose during the hackathon: three people and their AI assistants read it.
-app.MapOpenApi();
-app.UseSwaggerUI(options =>
+// Swagger UI and the OpenAPI document are a development aid, not part of the live site (C13): Production hides
+// both. scripts/export-openapi.sh boots Production without a database and reads /openapi/v1.json to regenerate
+// the contract, so it opts back in with OpenApi__Enabled=true.
+if (!app.Environment.IsProduction() || config.GetValue<bool>("OpenApi:Enabled"))
 {
-    options.SwaggerEndpoint("/openapi/v1.json", "ObiKargo API v1");
-    options.RoutePrefix = "swagger";
-});
+    app.MapOpenApi();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/openapi/v1.json", "ObiKargo API v1");
+        options.RoutePrefix = "swagger";
+    });
+}
 
 app.UseCors();
 app.UseAuthentication();

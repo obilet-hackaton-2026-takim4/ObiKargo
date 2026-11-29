@@ -12,7 +12,7 @@
 // Contract (called only by the ObiKargo API and by the server; every route wants the header
 // x-api-key: <SECRET> and answers 403 without it):
 //   POST {worker-url}/send
-//   body:   { "to": "user@example.com", "subject": "...", "html": "..." }
+//   body:   { "to": "user@example.com", "subject": "...", "html": "...", "text": "..." (optional) }
 //   200:    { "messageId": "..." }
 //
 //   PUT  {worker-url}/backups/<name>    body: the archive itself, binary
@@ -30,6 +30,7 @@
 
 const MAX_SUBJECT = 998
 const MAX_HTML = 128 * 1024
+const MAX_TEXT = 128 * 1024
 const MAX_TO = 254
 
 const EMAIL_PATTERN = /^[^\s@]{1,64}@[^\s@.]+(\.[^\s@.]+)+$/
@@ -52,6 +53,9 @@ function parseRequest(body) {
   }
   if (typeof body.html !== 'string' || body.html.length === 0 || body.html.length > MAX_HTML) {
     errors.push('html')
+  }
+  if (body.text !== undefined && (typeof body.text !== 'string' || body.text.length === 0 || body.text.length > MAX_TEXT)) {
+    errors.push('text')
   }
   return errors
 }
@@ -92,6 +96,7 @@ async function send(request, env) {
       to: body.to,
       subject: body.subject,
       html: body.html,
+      ...(body.text === undefined ? {} : { text: body.text }),
     })
     return Response.json({ messageId: result.messageId })
   } catch (error) {

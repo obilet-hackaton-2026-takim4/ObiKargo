@@ -16,7 +16,8 @@ namespace ObiKargo.Api.Features.Orders;
 /// <remarks>
 /// A complete HTML document that relies on nothing but inline styles and layout tables: mail clients strip style
 /// sheets, scripts, class attributes and most images, so the brand mark is set in type and every element carries its
-/// own style. There is no plain-text alternative yet; the mail is HTML only.
+/// own style. Every mail also carries a plain-text alternative built from the same facts, so a client that shows no
+/// HTML still reads the order.
 /// </remarks>
 public static class OrderConfirmationEmail
 {
@@ -44,6 +45,25 @@ public static class OrderConfirmationEmail
     private const string AccentInk = "#7c2d12";
     private const string AccentWordmark = "#cf4a0e";
     private const string AccentWordmarkOnBrand = "#fb8a3c";
+
+    // The wording of the mail, shared by the HTML card and the plain-text alternative where they say the same
+    // thing, so the two parts of one mail cannot drift apart.
+    private const string TrackingLabel = "Takip numarası";
+    private const string TrackAction = "Gönderiyi takip et";
+    private const string RouteLabel = "Güzergâh";
+    private const string ArrivalLabel = "Varış istasyonu";
+    private const string DepartureHint = "Otobüsün kalkışı (TSİ)";
+    private const string ArrivalHint = "Tahmini varış (TSİ)";
+    private const string PaidAmountLabel = "Ödenen tutar";
+    private const string SignOff = "İyi günler dileriz,";
+    private const string SupportPrefix = "Sorularınız için: ";
+    private const string SupportMail = "destek@obikargo.co";
+    private const string HackathonNote =
+        "ObiKargo bir hackathon projesidir; ödeme adımı örnektir ve kartınızdan ücret çekilmez.";
+
+    /// <summary>Columns the plain-text part wraps its prose at: 78 columns travel every mail hop untouched, and
+    /// two stay spare for the quote marker a replying client prefixes.</summary>
+    private const int TextWidth = 76;
 
     private static readonly string[] Months =
     [
@@ -99,7 +119,8 @@ public static class OrderConfirmationEmail
 
     /// <summary>
     /// One layout for both copies: <paramref name="reader"/> holds the lines that address the reader, the facts come
-    /// from the order.
+    /// from the order. Both alternatives of the mail, the HTML card and the plain-text part, are built here from the
+    /// same values, so they cannot disagree.
     /// </summary>
     private static EmailMessage Compose(Order order, Reader reader)
     {
@@ -117,6 +138,9 @@ public static class OrderConfirmationEmail
         };
         rows.AddRange(OrderExtras.Insurances(order.ExtrasJson)
             .Select(i => (i.Name, $"{Number(i.Fee, "0.00")} TL")));
+
+        // The one amount both bodies state; computed once so the HTML card and the text part cannot disagree.
+        var total = $"{Number(order.TotalPrice, "0.00")} TL";
 
         // What an inbox shows under the subject: the number, the route and the arrival day.
         var preheader = Html(
@@ -177,7 +201,7 @@ public static class OrderConfirmationEmail
         sb.Append("          <tr>\n            <td style=\"padding:20px 28px 0\">\n");
         sb.Append($"              <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"background-color:{BrandTint};border:1px solid {BrandTintLine};border-radius:12px\">\n");
         sb.Append("                <tr>\n                  <td align=\"center\" style=\"padding:18px 20px\">\n");
-        sb.Append(Caption(UpperTr("Takip numarası"), brand: true));
+        sb.Append(Caption(UpperTr(TrackingLabel), brand: true));
         // break-all is the safety valve on the narrowest phones: should the number still not fit, it wraps and the card
         // never widens.
         sb.Append(
@@ -187,7 +211,7 @@ public static class OrderConfirmationEmail
         sb.Append("                    <table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" align=\"center\" style=\"margin-top:14px\">\n");
         sb.Append($"                      <tr>\n                        <td style=\"background-color:{Brand};border-radius:8px\">" +
                   $"<a href=\"{trackingUrl}\" style=\"display:inline-block;padding:12px 22px;font-family:{Font};" +
-                  "font-size:14px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none\">Gönderiyi takip et</a>" +
+                  $"font-size:14px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none\">{TrackAction}</a>" +
                   "</td>\n                      </tr>\n                    </table>\n");
         sb.Append("                  </td>\n                </tr>\n              </table>\n");
         sb.Append("            </td>\n          </tr>\n");
@@ -195,8 +219,8 @@ public static class OrderConfirmationEmail
         // The journey: where the parcel is handed over and where it is collected, side by side.
         sb.Append("          <tr>\n            <td style=\"padding:20px 28px 0\">\n");
         sb.Append($"              <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"border:1px solid {Line};border-radius:12px\">\n                <tr>\n");
-        sb.Append(Stop(reader.DropOffLabel, from, depart, "Otobüsün kalkışı (TSİ)", rightBorder: true));
-        sb.Append(Stop("Varış istasyonu", to, arrive, "Tahmini varış (TSİ)", rightBorder: false));
+        sb.Append(Stop(reader.DropOffLabel, from, depart, DepartureHint, rightBorder: true));
+        sb.Append(Stop(ArrivalLabel, to, arrive, ArrivalHint, rightBorder: false));
         sb.Append("                </tr>\n              </table>\n");
         sb.Append("            </td>\n          </tr>\n");
 
@@ -209,9 +233,9 @@ public static class OrderConfirmationEmail
                       $"{Cell($"padding:10px 0;border-bottom:1px solid {Hairline};font-size:14px;line-height:20px;font-weight:600;color:{Ink}", Html(value), right: true)}\n                </tr>\n");
         }
         sb.Append("                <tr>\n");
-        sb.Append(Cell($"padding:14px 0 0;font-size:14px;line-height:20px;font-weight:700;color:{Ink}", "Ödenen tutar"));
+        sb.Append(Cell($"padding:14px 0 0;font-size:14px;line-height:20px;font-weight:700;color:{Ink}", PaidAmountLabel));
         sb.Append(Cell($"padding:12px 0 0;font-size:18px;line-height:24px;font-weight:800;color:{BrandDeep}",
-            Html($"{Number(order.TotalPrice, "0.00")} TL"), right: true));
+            Html(total), right: true));
         sb.Append("\n                </tr>\n              </table>\n");
         sb.Append("            </td>\n          </tr>\n");
 
@@ -223,24 +247,111 @@ public static class OrderConfirmationEmail
 
         // Sign-off.
         sb.Append("          <tr>\n            <td style=\"padding:24px 28px 28px\">\n");
-        sb.Append($"              <p style=\"margin:0;font-size:15px;line-height:23px;color:{Text}\">İyi günler dileriz,<br>" +
+        sb.Append($"              <p style=\"margin:0;font-size:15px;line-height:23px;color:{Text}\">{SignOff}<br>" +
                   Wordmark(AccentWordmark) + "</p>\n");
         sb.Append("            </td>\n          </tr>\n");
 
         // Footer: why the mail arrived, where to ask, and what kind of project this is.
         sb.Append($"          <tr>\n            <td style=\"padding:18px 28px;background-color:{Footer};border-top:1px solid {Line}\">\n");
         sb.Append($"              <p style=\"margin:0;font-size:13px;line-height:20px;color:{Muted}\">{reader.Why}</p>\n");
-        sb.Append($"              <p style=\"margin:6px 0 0;font-size:13px;line-height:20px;color:{Muted}\">Sorularınız için: " +
-                  $"<a href=\"mailto:destek@obikargo.co\" style=\"color:{Brand};text-decoration:none\">destek@obikargo.co</a></p>\n");
+        sb.Append($"              <p style=\"margin:6px 0 0;font-size:13px;line-height:20px;color:{Muted}\">{SupportPrefix}" +
+                  $"<a href=\"mailto:{SupportMail}\" style=\"color:{Brand};text-decoration:none\">{SupportMail}</a></p>\n");
         sb.Append($"              <p style=\"margin:8px 0 0;font-size:12px;line-height:18px;color:{Faint}\">" +
-                  "ObiKargo bir hackathon projesidir; ödeme adımı örnektir ve kartınızdan ücret çekilmez.</p>\n");
+                  $"{HackathonNote}</p>\n");
         sb.Append("            </td>\n          </tr>\n");
 
         sb.Append("        </table>\n");
         sb.Append("        <!--[if mso]></td></tr></table><![endif]-->\n");
         sb.Append("      </td>\n    </tr>\n  </table>\n</body>\n</html>\n");
 
-        return new EmailMessage(reader.To, reader.Subject, sb.ToString());
+        return new EmailMessage(reader.To, reader.Subject, sb.ToString(),
+            ComposeText(order, reader, depart, arrive, trackingUrl, rows, total));
+    }
+
+    /// <summary>
+    /// The plain-text alternative of the mail: the same facts, from the same values the HTML card is built from,
+    /// as Turkish prose wrapped to <see cref="TextWidth"/> columns. The reader-dependent lines arrive through
+    /// <paramref name="reader"/> and the shared wording through constants, so the two alternatives of one mail
+    /// cannot drift apart.
+    /// </summary>
+    private static string ComposeText(
+        Order order,
+        Reader reader,
+        (string Time, string Date) depart,
+        (string Time, string Date) arrive,
+        string trackingUrl,
+        IReadOnlyList<(string Label, string Value)> rows,
+        string total)
+    {
+        var from = order.FromStop;
+        var to = order.ToStop;
+        var sb = new StringBuilder(2 * 1024);
+
+        AppendTextLine(sb, Plain(reader.Greeting));
+        sb.Append('\n');
+        AppendTextLine(sb, Plain(reader.Lead));
+        sb.Append('\n');
+        AppendTextLine(sb, $"{UpperTr(TrackingLabel)}: {order.TrackingNumber}");
+        AppendTextLine(sb, $"{TrackAction}: {trackingUrl}");
+        sb.Append('\n');
+        AppendTextLine(sb, $"{RouteLabel}: {from.Station.District.City.Name} → {to.Station.District.City.Name}");
+        sb.Append('\n');
+
+        AppendTextLine(sb, UpperTr(reader.DropOffLabel));
+        AppendTextLine(sb, StationLine(from));
+        AppendTextLine(sb, $"{DepartureHint}: {depart.Time}, {depart.Date}");
+        sb.Append('\n');
+        AppendTextLine(sb, UpperTr(ArrivalLabel));
+        AppendTextLine(sb, StationLine(to));
+        AppendTextLine(sb, $"{ArrivalHint}: {arrive.Time}, {arrive.Date}");
+        sb.Append('\n');
+
+        foreach (var (label, value) in rows)
+            AppendTextLine(sb, $"{label}: {value}");
+        AppendTextLine(sb, $"{PaidAmountLabel}: {total}");
+        sb.Append('\n');
+        AppendTextLine(sb, Plain(reader.Note));
+        sb.Append('\n');
+        AppendTextLine(sb, SignOff);
+        AppendTextLine(sb, "ObiKargo");
+        sb.Append('\n');
+        AppendTextLine(sb, Plain(reader.Why));
+        AppendTextLine(sb, $"{SupportPrefix}{SupportMail}");
+        AppendTextLine(sb, HackathonNote);
+
+        return sb.ToString();
+    }
+
+    /// <summary>Where the bus is: the station with its district and city, as one readable line.</summary>
+    private static string StationLine(TripStop stop) =>
+        $"{stop.Station.Name}, {stop.Station.District.Name} / {stop.Station.District.City.Name}";
+
+    /// <summary>
+    /// Appends one paragraph of the plain-text part, wrapped at <see cref="TextWidth"/> columns and closed with a
+    /// newline. Lines break only at spaces, so no word (and no URL) is ever split.
+    /// </summary>
+    private static void AppendTextLine(StringBuilder sb, string text)
+    {
+        var column = 0;
+        foreach (var word in text.Split(' '))
+        {
+            if (word.Length == 0)
+                continue;
+
+            if (column > 0 && column + 1 + word.Length <= TextWidth)
+            {
+                sb.Append(' ').Append(word);
+                column += 1 + word.Length;
+                continue;
+            }
+
+            if (column > 0)
+                sb.Append('\n');
+            sb.Append(word);
+            column = word.Length;
+        }
+
+        sb.Append('\n');
     }
 
     /// <summary>One column of the journey: the station, where it is, and when the bus is there.</summary>
@@ -294,6 +405,10 @@ public static class OrderConfirmationEmail
     private static string Wordmark(string accent) => $"<span style=\"font-weight:800;color:{BrandInk}\">Obi<span style=\"color:{accent}\">Kargo</span></span>";
 
     private static string Html(string value) => WebUtility.HtmlEncode(value);
+
+    /// <summary>Undoes <see cref="Html"/> for the plain-text part, which has no escape syntax: an entity would be
+    /// read as its literal characters.</summary>
+    private static string Plain(string value) => WebUtility.HtmlDecode(value);
 
     /// <summary>Turkish number format without depending on culture data being installed in the container.</summary>
     private static string Number(decimal value, string format = "0.##") =>

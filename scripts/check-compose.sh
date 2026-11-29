@@ -51,7 +51,7 @@ jq -e '
   and (.services.api.environment.ASPNETCORE_ENVIRONMENT == "Production")
   and (.services.api.environment.Jwt__SigningKey == "secret-jwt")
   and ([.services[] | .ports[]? | select(.host_ip != "127.0.0.1")] | length == 0)
-  and (.services.db.image == "mcr.microsoft.com/azure-sql-edge:latest")
+  and (.services.db.image == "mcr.microsoft.com/azure-sql-edge:1.0.7")
   and (.services.db.platform == null)
   and (.services.db.healthcheck.test | join(" ") | contains("/dev/tcp/127.0.0.1/1433"))
 ' <<<"$config" >/dev/null \

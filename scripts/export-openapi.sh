@@ -10,10 +10,13 @@ log="$(mktemp)"
 
 dotnet build "$root/api/src/ObiKargo.Api" -c Debug --nologo -v quiet
 
+# Production hides Swagger and the contract (C13), so the export boots the same environment with the document
+# switched back on; the app itself is never exposed and migrations and seeding stay off.
 ASPNETCORE_ENVIRONMENT=Production \
 ASPNETCORE_URLS="http://127.0.0.1:$port" \
 Jwt__SigningKey="contract-export-only-key-32-bytes-minimum" \
 Database__AutoMigrate=false Database__Seed=false Simulation__Enabled=false \
+OpenApi__Enabled=true \
   dotnet run --project "$root/api/src/ObiKargo.Api" --no-build --no-launch-profile >"$log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true; rm -f "$log"' EXIT

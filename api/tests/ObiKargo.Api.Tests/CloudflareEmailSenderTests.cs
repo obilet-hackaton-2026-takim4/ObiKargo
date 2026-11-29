@@ -19,7 +19,8 @@ public class CloudflareEmailSenderTests
     private static EmailMessage Message() => new(
         "ayse.yilmaz@example.com",
         "Kargonuz yola çıktı — ücret ve teslim bilgisi",
-        "<p>Teşekkür ederiz, kargonuz Cumartesi günü teslim edilecek.</p>");
+        "<p>Teşekkür ederiz, kargonuz Cumartesi günü teslim edilecek.</p>",
+        "Teşekkür ederiz, kargonuz Cumartesi günü teslim edilecek.");
 
     [Fact]
     public void BuildRequest_PostsToEndpointWithApiKeyHeader()
@@ -43,6 +44,7 @@ public class CloudflareEmailSenderTests
         Assert.Equal("ayse.yilmaz@example.com", root.GetProperty("to").GetString());
         Assert.Equal("Kargonuz yola çıktı — ücret ve teslim bilgisi", root.GetProperty("subject").GetString());
         Assert.Equal("<p>Teşekkür ederiz, kargonuz Cumartesi günü teslim edilecek.</p>", root.GetProperty("html").GetString());
+        Assert.Equal("Teşekkür ederiz, kargonuz Cumartesi günü teslim edilecek.", root.GetProperty("text").GetString());
 
         // System.Text.Json escapes non-ASCII characters by default, so the Turkish text
         // is verified through the decoded values above, not the raw request body.

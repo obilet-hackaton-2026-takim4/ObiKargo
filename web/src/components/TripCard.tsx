@@ -1,7 +1,7 @@
 import { ArrowRight, Bus, ChevronDown, Clock, Package } from 'lucide-react'
 import { Link } from 'react-router'
 import type { StopInfo, TripSearchResult } from '../api/types'
-import type { CheckoutState } from '../lib/checkout'
+import { buildCheckoutQuery, type CheckoutState } from '../lib/checkout'
 import {
   dayDifference,
   formatDateTime,
@@ -114,7 +114,7 @@ export default function TripCard({ trip, kg, desi }: TripCardProps) {
             </span>
           </p>
           <Link
-            to={paths.payment}
+            to={{ pathname: paths.payment, search: `?${buildCheckoutQuery(checkoutState)}` }}
             state={checkoutState}
             className="btn btn-accent min-h-12 px-5 md:w-full"
             aria-label={`${trip.company.name}, ${formatTime(trip.fromStop.departureAt)} seferini seç`}

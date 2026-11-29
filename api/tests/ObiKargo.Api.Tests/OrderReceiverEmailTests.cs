@@ -159,6 +159,14 @@ public class OrderReceiverEmailTests(OrderReceiverEmailTests.Fixture fixture) : 
         Assert.Contains("GÖNDERİLDİĞİ İSTASYON", receiverText);
         Assert.DoesNotContain("TESLİM EDECEĞİNİZ İSTASYON", receiverText);
 
+        // Both copies carry the same facts as a plain-text alternative as well, worded for their reader.
+        Assert.Contains(confirmation.TrackingNumber, senderCopy.TextBody);
+        Assert.Contains(confirmation.TrackingNumber, receiverCopy.TextBody);
+        Assert.Contains("Merhaba Elif Yaman,", senderCopy.TextBody);
+        Assert.Contains("Merhaba Can Öztürk,", receiverCopy.TextBody);
+        Assert.Contains("TESLİM EDECEĞİNİZ İSTASYON", senderCopy.TextBody);
+        Assert.Contains("GÖNDERİLDİĞİ İSTASYON", receiverCopy.TextBody);
+
         // The closing lines speak to the reader too. The sender is told to bring the parcel and how a price
         // difference is settled; the receiver, who brings nothing and pays nothing, is told where to collect it.
         Assert.Contains("teslim istasyonuna getirin", senderCopy.HtmlBody);

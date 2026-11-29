@@ -83,7 +83,7 @@ const upload = (name, bytes = new Uint8Array([1, 2, 3]), options = {}) =>
   call('PUT', `/backups/${name}`, { body: bytes, headers: { 'content-type': 'application/gzip' }, ...options })
 
 describe('POST /send', () => {
-  const mail = { to: 'user@example.com', subject: 'Siparişiniz alındı', html: '<p>Teşekkürler</p>' }
+  const mail = { to: 'user@example.com', subject: 'Siparişiniz alındı', html: '<p>Teşekkürler</p>', text: 'Teşekkürler' }
   const send = (options = {}) =>
     call('POST', '/send', { body: JSON.stringify(mail), headers: { 'content-type': 'application/json' }, ...options })
 
@@ -94,6 +94,16 @@ describe('POST /send', () => {
     assert.equal(response.status, 200)
     assert.deepEqual(await response.json(), { messageId: 'id-1' })
     assert.deepEqual(sent, [{ from: 'no-reply@obikargo.co', ...mail }])
+  })
+  it('keeps the legacy HTML-only request valid', async () => {
+    const { text: _, ...legacy } = mail
+    const sent = []
+    const response = await send({
+      body: JSON.stringify(legacy),
+      email: { send: async (message) => { sent.push(message); return { messageId: 'id-2' } } },
+    })
+    assert.equal(response.status, 200)
+    assert.deepEqual(sent, [{ from: 'no-reply@obikargo.co', ...legacy }])
   })
 
   it('answers 400 naming the fields that are not valid', async () => {

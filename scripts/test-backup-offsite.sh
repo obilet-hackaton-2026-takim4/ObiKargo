@@ -116,6 +116,8 @@ with_key() {
 }
 # put CASE SECONDS-AGO NAME: a 2 MB "archive" with that age
 put() { cp "$work/archive.bin" "$cases/$1/backups/$3"; touch -d "@$(( $(date +%s) - $2 ))" "$cases/$1/backups/$3"; }
+# stamp CASE SECONDS-AGO: a nightly.stamp with that age, as the NIGHTLY=1 cron run of backup-db.sh writes it
+stamp() { printf '%s\n' "$(date -u -d "@$(( $(date +%s) - $2 ))" '+%Y-%m-%dT%H:%M:%SZ')" > "$cases/$1/backups/nightly.stamp"; }
 head -c "$SIZE" /dev/urandom > "$work/archive.bin"
 
 mk none; with_key none "$plain"
@@ -138,6 +140,9 @@ mk lag; with_key lag "$lag"; put lag 7200 "$GOOD"
 mk never; with_key never "$never"; put never 7200 "$GOOD"
 mk ok; with_key ok "$plain"; put ok $((3600 + 660)) "$GOOD"
 mk cronok; with_key cronok "$plain"; put cronok 7200 "$GOOD"
+mk stampok; with_key stampok "$plain"; stamp stampok $((3600 + 660)); put stampok $((3600 + 660)) "$GOOD"
+mk stampold; with_key stampold "$plain"; stamp stampold $((25 * 3600 + 660)); put stampold 660 "$GOOD"
+mk badstamp; with_key badstamp "$plain"; put badstamp 7200 "$GOOD"; printf 'not-a-timestamp\n' > "$cases/badstamp/backups/nightly.stamp"
 mk oddname; with_key oddname "$plain"; put oddname 7200 'obikargo-db-a&b<c>"d.tar.gz'
 mk quotedir; with_key quotedir "$plain"
 reset "$plain" "$lag" "$never" "$nomail"
@@ -176,7 +181,7 @@ a_re 'log: with the mail status' 'offsite FAILED: no backup .* Alert mail to tay
 a_eq 'mails delivered' 1 "$(delivered "$plain")"
 a_eq 'temporary files left behind' clean "$(tmp_of cronfail)"
 
-heading '4. archive 25 h 11 min old against the default limit of 24 h (the missed night)'
+heading '4. no nightly.stamp, archive 25 h 11 min old against the default limit of 24 h: the legacy fallback (the missed night)'
 reset "$plain"; run old
 a_eq 'exit code' 'rc=1' "$(rc_of old)"
 a_re 'log: age and limit' "offsite FAILED: the newest backup \($GOOD\) is 25 h 1[0-9] min old, more than 24: the nightly backup \(scripts/backup-db\.sh, cron 01:30 UTC\) did not run\." "$(log_of old)"
@@ -190,6 +195,29 @@ reset "$plain"; run oldok 'MAX_AGE_HOURS=30'
 a_eq 'exit code' 'rc=0' "$(rc_of oldok)"
 a_eq 'mail attempts' 0 "$(attempts "$plain")"
 a_re 'log: ok, with the age' "^....-..-..T..:..:..Z offsite ok: $GOOD, $SIZE bytes, 25 h 1[0-9] min old, listed with the same size on attempt 1$" "$(log_of oldok)"
+
+heading '5a. a fresh nightly stamp with a fresh archive: the stamp is the proof of the night, no mail'
+reset "$plain"; run stampok
+a_eq 'exit code' 'rc=0' "$(rc_of stampok)"
+a_eq 'mail attempts' 0 "$(attempts "$plain")"
+a_re 'log: ok, with the age' "^....-..-..T..:..:..Z offsite ok: $GOOD, $SIZE bytes, 1 h 1[0-9] min old, listed with the same size on attempt 1$" "$(log_of stampok)"
+
+heading '5b. an old nightly stamp under a fresh archive: a backup taken by hand cannot mask the missed night'
+reset "$plain"; run stampold
+a_eq 'exit code' 'rc=1' "$(rc_of stampold)"
+a_re 'log: the stamp, its age and the limit' "offsite FAILED: the nightly stamp \($cases/stampold/backups/nightly\.stamp\) is 25 h 1[0-9] min old, more than 25: the nightly backup \(scripts/backup-db\.sh, cron 01:30 UTC\) did not run \(a backup taken by hand writes no stamp\)\. See docs/deploy/canli-ortam\.md\. Alert mail" "$(log_of stampold)"
+a_eq 'mails delivered' 1 "$(delivered "$plain")"
+first_mail "$plain"
+stamp_old_pattern="Gecelik yedek damgası \(<code>nightly\.stamp</code>\) 25 saat 1[0-9] dakika eski \(sınır 25 saat\): gecelik yedek en az bir gecedir yapılmıyor; elle alınan yedek bu damgayı yazmaz\."
+if printf '%s' "$html" | grep -qE "$stamp_old_pattern"; then ok 'mail: the stamp, its age and the limit'; else bad "mail text: $html"; fi
+
+heading '5c. a nightly stamp that cannot be parsed: fail closed, even though the archive is fresh enough for the old rule'
+reset "$plain"; run badstamp
+a_eq 'exit code' 'rc=1' "$(rc_of badstamp)"
+a_re 'log: the stamp is not a timestamp' "offsite FAILED: the nightly stamp \($cases/badstamp/backups/nightly\.stamp\) is not an ISO-8601 UTC timestamp: not-a-timestamp\. See docs/deploy/canli-ortam\.md\. Alert mail" "$(log_of badstamp)"
+a_eq 'mails delivered' 1 "$(delivered "$plain")"
+first_mail "$plain"
+a_has 'mail: the stamp could not be read' 'Gecelik yedek damgası (<code>nightly.stamp</code>) okunamadı: ISO-8601 UTC zaman damgası değil.'
 
 heading '6. archive younger than three minutes'
 reset "$plain"; run young

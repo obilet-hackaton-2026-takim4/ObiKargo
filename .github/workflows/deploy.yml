@@ -127,13 +127,31 @@ jobs:
             return 1
           }
 
+          # expect_missing <what> <url>: retries until the URL answers 404 and only then passes. Production hides the
+          # contract and Swagger UI (C13), so a 200, a redirect or a 5xx here means the gate is gone or broken.
+          expect_missing() {
+            local what="$1" url="$2" attempt
+            for attempt in $(seq 1 6); do
+              fetch "$url"
+              if [ "$STATUS" = 404 ]; then
+                echo "OK   $url (404)"
+                return 0
+              fi
+              echo "attempt $attempt/6: $url answered HTTP $STATUS"
+              sleep 5
+            done
+            printf 'last answer: %.300s\n' "$BODY"
+            echo "::error::Smoke test failed: $url must answer HTTP 404 ($what) but did not. See docs/deploy/canli-ortam.md."
+            return 1
+          }
+
           is_json_array_of_objects() { grep -Eq '^[[:space:]]*\[[[:space:]]*\{' <<<"$BODY"; }
-          is_openapi_document() { grep -Eq '^[[:space:]]*\{' <<<"$BODY" && grep -Fq '"/api/admin/auth/login"' <<<"$BODY"; }
 
           check "a JSON array of objects" https://obikargo.co/api/public/cities is_json_array_of_objects
           check "the customer site" https://obikargo.co/ true
           check "the admin panel" https://admin.obikargo.co/ true
-          check "the OpenAPI document naming /api/admin/auth/login" https://obikargo.co/openapi/v1.json is_openapi_document
+          expect_missing "the OpenAPI document is hidden in Production" https://obikargo.co/openapi/v1.json
+          expect_missing "the Swagger UI is hidden in Production" https://obikargo.co/swagger
 
       - name: Remove dangling images
         run: docker image prune -f

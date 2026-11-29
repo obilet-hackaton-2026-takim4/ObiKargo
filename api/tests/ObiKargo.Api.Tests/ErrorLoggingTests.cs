@@ -18,10 +18,11 @@ using ObiKargo.Api.Features.Search;
 namespace ObiKargo.Api.Tests;
 
 /// <summary>
-/// A booking conflict is handled: the booking retries or answers "no capacity". EF Core nevertheless reports every
-/// failed SaveChanges at Error level, and Sentry turns Error-level logs into issues, so the category that repeats it
-/// is turned down to Critical in appsettings.json. These tests keep that filter targeted: nothing else may go quiet,
-/// above all unhandled exceptions.
+/// A handled booking conflict is not news: the booking retries or answers "no capacity". EF Core nevertheless reports
+/// every failed SaveChanges at Error level, and a retried tracking number also leaves the rejected statement under
+/// <c>Database.Command</c> at Error level; Sentry turns Error-level logs into issues, so both categories are turned
+/// down to Critical in appsettings.json. These tests keep that filter targeted: nothing else may go quiet, above all
+/// unhandled exceptions.
 /// </summary>
 public class ErrorLoggingTests(ErrorLoggingTests.LoggingFactory fixture) : IClassFixture<ErrorLoggingTests.LoggingFactory>
 {
@@ -138,12 +139,18 @@ public class ErrorLoggingTests(ErrorLoggingTests.LoggingFactory fixture) : IClas
     }
 
     [Fact]
-    public void Only_the_EF_update_category_is_silenced()
+    public void Only_the_already_handled_EF_categories_are_silenced()
     {
         var loggers = fixture.Services.GetRequiredService<ILoggerFactory>();
 
+        // Both categories carry an error from a path the application already handles: the failed SaveChanges of a
+        // booking conflict (Update) and the rejected statement of a tracking-number retry (Database.Command).
         Assert.False(loggers.CreateLogger(EfUpdate).IsEnabled(LogLevel.Error));
         Assert.True(loggers.CreateLogger(EfUpdate).IsEnabled(LogLevel.Critical));
+        Assert.False(loggers.CreateLogger(EfCommand).IsEnabled(LogLevel.Error));
+        Assert.True(loggers.CreateLogger(EfCommand).IsEnabled(LogLevel.Critical));
+
+        // Nothing else goes quiet: an unhandled exception still reaches Error level under the pipeline's category.
         Assert.True(loggers.CreateLogger("ObiKargo.Api.Check").IsEnabled(LogLevel.Error));
         Assert.True(loggers.CreateLogger(UnhandledException).IsEnabled(LogLevel.Error));
     }
@@ -156,11 +163,11 @@ public class ErrorLoggingTests(ErrorLoggingTests.LoggingFactory fixture) : IClas
         // Two bookings picked the same number: the database rejected one insert and the retry came back with a new one.
         await BookingTestHelpers.AssertTakenNumberIsRetriedAsync(fixture.Services, fixture.Collision);
 
+        // Neither category may reach Error level: both errors belong to the handled path, and the helper already proved
+        // the retry succeeded with a fresh number. Real failures still surface through the pipeline's own category,
+        // as the next test shows.
         Assert.DoesNotContain(fixture.Errors.Records, r => r.Category == EfUpdate);
-
-        // Control: the rejected statement itself is still reported at Error level under its own category, so the capture
-        // really sees what EF logs. Left as it is, because that category carries every other failed statement too.
-        Assert.Contains(fixture.Errors.Records, r => r.Category == EfCommand);
+        Assert.DoesNotContain(fixture.Errors.Records, r => r.Category == EfCommand);
     }
 
     [Fact]

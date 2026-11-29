@@ -11,6 +11,11 @@
 # the order e-mails' path (POST {CF_EMAIL_ENDPOINT}): at most one mail a run, so a mail a night at most. A
 # mail that cannot be sent (no key, Worker unreachable) is said so in the log line; the run fails all the same.
 #
+# A passed night is proven by $BACKUP_DIR/nightly.stamp, written by the cron run of backup-db.sh
+# (NIGHTLY=1) once its archive is validated and its stack is back up; a backup taken by hand writes no
+# stamp, so it cannot mask a missed night. Without a stamp file, the newest archive's age is judged, as
+# before.
+#
 #   backup-offsite.sh   upload the newest archive, then make sure the store lists it with the same size
 #
 # Overrides, for by-hand runs and tests: APP_DIR, BACKUP_DIR, MAX_AGE_HOURS, ALERT_TO and LISTING_WAIT (below).
@@ -26,6 +31,11 @@ backup_dir="${BACKUP_DIR:-$HOME/obikargo-backups}"
 # night's archive is about 1 h 10 min old here. When the nightly backup did not run, the newest one is about
 # 25 h 10 min old: 24 hours notices that the same night, a limit above 25 hours not until the next one.
 max_age_hours="${MAX_AGE_HOURS:-24}"
+# The stamp's own limit, deliberately not an override: at 02:41 UTC last night's stamp is about 1 h 10 min
+# old and a missed night's about 25 h 10 min, so 25 hours notices that the same night.
+stamp_max_age_hours=25
+# What a finished nightly run writes into the stamp: date -u '+%Y-%m-%dT%H:%M:%SZ'. Anything else is a fault.
+stamp_pattern='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
 alert_to="${ALERT_TO:-taylanekin01@gmail.com}"
 # Seconds between the tries to read the listing; the tests set 0 so that the tries take no time.
 listing_wait="${LISTING_WAIT:-10}"
@@ -158,8 +168,28 @@ age=$(( $(date +%s) - $(stat -c %Y "$newest") ))
 age_text="$(( age / 3600 )) h $(( age % 3600 / 60 )) min"
 [ "$age" -ge 180 ] || fail "the newest backup is less than 3 minutes old and may still be written; run again in a few minutes." \
   "En yeni arşiv $(code "$name") üç dakikadan genç; henüz yazılıyor olabilir."
-[ "$age" -le $(( max_age_hours * 3600 )) ] || fail "the newest backup ($name) is $age_text old, more than $max_age_hours: $nightly did not run.$see_runbook" \
-  "En yeni arşiv $(code "$name") $(( age / 3600 )) saat $(( age % 3600 / 60 )) dakika eski (sınır $max_age_hours saat): gecelik yedek en az bir gecedir yapılmıyor."
+# Freshness. On a host whose crontab runs backup-db.sh with NIGHTLY=1, a finished nightly run leaves
+# $backup_dir/nightly.stamp (archive validated, stack back up). The stamp is then the proof of the night:
+# a backup taken by hand writes a new archive but no stamp, so a fresh archive cannot mask a missed
+# night. A stamp that is there but cannot be read fails closed, never falls back to the archive age; a
+# host with no stamp file at all (before this change, or the file was lost) is judged by the archive.
+stamp="$backup_dir/nightly.stamp"
+if [ -f "$stamp" ]; then
+  step="checking the nightly stamp"
+  stamp_text="$(tr -d '[:space:]' < "$stamp")"
+  if [[ "$stamp_text" =~ $stamp_pattern ]] && stamp_epoch="$(date -u -d "$stamp_text" +%s 2>/dev/null)" && [ -n "$stamp_epoch" ]; then
+    stamp_age=$(( $(date +%s) - stamp_epoch ))
+    [ "$stamp_age" -le $(( stamp_max_age_hours * 3600 )) ] \
+      || fail "the nightly stamp ($stamp) is $(( stamp_age / 3600 )) h $(( stamp_age % 3600 / 60 )) min old, more than $stamp_max_age_hours: $nightly did not run (a backup taken by hand writes no stamp).$see_runbook" \
+      "Gecelik yedek damgası ($(code "nightly.stamp")) $(( stamp_age / 3600 )) saat $(( stamp_age % 3600 / 60 )) dakika eski (sınır $stamp_max_age_hours saat): gecelik yedek en az bir gecedir yapılmıyor; elle alınan yedek bu damgayı yazmaz."
+  else
+    fail "the nightly stamp ($stamp) is not an ISO-8601 UTC timestamp: ${stamp_text:0:60}.$see_runbook" \
+      "Gecelik yedek damgası ($(code "nightly.stamp")) okunamadı: ISO-8601 UTC zaman damgası değil."
+  fi
+else
+  [ "$age" -le $(( max_age_hours * 3600 )) ] || fail "the newest backup ($name) is $age_text old, more than $max_age_hours: $nightly did not run.$see_runbook" \
+    "En yeni arşiv $(code "$name") $(( age / 3600 )) saat $(( age % 3600 / 60 )) dakika eski (sınır $max_age_hours saat): gecelik yedek en az bir gecedir yapılmıyor."
+fi
 
 size="$(stat -c %s "$newest")"
 name_pattern="\{[^{}]*\"name\": *\"$name\"[^{}]*\}"

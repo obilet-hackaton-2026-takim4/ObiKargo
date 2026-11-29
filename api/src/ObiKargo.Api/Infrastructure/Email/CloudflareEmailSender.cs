@@ -6,10 +6,13 @@ namespace ObiKargo.Api.Infrastructure.Email;
 
 /// <summary>
 /// Sends e-mail through the Cloudflare Worker relay. The worker contract:
-/// POST {Endpoint} with header x-api-key and JSON body {to, subject, html};
+/// POST {Endpoint} with header x-api-key and JSON body {to, subject, html, text};
 /// 200 {"messageId": "..."} means sent, anything else failed with {"error": "...", "code": ...}.
+/// The worker validates and forwards {to, subject, html} and ignores the plain-text alternative in
+/// text, so sending it changes nothing on the relay side.
 /// Callers catch the thrown <see cref="InvalidOperationException"/> and log it.
 /// </summary>
+
 public sealed class CloudflareEmailSender(HttpClient http, IOptions<CloudflareEmailOptions> options) : IEmailSender
 {
     private static readonly TimeSpan SendTimeout = TimeSpan.FromSeconds(10);
@@ -35,7 +38,7 @@ public sealed class CloudflareEmailSender(HttpClient http, IOptions<CloudflareEm
     /// <summary>Builds the relay request separately so tests can assert URL, headers and JSON body.</summary>
     internal static HttpRequestMessage BuildRequest(EmailMessage message, CloudflareEmailOptions options)
     {
-        var payload = new { to = message.To, subject = message.Subject, html = message.HtmlBody };
+        var payload = new { to = message.To, subject = message.Subject, html = message.HtmlBody, text = message.TextBody };
         var request = new HttpRequestMessage(HttpMethod.Post, options.Endpoint)
         {
             Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json"),

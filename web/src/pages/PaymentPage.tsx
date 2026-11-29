@@ -10,7 +10,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useCreateOrder, useInsuranceOptions } from '../api/queries'
 import { ApiError } from '../api/client'
 import type { CreateOrderRequest } from '../api/types'
@@ -23,7 +23,7 @@ import PageHeader from '../components/PageHeader'
 import StatusMessage from '../components/StatusMessage'
 import { useDocumentMeta } from '../hooks/useDocumentMeta'
 import { legalPath } from '../content/legal'
-import { isCheckoutState, type OrderConfirmationState } from '../lib/checkout'
+import { isCheckoutState, parseCheckoutQuery, type OrderConfirmationState } from '../lib/checkout'
 import { getErrorMessage } from '../lib/errors'
 import { formatDateTime, formatDuration, formatNumber, formatPrice, formatTime } from '../lib/format'
 import { newTabHref, paths } from '../lib/paths'
@@ -126,8 +126,12 @@ export default function PaymentPage() {
   const insuranceOptions = useInsuranceOptions()
   const [selectedInsurance, setSelectedInsurance] = useState<string[]>([])
 
-  // The selected trip arrives via router state from /seferler; it is missing on a direct visit.
-  const checkout = isCheckoutState(location.state) ? location.state : null
+  // The selected trip arrives via router state from /seferler (the fast path); the same
+  // selection is mirrored into the URL, which keeps it on a direct visit or a refresh.
+  const [searchParams] = useSearchParams()
+  const checkout = isCheckoutState(location.state)
+    ? location.state
+    : parseCheckoutQuery(searchParams)
 
   if (!checkout) {
     return (

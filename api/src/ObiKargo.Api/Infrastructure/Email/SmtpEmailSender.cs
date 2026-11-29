@@ -42,17 +42,30 @@ public sealed class SmtpEmailSender(IOptions<SmtpOptions> options) : IEmailSende
     internal static MimeMessage Build(EmailMessage message, SmtpOptions options)
     {
         var from = string.IsNullOrEmpty(options.From) ? options.User : options.From;
-        var body = new TextPart("html");
-        // SetText (not the Text property) also declares charset=utf-8, so Turkish characters survive the wire.
-        body.SetText(Encoding.UTF8, message.HtmlBody);
-        // Base64 is lossless: 7bit/quoted-printable transfer folds long UTF-8 lines and shifts line
-        // boundaries. These are small order-confirmation e-mails, so the size overhead is acceptable.
-        body.ContentTransferEncoding = ContentEncoding.Base64;
+        // multipart/alternative with the text part first: a client that renders HTML picks the last alternative it
+        // understands, while a text-only client or an inbox preview falls back to the first.
+        var body = new MultipartAlternative
+        {
+            Part("plain", message.TextBody),
+            Part("html", message.HtmlBody),
+        };
 
         return new MimeMessage(
             [MailboxAddress.Parse(from)],
             [MailboxAddress.Parse(message.To)],
             message.Subject,
             body);
+    }
+
+    /// <summary>One alternative of the body, built the same way for both subtypes.</summary>
+    private static TextPart Part(string subtype, string content)
+    {
+        var part = new TextPart(subtype);
+        // SetText (not the Text property) also declares charset=utf-8, so Turkish characters survive the wire.
+        part.SetText(Encoding.UTF8, content);
+        // Base64 is lossless: 7bit/quoted-printable transfer folds long UTF-8 lines and shifts line
+        // boundaries. These are small order-confirmation e-mails, so the size overhead is acceptable.
+        part.ContentTransferEncoding = ContentEncoding.Base64;
+        return part;
     }
 }

@@ -43,6 +43,9 @@
 # Limit: if the whole server is gone, its cron cannot alert either.
 set -u
 export LC_ALL=C
+# bash 5.2 turns patsub_replacement on by default: "&" in a ${var/pat/rep} replacement then expands to the
+# matched text, so html_escape's ${s//</&lt;} would emit "<lt;". Older bash rejects the option; ignore that.
+shopt -u patsub_replacement 2>/dev/null || true
 
 # --- settings ---------------------------------------------------------------------------------------------------
 urls="${OBIKARGO_UPTIME_URLS:-https://obikargo.co/health https://obikargo.co/ https://admin.obikargo.co/ https://obikargo.co/api/public/cities}"

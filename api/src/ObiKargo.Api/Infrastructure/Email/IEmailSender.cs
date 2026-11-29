@@ -1,6 +1,9 @@
 namespace ObiKargo.Api.Infrastructure.Email;
 
-public sealed record EmailMessage(string To, string Subject, string HtmlBody);
+/// <param name="HtmlBody">The styled card of the mail, a complete HTML document.</param>
+/// <param name="TextBody">The plain-text alternative of the same mail: the same facts as wrapped lines, no markup,
+/// no entities. Every mail carries both, so clients that show no HTML still read the order.</param>
+public sealed record EmailMessage(string To, string Subject, string HtmlBody, string TextBody);
 
 /// <summary>
 /// Outgoing e-mail. Workstream A calls this after a purchase; workstream C owns the SMTP implementation

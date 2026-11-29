@@ -24,7 +24,8 @@ services:
     # SQL Server has no ARM image and does not start under qemu-user emulation (tried: "Invalid mapping"
     # and a segfault), so servers run Azure SQL Edge instead: the same engine family, native on arm64.
     # Development keeps SQL Server 2022 from the base file.
-    image: mcr.microsoft.com/azure-sql-edge:latest
+    # Pinned 2026-11-29 to the final multi-arch 1.0.x release; its arm64 digest equals what :latest serves, and the 2.0.0 tag is amd64-only.
+    image: mcr.microsoft.com/azure-sql-edge:1.0.7
     platform: !reset
     environment:
       MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in the server .env}"

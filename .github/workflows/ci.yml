@@ -51,7 +51,8 @@ jobs:
     timeout-minutes: 15
     services:
       mssql:
-        image: mcr.microsoft.com/mssql/server:2022-latest
+        # Pinned 2026-11-29 to the newest 2022 CU, the same registry-verified tag as docker-compose.yml, so CI tests the engine local dev runs.
+        image: mcr.microsoft.com/mssql/server:2022-CU28-ubuntu-22.04
         ports:
           - 1433:1433
         env:

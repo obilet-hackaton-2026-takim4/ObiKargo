@@ -1,8 +1,6 @@
 # ObiKargo Web
 
-ObiKargo'nun müşteri tarafı web uygulaması: sefer arama, otobüs seçimi, (demo) ödeme, takip numarası ve gönderi sorgulama.
-
-Bu klasör bir **iskelettir**: yönlendirme, sayfa düzeni ve API bağlantıları gerçek; sayfa içerikleri ve tasarım yer tutucudur.
+ObiKargo, otobüs firmalarının seferlerindeki boş bagaj kapasitesiyle duraklar arasında kargo taşıdığı bir platformdur. Bu klasör, platformun müşteri tarafındaki Türkçe web uygulamasıdır (canlı adres: https://obikargo.co): sefer arama, otobüs seçimi, (demo) ödeme, takip numarası ve gönderi sorgulama.
 
 **Teknolojiler:** React 19 · Vite · TypeScript · React Router · TanStack Query · Tailwind CSS v4
 
