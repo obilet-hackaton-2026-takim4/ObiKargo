@@ -32,7 +32,7 @@ Canlı site `main` dalını izler: `main`'e her push otomatik olarak canlıya da
 | Uygulama | Adres | Hesap |
 | --- | --- | --- |
 | Müşteri sitesi (web, mobil uyumlu) | https://obikargo.co | Gerekmez: misafir sipariş |
-| Yönetim paneli | https://admin.obikargo.co | Aşağıda, [Demo hesapları](#demo-hesapları) |
+| Yönetim paneli | https://admin.obikargo.co | Canlı hesaplar aşağıda, [Demo hesapları](#demo-hesapları) |
 | Mobil uygulama (Android, iOS) | Kaynak: [`mobile/`](mobile/README.md) | Mağazada yok, yerelde derlenir |
 | MCP ucu (dış AI asistanları için) | `https://obikargo.co/api/public/mcp` | Gerekmez: salt okunur. Bkz. [docs/api/mcp.md](docs/api/mcp.md) |
 | Sağlık kontrolü | https://obikargo.co/health | |
@@ -41,7 +41,24 @@ Canlı site `main` dalını izler: `main`'e her push otomatik olarak canlıya da
 
 Müşteri sitesinde üyelik yoktur; arama, sipariş, takip ve canlı destek hesapsız çalışır.
 
-Yönetim panelinin canlı parolaları güvenlik nedeniyle repoda tutulmaz (sunucudaki `.env` dosyasında durur); canlı panel için jüri hesabı ekip tarafından ayrıca iletilir. Yerel kurulumda seed ile şu hesaplar oluşur:
+**Canlı panel** (https://admin.obikargo.co). Canlı ortam kurulurken güçlü parolalar üretildi; aşağıdaki yerel parolalar canlıda geçmez. Bu hesaplar jüri değerlendirmesi için paylaşılmıştır ve teslimden sonra değiştirilecektir.
+
+| E-posta | Parola | Rol | Ne görür |
+| --- | --- | --- | --- |
+| `admin@obikargo.test` | `Obk7!NgoXtfSf3hCZaqwZjm` | Site yöneticisi | Her şeyi: bütün firmalar, kullanıcılar, raporlar, destek talepleri |
+| `firma@obikargo.test` | `Obk5!zz2x4Jx2BtGPPHs3Q0` | 1. firmanın yöneticisi | Yalnız kendi firmasının seferleri, otobüsleri, tarifeleri, gönderileri |
+| `personel@obikargo.test` | `Obk5!zz2x4Jx2BtGPPHs3Q0` | 1. firmanın gişe personeli | Gönderiler ve gişede ölçüm |
+| `firma2@obikargo.test` | `Obk5!zz2x4Jx2BtGPPHs3Q0` | 2. firmanın yöneticisi | Firma yalıtımını denemek için |
+
+Site yöneticisi ve 1. firma yöneticisi hesapları canlıda girişle doğrulandı. Personel ve 2. firma hesapları aynı seed parolasını paylaşır, canlıda ayrıca denenmedi.
+
+**Önerilen panel turu.**
+
+1. Site yöneticisiyle girin; firmalar arası görünümü (firmalar, bütün gönderiler, rapor) inceleyin.
+2. 1. firma yöneticisiyle girin; kargo listesini ve bir gönderinin **Kargo detayı** sayfasındaki ölçüm formunu açın (bkz. [alternatif durum](#alternatif-durum-gişede-ölçüm-farkı)).
+3. 2. firma yöneticisiyle girin ve 1. firmanın bir kargosunun detay adresini açmayı deneyin: 404 görürsünüz, firma yalıtımı çalışıyor.
+
+**Yerel kurulum.** Seed şu hesapları oluşturur:
 
 | E-posta | Parola (yalnız yerel) | Rol | Ne görür |
 | --- | --- | --- | --- |
