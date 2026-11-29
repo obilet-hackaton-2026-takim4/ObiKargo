@@ -17,3 +17,4 @@ Kapatılan son maddeler: Paid siparişlerin otomatik iptali, alıcı e-postasın
 - Çalışma denetimi ve yedek uyarıları tek adrese gider; Cloudflare ücretsiz planında rastgele alıcıya e-posta gönderilemiyor.
 - Sunucunun tamamı giderse onun cron'u da uyaramaz; bağımsız dış denetçi yok.
 - MCP `McpServer` kategorisi `Critical`: bozuk argüman gürültüsüyle gerçek araç yığın izleri de Sentry'ye gitmez; çağıran yine hata sonucu alır.
+- Hata izleme yalnız API'yi kapsar: web/admin'e Sentry tarayıcı SDK'sı bağlı değildir, önyüz hataları yalnız konsolda görünür (önyüz konsolu denetimlerde temiz). Hız sınırı bölümleri bellekte tutulur; yeniden başlatmada sıfırlanır, demo ölçeğinde sorun değil.
