@@ -6,8 +6,8 @@ Başlangıç durumu: `main @ 09c4d3c`. 29 Kasım düzeltme dalgası `main @ 3a00
 
 ## Özet
 
-- Denetimlerde toplam **39 eksik** bulundu: ilk listede 17, çalışma sırasında 20, canlı doğrulama sırasında 2 daha.
-- **35'i kapatıldı**; her satırın kanıt sütunu doğrulama biçimini gösterir.
+- Denetimlerde toplam **41 eksik** bulundu: ilk listede 17, inceleme sırasında 20, düzeltme dalgasında 2 ve canlı doğrulamada 2 daha.
+- **37'si kapatıldı**; her satırın kanıt sütunu doğrulama biçimini gösterir.
 - **4'ü açık**: ikisi karar bekliyor, ikisi başka kola ait (A ya da B).
 - Gece zinciri ilk kez otomatik çalıştı: 01:30 UTC'de yedek alındı, 02:41 UTC'de site dışı kopyaya çıktı. `NIGHTLY=1` damgası cron'a kuruldu.
 - Demoyu doğrudan etkileyen açık eksik yok.
